@@ -427,7 +427,7 @@ export default function BriFundPostings({
                                             </DataTableCell>
                                             <DataTableCell>
                                                 <Link
-                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}`}
+                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
                                                     className="font-semibold text-foreground hover:text-primary transition-colors"
                                                 >
                                                     {item.entity_name}
@@ -531,7 +531,7 @@ export default function BriFundPostings({
                                         </div>
                                         <div className="flex items-center justify-between text-xs">
                                             <Link
-                                                href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}`}
+                                                href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
                                                 className="font-semibold text-foreground hover:text-primary transition-colors"
                                             >
                                                 {item.entity_name}

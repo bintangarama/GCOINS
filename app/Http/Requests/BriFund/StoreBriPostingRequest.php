@@ -21,7 +21,7 @@ class StoreBriPostingRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:100',
-                Rule::requiredIf(fn () => $this->input('category') === BriFundPosting::CATEGORY_CUSTOM),
+                Rule::requiredIf(fn () => $this->requiresCustomCategoryName()),
             ],
             'entity_name' => ['required', 'string', 'max:150'],
             'type' => ['required', Rule::in(BriFundPosting::TYPES)],
@@ -29,6 +29,37 @@ class StoreBriPostingRequest extends FormRequest
             'purpose' => ['required', 'string', 'max:255'],
             'proof_attachment' => ['nullable'],
         ];
+    }
+
+    /**
+     * Require custom_category_name only when creating a brand-new CUSTOM entity via INFLOW.
+     * Existing registered CUSTOM entities (including legacy/imported records without a sub-category)
+     * may record OUTFLOW or additional INFLOW without failing validation.
+     */
+    protected function requiresCustomCategoryName(): bool
+    {
+        if ($this->input('category') !== BriFundPosting::CATEGORY_CUSTOM) {
+            return false;
+        }
+
+        if ($this->input('type') === BriFundPosting::TYPE_OUTFLOW) {
+            return false;
+        }
+
+        $storeId = $this->user()?->store_id;
+        $entityName = trim((string) $this->input('entity_name', ''));
+
+        if ($storeId === null || $entityName === '') {
+            return true;
+        }
+
+        $entityExists = BriFundPosting::withoutGlobalScopes()
+            ->where('store_id', $storeId)
+            ->where('category', BriFundPosting::CATEGORY_CUSTOM)
+            ->where('entity_name', $entityName)
+            ->exists();
+
+        return ! $entityExists;
     }
 
     public function messages(): array

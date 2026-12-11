@@ -263,15 +263,21 @@ class BriFundController extends Controller
         Gate::authorize('viewAny', BriFundPosting::class);
 
         $storeId = $request->user()->store_id;
+        $requestedCategory = $request->query('category');
+        $selectedCategory = in_array($requestedCategory, BriFundPosting::CATEGORIES, true)
+            ? $requestedCategory
+            : null;
 
-        $runningBalance = $this->balanceService->getEntityBalance($storeId, $entityName);
+        $runningBalance = $this->balanceService->getEntityBalance($storeId, $entityName, $selectedCategory);
 
         $inflowTotal = (int) BriFundPosting::where('entity_name', $entityName)
+            ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->approved()
             ->inflow()
             ->sum('amount_cents');
 
         $outflowTotal = (int) BriFundPosting::where('entity_name', $entityName)
+            ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->approved()
             ->outflow()
             ->sum('amount_cents');
@@ -279,16 +285,19 @@ class BriFundController extends Controller
         $perPage = $this->resolvePerPage($request);
         $postings = BriFundPosting::with(['createdBy', 'approvedBy'])
             ->where('entity_name', $entityName)
+            ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->latest()
             ->paginate($perPage)
             ->withQueryString();
 
         $latestPosting = BriFundPosting::where('entity_name', $entityName)
+            ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->latest()
             ->first();
-        $primaryCategory = $latestPosting?->category ?? 'B2B';
+        $primaryCategory = $selectedCategory ?? $latestPosting?->category ?? 'B2B';
         $customCategoryName = $latestPosting?->custom_category_name
             ?? BriFundPosting::where('entity_name', $entityName)
+                ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
                 ->whereNotNull('custom_category_name')
                 ->latest()
                 ->value('custom_category_name');

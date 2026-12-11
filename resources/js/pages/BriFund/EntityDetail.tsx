@@ -65,7 +65,10 @@ export default function BriFundEntityDetail({
             breadcrumbs={[
                 { title: 'Dashboard', href: '/dashboard' },
                 { title: 'Mutasi BRI', href: '/bri-funds' },
-                { title: entityName, href: `/bri-funds/entity/${entityName}` },
+                {
+                    title: `${entityName} (${category})`,
+                    href: `/bri-funds/entity/${encodeURIComponent(entityName)}?category=${encodeURIComponent(category)}`,
+                },
             ]}
         >
             <Head title={`Rincian Mutasi — ${entityName}`} />

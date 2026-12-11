@@ -97,3 +97,203 @@ test('BRI OUTFLOW via HTTP succeeds within balance and redirects', function () {
         'approved_by_id' => $this->sacUser->id,
     ]);
 });
+
+test('BRI OUTFLOW via HTTP succeeds for existing imported CUSTOM entity without custom_category_name', function () {
+    // Simulate legacy/imported MAGANG records: B2B settled at Rp 0, CUSTOM with Rp 3.634.000 and null custom_category_name
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'B2B',
+        'custom_category_name' => null,
+        'entity_name' => 'MAGANG',
+        'type' => 'INFLOW',
+        'amount_cents' => 1228000000,
+        'purpose' => '-',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'B2B',
+        'custom_category_name' => null,
+        'entity_name' => 'MAGANG',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 1228000000,
+        'purpose' => '-',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'CUSTOM',
+        'custom_category_name' => null,
+        'entity_name' => 'MAGANG',
+        'type' => 'INFLOW',
+        'amount_cents' => 1008000000,
+        'purpose' => '-',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'CUSTOM',
+        'custom_category_name' => null,
+        'entity_name' => 'MAGANG',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 644600000,
+        'purpose' => '-',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+
+    $response = $this->actingAs($this->sacUser)
+        ->post(route('bri-funds.store'), [
+            'category' => 'CUSTOM',
+            'custom_category_name' => '',
+            'entity_name' => 'MAGANG',
+            'type' => 'OUTFLOW',
+            'amount_cents' => 363400000,
+            'purpose' => 'Tarik semua',
+        ]);
+
+    $response->assertRedirect(route('bri-funds.postings'));
+    $response->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('bri_fund_postings', [
+        'category' => 'CUSTOM',
+        'custom_category_name' => null,
+        'entity_name' => 'MAGANG',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 363400000,
+        'purpose' => 'Tarik semua',
+        'status' => 'APPROVED',
+    ]);
+});
+
+test('BRI OUTFLOW inherits existing custom_category_name when omitted for registered CUSTOM entity', function () {
+    $this->createAction->execute([
+        'category' => 'CUSTOM',
+        'custom_category_name' => 'Sewa Booth',
+        'entity_name' => 'Vendor Kopi',
+        'type' => 'INFLOW',
+        'amount_cents' => 50000000,
+        'purpose' => 'Deposit sewa booth',
+    ], $this->sacUser);
+
+    $response = $this->actingAs($this->sacUser)
+        ->post(route('bri-funds.store'), [
+            'category' => 'CUSTOM',
+            'custom_category_name' => '',
+            'entity_name' => 'Vendor Kopi',
+            'type' => 'OUTFLOW',
+            'amount_cents' => 50000000,
+            'purpose' => 'Pengembalian deposit',
+        ]);
+
+    $response->assertRedirect(route('bri-funds.postings'));
+    $this->assertDatabaseHas('bri_fund_postings', [
+        'category' => 'CUSTOM',
+        'custom_category_name' => 'Sewa Booth',
+        'entity_name' => 'Vendor Kopi',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 50000000,
+    ]);
+});
+
+test('BRI INFLOW via HTTP still requires custom_category_name for brand new CUSTOM entity', function () {
+    $response = $this->actingAs($this->sacUser)
+        ->post(route('bri-funds.store'), [
+            'category' => 'CUSTOM',
+            'custom_category_name' => '',
+            'entity_name' => 'Entitas Baru Belum Ada',
+            'type' => 'INFLOW',
+            'amount_cents' => 10000000,
+            'purpose' => 'Setoran awal',
+        ]);
+
+    $response->assertSessionHasErrors('custom_category_name');
+});
+
+test('BRI entity detail isolates balances and postings by category query parameter', function () {
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'B2B',
+        'entity_name' => 'MAGANG',
+        'type' => 'INFLOW',
+        'amount_cents' => 1228000000,
+        'purpose' => 'Inflow B2B',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'B2B',
+        'entity_name' => 'MAGANG',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 1228000000,
+        'purpose' => 'Outflow B2B',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'CUSTOM',
+        'entity_name' => 'MAGANG',
+        'type' => 'INFLOW',
+        'amount_cents' => 1008000000,
+        'purpose' => 'Inflow Custom',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+    BriFundPosting::create([
+        'store_id' => $this->store->id,
+        'category' => 'CUSTOM',
+        'entity_name' => 'MAGANG',
+        'type' => 'OUTFLOW',
+        'amount_cents' => 644600000,
+        'purpose' => 'Outflow Custom',
+        'status' => 'APPROVED',
+        'created_by_id' => $this->sacUser->id,
+        'approved_by_id' => $this->sacUser->id,
+        'approved_at' => now(),
+    ]);
+
+    $this->actingAs($this->sacUser)
+        ->get(route('bri-funds.entity-detail', ['entityName' => 'MAGANG', 'category' => 'CUSTOM']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('BriFund/EntityDetail')
+            ->where('entityName', 'MAGANG')
+            ->where('category', 'CUSTOM')
+            ->where('inflowTotalCents', 1008000000)
+            ->where('outflowTotalCents', 644600000)
+            ->where('runningBalanceCents', 363400000)
+            ->where('postings.total', 2)
+        );
+
+    $this->actingAs($this->sacUser)
+        ->get(route('bri-funds.entity-detail', ['entityName' => 'MAGANG', 'category' => 'B2B']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('BriFund/EntityDetail')
+            ->where('entityName', 'MAGANG')
+            ->where('category', 'B2B')
+            ->where('inflowTotalCents', 1228000000)
+            ->where('outflowTotalCents', 1228000000)
+            ->where('runningBalanceCents', 0)
+            ->where('postings.total', 2)
+        );
+});

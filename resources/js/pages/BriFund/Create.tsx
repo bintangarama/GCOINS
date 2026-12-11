@@ -111,14 +111,20 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
             );
             if (exactWithCategory) return exactWithCategory;
         }
+        const preferredPool =
+            data.type === 'OUTFLOW' ? entities.filter((e) => e.running_balance_cents > 0) : entities;
         return (
+            preferredPool.find(
+                (e) => e.entity_name.trim().toLowerCase() === normalized && e.category === data.category
+            ) ||
+            preferredPool.find((e) => e.entity_name.trim().toLowerCase() === normalized) ||
             entities.find(
                 (e) => e.entity_name.trim().toLowerCase() === normalized && e.category === data.category
             ) ||
             entities.find((e) => e.entity_name.trim().toLowerCase() === normalized) ||
             null
         );
-    }, [data.entity_name, data.category, preferredCategory, entities]);
+    }, [data.entity_name, data.category, data.type, preferredCategory, entities]);
 
     // Auto-sync category & custom_category_name whenever a registered entity is matched
     useEffect(() => {
@@ -473,31 +479,35 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
 
                             {/* Step 2: Category & Sub-Category (Auto-Locked if Existing Entity, Editable if New Entity in INFLOW) */}
                             {isExistingEntity && currentEntityInfo ? (
-                                <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                                            <Lock className="h-3.5 w-3.5 text-primary" />
-                                            <span>Kategori Dana Terisi Otomatis</span>
-                                            <Badge variant="secondary" className="text-[10px] font-normal">
-                                                Rekanan Terdaftar
+                                <div className="space-y-1.5">
+                                    <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                                <Lock className="h-3.5 w-3.5 text-primary" />
+                                                <span>Kategori Dana Terisi Otomatis</span>
+                                                <Badge variant="secondary" className="text-[10px] font-normal">
+                                                    Rekanan Terdaftar
+                                                </Badge>
+                                            </div>
+                                            <div className="text-xs text-muted-foreground">
+                                                {CATEGORY_LABELS[currentEntityInfo.category as BriPostingCategory] || currentEntityInfo.category}
+                                                {currentEntityInfo.custom_category_name && (
+                                                    <span className="font-semibold text-foreground">
+                                                        {' '}
+                                                        • Sub-Kategori: {currentEntityInfo.custom_category_name}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 bg-background">
+                                                {currentEntityInfo.category}
+                                                {currentEntityInfo.custom_category_name ? ` / ${currentEntityInfo.custom_category_name}` : ''}
                                             </Badge>
                                         </div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {CATEGORY_LABELS[currentEntityInfo.category as BriPostingCategory] || currentEntityInfo.category}
-                                            {currentEntityInfo.custom_category_name && (
-                                                <span className="font-semibold text-foreground">
-                                                    {' '}
-                                                    • Sub-Kategori: {currentEntityInfo.custom_category_name}
-                                                </span>
-                                            )}
-                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 bg-background">
-                                            {currentEntityInfo.category}
-                                            {currentEntityInfo.custom_category_name ? ` / ${currentEntityInfo.custom_category_name}` : ''}
-                                        </Badge>
-                                    </div>
+                                    <InputError message={errors.category} />
+                                    <InputError message={errors.custom_category_name} />
                                 </div>
                             ) : (
                                 !isOutflow && (

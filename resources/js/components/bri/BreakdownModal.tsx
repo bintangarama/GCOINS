@@ -259,7 +259,9 @@ export function BreakdownModal({
                                                         </Button>
                                                     </Link>
                                                 )}
-                                                <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}`}>
+                                                <Link
+                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                >
                                                     <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary">
                                                         Rincian
                                                         <ChevronRight className="size-3" />

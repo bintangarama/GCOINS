@@ -48,21 +48,38 @@ class CreatePostingAction
             throw new InvalidArgumentException("Kategori posting {$data['category']} tidak valid.");
         }
 
+        $store = Store::findOrFail($actor->store_id);
+        $entityName = trim($data['entity_name']);
+
         $customCategoryName = null;
         if ($data['category'] === BriFundPosting::CATEGORY_CUSTOM) {
-            $customCategoryName = trim($data['custom_category_name'] ?? '');
-            if (empty($customCategoryName)) {
-                throw new InvalidArgumentException('Nama kategori khusus wajib diisi jika memilih kategori CUSTOM.');
+            $providedCustomName = trim((string) ($data['custom_category_name'] ?? ''));
+
+            if ($providedCustomName !== '') {
+                $customCategoryName = $providedCustomName;
+            } else {
+                $existingQuery = BriFundPosting::withoutGlobalScopes()
+                    ->where('store_id', $store->id)
+                    ->where('category', BriFundPosting::CATEGORY_CUSTOM)
+                    ->where('entity_name', $entityName);
+
+                if ((clone $existingQuery)->exists()) {
+                    $customCategoryName = (clone $existingQuery)
+                        ->whereNotNull('custom_category_name')
+                        ->where('custom_category_name', '!=', '')
+                        ->latest('created_at')
+                        ->value('custom_category_name');
+                } elseif ($data['type'] !== BriFundPosting::TYPE_OUTFLOW) {
+                    throw new InvalidArgumentException('Nama kategori khusus wajib diisi jika memilih kategori CUSTOM.');
+                }
             }
         }
-
-        $store = Store::findOrFail($actor->store_id);
 
         // Rule 7: Zero-Deficit Guard (Check 1 - at Creation time)
         if ($data['type'] === BriFundPosting::TYPE_OUTFLOW) {
             $this->balanceService->assertZeroDeficit(
                 $store->id,
-                $data['entity_name'],
+                $entityName,
                 $data['amount_cents'],
                 $data['category']
             );
@@ -73,12 +90,12 @@ class CreatePostingAction
         $approvedById = $actor->id;
         $approvedAt = now();
 
-        return DB::transaction(function () use ($data, $actor, $store, $status, $approvedById, $approvedAt, $customCategoryName, $ipAddress) {
+        return DB::transaction(function () use ($data, $actor, $store, $entityName, $status, $approvedById, $approvedAt, $customCategoryName, $ipAddress) {
             $posting = BriFundPosting::create([
                 'store_id' => $store->id,
                 'category' => $data['category'],
                 'custom_category_name' => $customCategoryName,
-                'entity_name' => trim($data['entity_name']),
+                'entity_name' => $entityName,
                 'type' => $data['type'],
                 'amount_cents' => $data['amount_cents'],
                 'purpose' => trim($data['purpose']),

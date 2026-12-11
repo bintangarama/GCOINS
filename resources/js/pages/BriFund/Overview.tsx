@@ -349,7 +349,9 @@ export default function BriFundOverview({
                                                                 </Button>
                                                             </Link>
                                                         )}
-                                                        <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}`}>
+                                                        <Link
+                                                            href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                        >
                                                             <Button variant="ghost" size="sm" className="h-7 px-2 gap-1 text-xs">
                                                                 Rincian
                                                                 <ChevronRight className="h-3.5 w-3.5" />
@@ -431,7 +433,9 @@ export default function BriFundOverview({
                                                             </Button>
                                                         </Link>
                                                     )}
-                                                    <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}`}>
+                                                    <Link
+                                                        href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                    >
                                                         <Button variant="outline" size="sm" className="h-8 px-2 gap-1 text-xs">
                                                             Rincian
                                                             <ChevronRight className="h-3.5 w-3.5" />
