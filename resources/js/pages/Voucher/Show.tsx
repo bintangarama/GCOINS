@@ -17,6 +17,8 @@ import {
     Undo2,
     Tags,
     User as UserIcon,
+    CopyPlus,
+    ArrowRight,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -55,6 +57,7 @@ interface VoucherShowProps {
         settle: boolean;
         cancel: boolean;
         refund: boolean;
+        reissue?: boolean;
     };
 }
 
@@ -88,7 +91,11 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
 
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showRecallConfirm, setShowRecallConfirm] = useState(false);
+    const [showReissueConfirm, setShowReissueConfirm] = useState(false);
     const [reclassifyDialogOpen, setReclassifyDialogOpen] = useState(false);
+
+    const isSacOrSm = Boolean(currentUser && ['SAC', 'SM'].includes(currentUser.role));
+    const willSubmitOnReissue = isSacOrSm && Boolean(voucher.receipt_image_url);
 
     const handleDelete = () => {
         setShowDeleteConfirm(true);
@@ -249,8 +256,92 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 Konfirmasi Pengembalian Kas
                             </Button>
                         )}
+
+                        {can.reissue && (
+                            <Button
+                                size="sm"
+                                disabled={isSubmitting}
+                                onClick={() => setShowReissueConfirm(true)}
+                                className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                            >
+                                <CopyPlus className="w-3.5 h-3.5" />
+                                Ajukan Ulang
+                            </Button>
+                        )}
                     </div>
                 </PageHeader>
+
+                {/* Lineage Banner: Bound to a pending KKCL Settlement Recap */}
+                {voucher.status === 'DISBURSED' && voucher.settlement && (
+                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                            <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                            <div>
+                                <span className="font-semibold">Dalam Rekap (Menunggu Cair Pusat): </span>
+                                Bon ini sudah tergabung dalam dokumen rekap{' '}
+                                <Link
+                                    href={`/vouchers/settlements/${voucher.settlement.id}`}
+                                    className="font-mono font-semibold underline"
+                                >
+                                    {voucher.settlement.settlement_number}
+                                </Link>{' '}
+                                dan menunggu konfirmasi pencairan dana dari pusat. Kategori dan pembatalan bon terkunci selama masih terikat rekap.
+                            </div>
+                        </div>
+                        <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1 shrink-0 border-amber-300 dark:border-amber-700">
+                            <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
+                                Buka Rekap
+                                <ArrowRight className="size-3" />
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+
+                {/* Lineage Banner: Already reissued to a new voucher */}
+                {voucher.active_reissue && (
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3.5 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                            <CopyPlus className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                            <div>
+                                <span className="font-semibold">Sudah Diajukan Ulang: </span>
+                                Bon ini telah diterbitkan ulang dengan nomor baru{' '}
+                                <Link
+                                    href={`/vouchers/${voucher.active_reissue.id}`}
+                                    className="font-mono font-semibold underline hover:text-blue-950 dark:hover:text-white"
+                                >
+                                    {voucher.active_reissue.voucher_number}
+                                </Link>
+                                .
+                            </div>
+                        </div>
+                        <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1 shrink-0 border-blue-300 dark:border-blue-700">
+                            <Link href={`/vouchers/${voucher.active_reissue.id}`}>
+                                Lihat Bon Baru
+                                <ArrowRight className="size-3" />
+                            </Link>
+                        </Button>
+                    </div>
+                )}
+
+                {/* Lineage Banner: This voucher is a reissue of an earlier refunded voucher */}
+                {voucher.reissued_from && (
+                    <div className="bg-muted/60 border border-border rounded-lg p-3.5 text-xs text-muted-foreground flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                            <RotateCcw className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
+                            <div>
+                                <span className="font-semibold text-foreground">Pengajuan Ulang: </span>
+                                Bon ini merupakan pengajuan ulang dari bon sebelumnya nomor{' '}
+                                <Link
+                                    href={`/vouchers/${voucher.reissued_from.id}`}
+                                    className="font-mono font-semibold text-primary underline"
+                                >
+                                    {voucher.reissued_from.voucher_number}
+                                </Link>
+                                .
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Anti Self-Approval notice when an approver views their own submitted voucher */}
                 {isOwnSubmittedVoucher && (
@@ -650,11 +741,31 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                 open={showRecallConfirm}
                 onOpenChange={setShowRecallConfirm}
                 title="Tarik Pengajuan Kembali ke Draft?"
-                description={`Pengajuan bon ${voucher.voucher_number} akan dikembalikan ke status DRAFT agar Anda dapat merevisi kategori, nominal, maupun lampiran bukti, lalu mengajukannya kembali.`}
+                description={`Pengajuan bon ${voucher.voucher_number} akan dikembalikan ke status Draft agar Anda dapat merevisi kategori, nominal, maupun lampiran bukti, lalu mengajukannya kembali.`}
                 confirmText="Ya, Tarik ke Draft"
                 isLoading={isSubmitting}
                 onConfirm={() =>
                     handleAction('recall', undefined, () => setShowRecallConfirm(false))
+                }
+            />
+
+            <ConfirmDialog
+                open={showReissueConfirm}
+                onOpenChange={setShowReissueConfirm}
+                title="Ajukan Ulang Bon Kas Kecil?"
+                description={
+                    willSubmitOnReissue
+                        ? `Sistem akan membuat bon baru (nomor urut baru) berdasarkan data bon ${voucher.voucher_number} beserta lampiran kuitansinya dan langsung mengirimkannya ke antrean persetujuan. Bon lama tetap tersimpan sebagai arsip pengembalian.`
+                        : `Sistem akan membuat draft bon baru (nomor urut baru) berdasarkan data bon ${voucher.voucher_number} beserta lampiran kuitansinya agar Anda dapat memeriksa atau melengkapi data sebelum diajukan. Bon lama tetap tersimpan sebagai arsip.`
+                }
+                confirmText={willSubmitOnReissue ? 'Ya, Ajukan Ulang' : 'Ya, Buat Draft Baru'}
+                isLoading={isSubmitting}
+                onConfirm={() =>
+                    handleAction(
+                        'reissue',
+                        { submit_immediately: willSubmitOnReissue },
+                        () => setShowReissueConfirm(false)
+                    )
                 }
             />
 

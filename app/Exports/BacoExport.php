@@ -560,9 +560,9 @@ class BacoExport implements Export, WithEvents, WithTitle
 
         return PettyCashVoucher::where('store_id', $session->store_id)
             ->where('status', PettyCashVoucher::STATUS_DISBURSED)
-            ->with('requester:id,name,nik')
+            ->with(['requester:id,name,nik', 'settlement:id,settlement_number,status'])
             ->latest()
-            ->get(['id', 'voucher_number', 'requester_id', 'purpose', 'amount_cents', 'category', 'disbursed_at'])
+            ->get(['id', 'voucher_number', 'requester_id', 'settlement_id', 'purpose', 'amount_cents', 'category', 'disbursed_at'])
             ->toArray();
     }
 

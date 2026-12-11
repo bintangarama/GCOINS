@@ -53,17 +53,23 @@ export interface AuditLog {
     created_at?: string;
 }
 
+export type SettlementStatus = 'SUBMITTED' | 'SETTLED';
+
 export interface PettyCashSettlement {
     id: string;
     store_id: string;
     settlement_number: string;
     total_amount_cents: number;
-    status: string;
+    status: SettlementStatus | string;
     settled_by_id: string;
     notes?: string | null;
+    reimbursed_at?: string | null;
+    reimbursed_by_id?: string | null;
+    reimbursement_notes?: string | null;
     created_at: string;
     updated_at: string;
     settled_by?: User | null;
+    reimbursed_by?: User | null;
     store?: {
         id: string;
         name: string;
@@ -74,10 +80,17 @@ export interface PettyCashSettlement {
     vouchers_count?: number;
 }
 
+export interface VoucherReference {
+    id: string;
+    voucher_number: string;
+    status: VoucherStatus;
+}
+
 export interface PettyCashVoucher {
     id: string;
     store_id: string;
     settlement_id?: string | null;
+    reissued_from_voucher_id?: string | null;
     voucher_number: string;
     requester_id: string;
     amount_cents: number;
@@ -100,6 +113,8 @@ export interface PettyCashVoucher {
     approved_by?: User;
     disbursed_by?: User;
     settlement?: PettyCashSettlement | null;
+    reissued_from?: VoucherReference | null;
+    active_reissue?: VoucherReference | null;
     attachments?: Attachment[];
     audit_logs?: AuditLog[];
 }

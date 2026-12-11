@@ -3,10 +3,12 @@
 use App\Actions\Voucher\ApproveVoucherAction;
 use App\Actions\Voucher\BatchSettleVouchersAction;
 use App\Actions\Voucher\CancelVoucherAction;
+use App\Actions\Voucher\ConfirmSettlementReimbursementAction;
 use App\Actions\Voucher\DisburseVoucherAction;
 use App\Actions\Voucher\RefundVoucherAction;
 use App\Actions\Voucher\SubmitVoucherAction;
 use App\Exceptions\InvalidVoucherStateException;
+use App\Models\PettyCashSettlement;
 use App\Models\PettyCashVoucher;
 use App\Models\Store;
 use App\Models\User;
@@ -172,9 +174,26 @@ test('T-STM-04: Voucher DISBURSED -> SETTLED valid (batch)', function () {
         'disbursed_at' => now(),
     ]);
 
-    $settled = $this->settleAction->execute([$voucher1->id, $voucher2->id], $this->sacUser);
+    $recapped = $this->settleAction->execute([$voucher1->id, $voucher2->id], $this->sacUser);
+    $settlement = $recapped->first()->settlement;
 
-    expect($settled)->toHaveCount(2)
+    // Stage 1: Bound to SUBMITTED recap, vouchers remain DISBURSED in K_bon
+    expect($recapped)->toHaveCount(2)
+        ->and($settlement->status)->toBe(PettyCashSettlement::STATUS_SUBMITTED)
+        ->and($voucher1->fresh()->settlement_id)->toBe($settlement->id)
+        ->and($voucher1->fresh()->status)->toBe(PettyCashVoucher::STATUS_DISBURSED)
+        ->and($voucher2->fresh()->status)->toBe(PettyCashVoucher::STATUS_DISBURSED);
+
+    $this->assertDatabaseHas('audit_logs', [
+        'entity_id' => $voucher1->id,
+        'action' => 'BIND_VOUCHER_TO_RECAP',
+    ]);
+
+    // Stage 2: Confirm reimbursement from HO transitions settlement & vouchers to SETTLED
+    app(ConfirmSettlementReimbursementAction::class)
+        ->execute($settlement, $this->sacUser);
+
+    expect($settlement->fresh()->status)->toBe(PettyCashSettlement::STATUS_SETTLED)
         ->and($voucher1->fresh()->status)->toBe(PettyCashVoucher::STATUS_SETTLED)
         ->and($voucher2->fresh()->status)->toBe(PettyCashVoucher::STATUS_SETTLED);
 

@@ -138,6 +138,23 @@ test('SAC can batch settle multiple disbursed vouchers', function () {
 
     $response->assertRedirect('/vouchers/settlement');
 
+    // Stage 1: Recap created as SUBMITTED; vouchers remain DISBURSED (staying in K_bon) until HO reimbursement is confirmed
+    $settlementId = session('settlement_id');
+    expect($settlementId)->not->toBeNull()
+        ->and($v1->fresh()->settlement_id)->toBe($settlementId)
+        ->and($v1->fresh()->status)->toBe(PettyCashVoucher::STATUS_DISBURSED)
+        ->and($v1->fresh()->settled_at)->toBeNull()
+        ->and($v2->fresh()->settlement_id)->toBe($settlementId)
+        ->and($v2->fresh()->status)->toBe(PettyCashVoucher::STATUS_DISBURSED)
+        ->and($v2->fresh()->settled_at)->toBeNull();
+
+    // Stage 2: SAC confirms reimbursement received from Head Office
+    $confirmResponse = $this->post("/vouchers/settlements/{$settlementId}/confirm-reimbursement", [
+        'reimbursed_date' => now()->toDateString(),
+        'reimbursement_notes' => 'Transfer HO masuk BRI',
+    ]);
+    $confirmResponse->assertRedirect();
+
     expect($v1->fresh()->status)->toBe(PettyCashVoucher::STATUS_SETTLED)
         ->and($v1->fresh()->settled_at)->not->toBeNull()
         ->and($v2->fresh()->status)->toBe(PettyCashVoucher::STATUS_SETTLED)

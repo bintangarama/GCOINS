@@ -13,7 +13,14 @@ class PettyCashSettlement extends Model
 {
     use HasCuid2, HasFactory, HasStoreScope;
 
+    public const STATUS_SUBMITTED = 'SUBMITTED';
+
     public const STATUS_SETTLED = 'SETTLED';
+
+    public const STATUSES = [
+        self::STATUS_SUBMITTED,
+        self::STATUS_SETTLED,
+    ];
 
     protected $fillable = [
         'store_id',
@@ -22,12 +29,16 @@ class PettyCashSettlement extends Model
         'status',
         'settled_by_id',
         'notes',
+        'reimbursed_at',
+        'reimbursed_by_id',
+        'reimbursement_notes',
     ];
 
     protected function casts(): array
     {
         return [
             'total_amount_cents' => 'integer',
+            'reimbursed_at' => 'datetime',
         ];
     }
 
@@ -39,6 +50,21 @@ class PettyCashSettlement extends Model
     public function settledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'settled_by_id');
+    }
+
+    public function reimbursedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reimbursed_by_id');
+    }
+
+    public function isPendingReimbursement(): bool
+    {
+        return $this->status === self::STATUS_SUBMITTED;
+    }
+
+    public function isSettled(): bool
+    {
+        return $this->status === self::STATUS_SETTLED;
     }
 
     public function vouchers(): HasMany

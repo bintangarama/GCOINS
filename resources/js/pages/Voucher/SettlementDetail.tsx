@@ -8,30 +8,37 @@ import {
     Calendar,
     Layers,
     RotateCcw,
+    Clock,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { formatMoney } from '@/lib/money';
 import { PettyCashSettlement, PettyCashVoucher } from '@/types/voucher';
 import { PageProps, User } from '@/types/auth';
 import { CancelSettlementDialog } from '@/components/voucher/CancelSettlementDialog';
+import { ConfirmReimbursementDialog } from '@/components/voucher/ConfirmReimbursementDialog';
 import { resolveRememberedListUrl } from '@/lib/list-url-memory';
 
 interface SettlementDetailProps {
     settlement: PettyCashSettlement;
     categories: { code: string; name: string }[];
     storeManager?: User | null;
+    canConfirmReimbursement?: boolean;
 }
 
 export default function SettlementDetailPage({
     settlement,
     categories,
     storeManager,
+    canConfirmReimbursement = false,
 }: SettlementDetailProps) {
     const { auth } = usePage<PageProps>().props;
     const canCancel = ['SAC', 'SM', 'SYSTEM_ADMIN'].includes(auth.user?.role || '');
     const [showCancelDialog, setShowCancelDialog] = useState(false);
+    const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+    const isPendingReimbursement = settlement.status === 'SUBMITTED';
 
     const handlePrint = () => {
         window.print();
@@ -105,16 +112,29 @@ export default function SettlementDetailPage({
                             </Button>
                         </Link>
                         <div>
-                            <h2 className="text-lg font-bold text-foreground">
-                                Rekap Pengeluaran Kas Kecil
-                            </h2>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h2 className="text-lg font-bold text-foreground">
+                                    Rekap Pengeluaran Kas Kecil
+                                </h2>
+                                {isPendingReimbursement ? (
+                                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 gap-1 font-medium text-[11px]">
+                                        <Clock className="size-3" />
+                                        Menunggu Cair Pusat
+                                    </Badge>
+                                ) : (
+                                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 gap-1 font-medium text-[11px]">
+                                        <CheckCircle2 className="size-3" />
+                                        Dana Cair (Selesai)
+                                    </Badge>
+                                )}
+                            </div>
                             <p className="text-xs text-muted-foreground font-mono">
                                 {settlement.settlement_number}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {canCancel && (
                             <Button
                                 variant="outline"
@@ -153,6 +173,48 @@ export default function SettlementDetailPage({
                     </div>
                 </div>
 
+                {/* Status Info Banner (Hidden on print) */}
+                {isPendingReimbursement ? (
+                    <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                        <div className="flex items-start gap-2.5">
+                            <Clock className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                            <div>
+                                <p className="font-semibold">Menunggu Pencairan Dana Pengganti dari Kantor Pusat</p>
+                                <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                                    Dokumen rekap sudah siap dicetak / diekspor ke Excel untuk dikirim ke pusat. Selama dana belum masuk ke rekening BRI toko, nilai bon dalam rekap ini tetap dihitung dalam bon gantung pada Cash Opname agar saldo tetap seimbang.
+                                </p>
+                            </div>
+                        </div>
+                        {canConfirmReimbursement && (
+                            <Button
+                                size="sm"
+                                onClick={() => setShowConfirmDialog(true)}
+                                className="shrink-0 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8"
+                            >
+                                <CheckCircle2 className="size-3.5" />
+                                Konfirmasi Dana Cair
+                            </Button>
+                        )}
+                    </div>
+                ) : (
+                    settlement.reimbursed_at && (
+                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5 print:hidden">
+                            <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                            <div>
+                                <p className="font-semibold">
+                                    Dana Pengganti Sudah Cair pada {formatDateLong(settlement.reimbursed_at)}
+                                    {settlement.reimbursed_by?.name ? ` (dikonfirmasi oleh ${settlement.reimbursed_by.name})` : ''}
+                                </p>
+                                {settlement.reimbursement_notes && (
+                                    <p className="text-emerald-800/90 dark:text-emerald-300/90 mt-0.5">
+                                        Catatan: {settlement.reimbursement_notes}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    )
+                )}
+
                 {/* Document Sheet (Styled for Screen & Crisp A4 Landscape Print) */}
                 <Card className="border shadow-md bg-white text-slate-900 p-6 md:p-8 print:p-0 print:border-none print:shadow-none overflow-x-auto">
                     <div className="min-w-[950px] space-y-4 text-xs font-sans">
@@ -170,8 +232,14 @@ export default function SettlementDetailPage({
                                 </p>
                             </div>
                             <div className="text-right">
-                                <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 font-mono text-[11px] font-bold rounded border border-slate-200">
-                                    STATUS: {settlement.status}
+                                <span
+                                    className={`inline-block px-2.5 py-1 font-sans text-[11px] font-bold rounded border ${
+                                        isPendingReimbursement
+                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    }`}
+                                >
+                                    {isPendingReimbursement ? 'Menunggu Cair Pusat' : 'Dana Cair (Selesai)'}
                                 </span>
                             </div>
                         </div>
@@ -330,6 +398,18 @@ export default function SettlementDetailPage({
             <CancelSettlementDialog
                 open={showCancelDialog}
                 onOpenChange={setShowCancelDialog}
+                settlement={{
+                    id: settlement.id,
+                    settlement_number: settlement.settlement_number,
+                    total_amount_cents: settlement.total_amount_cents,
+                    status: settlement.status,
+                    voucher_count: vouchers.length,
+                }}
+            />
+
+            <ConfirmReimbursementDialog
+                open={showConfirmDialog}
+                onOpenChange={setShowConfirmDialog}
                 settlement={{
                     id: settlement.id,
                     settlement_number: settlement.settlement_number,

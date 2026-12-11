@@ -79,14 +79,18 @@ These are used in flash messages and policy rejections:
 | PUT | `/vouchers/{voucher}/category` | `VoucherController@reclassifyCategory` | Reclassify expense category prior to `SETTLED` (`SS`/`SAC`/`SM`) |
 | POST | `/vouchers/{voucher}/approve` | `VoucherController@approve` | Approve (Universal Anti Self-Approval enforced for all roles) |
 | POST | `/vouchers/bulk-approve` | `VoucherController@bulkApprove` | Atomic bulk approval (Universal Anti Self-Approval enforced) |
+| POST | `/vouchers/bulk-disburse` | `VoucherController@bulkDisburse` | Atomic bulk disbursement of `APPROVED_SS` vouchers (SAC only) |
+| POST | `/vouchers/bulk-reissue` | `VoucherController@bulkReissue` | Atomic bulk reissue of `REFUNDED` vouchers with receipts directly to `SUBMITTED` (SAC/SM only) |
 | POST | `/vouchers/{voucher}/reject` | `VoucherController@reject` | Reject (reason mandatory, Universal Anti Self-Approval enforced) |
 | POST | `/vouchers/{voucher}/disburse` | `VoucherController@disburse` | Disburse cash (SAC only) |
 | POST | `/vouchers/{voucher}/cancel` | `VoucherController@cancel` | Cancel post-disburse |
 | POST | `/vouchers/{voucher}/refund` | `VoucherController@refund` | Confirm refund (SAC only) |
+| POST | `/vouchers/{voucher}/reissue` | `VoucherController@reissue` | Reissue a `REFUNDED` voucher as a new voucher with cloned attachments (original requester → `DRAFT`, SAC/SM → `SUBMITTED`) |
 | GET | `/vouchers/pending` | `VoucherController@pending` | Approval queue (`Gate::authorize` protected) |
 | GET | `/vouchers/settlements` | `PettyCashSettlementController@index` | Settlement archive list |
 | POST | `/vouchers/settlements` | `PettyCashSettlementController@store` | Generate KKCL & instant settle |
-| GET | `/vouchers/settlements/{settlement}` | `PettyCashSettlementController@show` | Columnar matrix workspace (A4 print) |
+| GET | `/vouchers/settlements/{settlement}` | `PettyCashSettlementController@show` | Columnar matrix workspace (A4 print) & reimbursement confirmation |
+| POST | `/vouchers/settlements/{settlement}/confirm-reimbursement` | `PettyCashSettlementController@confirmReimbursement` | Confirm HO reimbursement received (`SUBMITTED → SETTLED`, SAC only) |
 | DELETE | `/vouchers/settlements/{settlement}` | `PettyCashSettlementController@destroy` | Cancel/undo KKCL recap, revert vouchers to DISBURSED (SAC/SM/SYSADMIN) |
 | GET | `/vouchers/settlements/{settlement}/export` | `PettyCashSettlementController@exportExcel` | Export matrix spreadsheet (.xlsx) |
 | GET | `/vouchers/settlement` | `VoucherController@settlement` | Pending `DISBURSED` settlement workspace (supports inline category reclassification) |

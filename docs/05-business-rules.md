@@ -108,6 +108,7 @@ DRAFT ⇄ SUBMITTED → APPROVED_SS → DISBURSED → SETTLED
 
 - `SUBMITTED → DRAFT` (*Recall / Withdraw*): Diizinkan **hanya oleh pemohon asli (`requester_id == current_user.id`)** selama bon masih berstatus `SUBMITTED` (belum disetujui atau ditolak approver), dan wajib mencatat `RECALL_VOUCHER` pada `audit_logs`.
 - **Reklasifikasi Kategori Sebelum Settlement**: Perubahan kolom `category` (tanpa mengubah `amount_cents`, `status`, maupun lampiran bukti) diizinkan oleh `SS`, `SAC`, atau `SM` pada status `SUBMITTED`, `APPROVED_SS`, atau `DISBURSED` dengan pencatatan wajib `RECLASSIFY_CATEGORY` di `audit_logs`. Setelah berstatus `SETTLED`, `REJECTED`, atau `REFUNDED`, kategori terkunci permanen (*immutable*).
+- **Pengajuan Ulang Bon `REFUNDED` (*Reissue*)**: Bon berstatus `REFUNDED` tetap terkunci permanen (*immutable*), namun dapat diajukan ulang sebagai **bon baru dengan nomor dokumen baru** (`reissued_from_voucher_id`) sambil menyalin data transaksi, pemohon asli yang masih aktif, serta file & metadata lampiran kuitansi/barang. Untuk mencegah *double-claim* (termasuk lintas rantai `#1 → #2 → #3`), bon lama tetap terkunci setelah memiliki bon pengganti kecuali bon pengganti tersebut ditolak (`REJECTED`) atau dihapus saat `DRAFT`; jika bon pengganti kelak kembali `REFUNDED`, hanya bon `REFUNDED` terbaru di ujung rantai yang boleh diajukan ulang. Setiap pengajuan ulang wajib mencatat `REISSUE_VOUCHER` serta `REISSUED_TO_NEW_VOUCHER` di `audit_logs`. Pemohon asli mengajukan ulang sebagai `DRAFT`; `SAC`/`SM` dapat mengajukan ulang satuan maupun massal langsung ke `SUBMITTED` apabila bukti kuitansi tersedia (Rule 15).
 
 Any transition not shown above must be **rejected** with error `VOUCHER_INVALID_STATE`.
 
@@ -198,12 +199,11 @@ No financial state change may occur without an audit log entry.
 1. **Nomor Dokumen Rekapitulasi Kas Kecil (KKCL)**:
    - Format: `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}` (Contoh: `001/KKCL/TG-001/X/2026`).
    - Penomoran bersifat atomik berbasis transaksi database dan reset setiap pergantian bulan kalender per toko.
-2. **One-Click Instant Settlement by SAC**:
-   - Alur settlement rekapitulasi diselesaikan langsung saat dibuat oleh SAC (Status langsung `SETTLED`).
-   - Tidak memerlukan alur multi-step approval tambahan di level toko karena SAC memegang tanggung jawab fisik kasir.
-3. **Anti Double-Settlement Locking**:
-   - Seluruh voucher berstatus `DISBURSED` yang dipilih diikat secara permanen ke `settlement_id`.
-   - Status voucher seketika beralih ke `SETTLED` dan tidak dapat diikutsertakan pada rekapitulasi lain.
+2. **Two-Stage KKCL Settlement & Reimbursement Lifecycle**:
+   - **Tahap 1 — Pembuatan Rekap (`SUBMITTED` / Menunggu Cair Pusat)**: Saat SAC membuat rekap KKCL (`POST /vouchers/batch-settle`), dokumen rekap berstatus `SUBMITTED`. Seluruh bon terpilih diikat secara atomik ke `settlement_id` (terkunci dari rekap ganda, pembatalan bon, maupun reklasifikasi kategori), **namun status bon tetap `DISBURSED`** sehingga nilainya tetap terhitung pada Kantong 2 ($K_{\text{bon}}$) Cash Opname selama dana pengganti dari pusat belum masuk rekening BRI.
+   - **Tahap 2 — Konfirmasi Dana Cair (`SETTLED` / Dana Cair)**: Setelah transfer penggantian dari pusat benar-benar diterima di rekening BRI toko, SAC mengonfirmasi pencairan (`POST /vouchers/settlements/{settlement}/confirm-reimbursement`). Status rekap dan seluruh bon di dalamnya beralih menjadi `SETTLED` (`reimbursed_at` & `settled_at` tercatat), keluar dari $K_{\text{bon}}$ secara bersamaan dengan naiknya $K_{\text{bri}}$, serta menyinkronkan sesi Cash Opname `DRAFT` aktif jika ada.
+3. **Anti Double-Settlement & Recapped-Voucher Locking**:
+   - Seluruh bon yang telah terikat `settlement_id` (baik pada rekap `SUBMITTED` maupun `SETTLED`) tidak dapat diikutsertakan pada rekapitulasi lain, tidak dapat dibatalkan sepihak (`cancel`), dan tidak dapat diubah kategorinya (`reclassifyCategory`) sebelum rekap dibatalkan.
 4. **Dual-Scope Category Governance**:
    - Kategori Kas Kecil beroperasi dalam 2 skop: **Global** (`store_id = NULL`) dan **Store-Specific** (`store_id = current_store_id`).
    - Dropdown formulir voucher dan matriks rekapitulasi menggabungkan seluruh kategori global aktif dan kategori kustom aktif milik toko pemohon (`scopeForStore`).
@@ -228,6 +228,12 @@ Fitur aksi massal (*bulk actions*) diatur secara ketat berdasarkan risiko finans
      - Diizinkan bagi `SS`, `SAC`, dan `SM` (baik dari halaman Antrean Persetujuan `/vouchers/pending` maupun Daftar Bon `/vouchers`).
      - **Wajib Menegakkan Rule 5 (Anti Self-Approval)**: Pembuat bon dilarang menyetujui bon miliknya sendiri (berlaku untuk seluruh role approver: `SS`, `SAC`, maupun `SM`). Jika dalam satu batch terdapat 1 saja bon milik user yang sedang login, transaksi DIBATALKAN SELURUHNYA secara atomik (`DB::transaction`) dan melempar HTTP 403 `ForbiddenSelfApprovalException`.
      - UI wajib mencegah persetujuan untuk bon milik sendiri dan menampilkan badge penanda `Milik Sendiri`.
+   - **Pengajuan Ulang Massal Bon `REFUNDED` (`POST /vouchers/bulk-reissue`)**:
+     - Diizinkan bagi `SAC` dan `SM` untuk bon berstatus `REFUNDED` di toko yang sama yang memiliki bukti kuitansi (`receipt_image_url != null`) dan belum memiliki bon pengganti aktif.
+     - Diproses secara atomik (`DB::transaction`), menerbitkan nomor bon baru per item, mempertahankan `requester_id` asli (jika aktif), menyalin file lampiran, dan mencatat audit log pada bon lama maupun baru.
+   - **Pencairan Massal Bon Kas Kecil (`POST /vouchers/bulk-disburse`)**:
+     - Diizinkan khusus bagi `SAC` untuk bon berstatus `APPROVED_SS` di toko yang sama.
+     - Diproses secara atomik melalui `DisburseVoucherAction` untuk setiap bon agar pencatatan `DISBURSE_VOUCHER` di `audit_logs` dan penyelesaian biaya admin bank tertunda tetap dijalankan per dokumen.
    - **Ekspor Excel Selektif (`GET /vouchers/export?voucher_ids=...`)**:
      - Diizinkan pada seluruh role toko yang memiliki izin ekspor.
      - Operasi pembacaan non-mutasi untuk kemudahan pencetakan laporan selektif.

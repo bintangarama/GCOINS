@@ -18,6 +18,7 @@ export interface CancelSettlementTarget {
     id: string;
     settlement_number: string;
     total_amount_cents: number;
+    status?: string;
     voucher_count?: number;
 }
 
@@ -91,14 +92,20 @@ export function CancelSettlementDialog({
                         </div>
                         {typeof settlement.voucher_count === 'number' && (
                             <div className="flex justify-between items-center text-foreground font-medium">
-                                <span className="text-muted-foreground">Jumlah Voucher:</span>
+                                <span className="text-muted-foreground">Jumlah Bon:</span>
                                 <span className="font-semibold">{settlement.voucher_count} Transaksi</span>
                             </div>
                         )}
                         <p className="text-[11px] text-muted-foreground leading-relaxed pt-1 border-t border-destructive/10">
-                            <strong>Dampak Kas:</strong> Seluruh voucher akan kembali berstatus{' '}
-                            <code className="text-destructive font-semibold">DISBURSED</code> dan otomatis masuk kembali ke perhitungan{' '}
-                            <strong>Kantong 2 (K_bon)</strong> pada Cash Opname harian toko.
+                            {settlement.status === 'SUBMITTED' ? (
+                                <>
+                                    <strong>Dampak:</strong> Ikatan rekap dilepas dan seluruh bon kembali ke antrean <strong>Penyelesaian Bon</strong> agar dapat dipilih ulang (tidak mengubah total bon gantung pada Cash Opname).
+                                </>
+                            ) : (
+                                <>
+                                    <strong>Perhatian (Dana Sudah Cair):</strong> Rekap ini sebelumnya sudah dikonfirmasi cair. Membatalkannya akan mengembalikan seluruh bon ke status <strong>Sudah Dicairkan</strong> dan masuk kembali ke perhitungan bon gantung pada Cash Opname.
+                                </>
+                            )}
                         </p>
                     </div>
 

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Voucher\CancelSettlementAction;
+use App\Actions\Voucher\ConfirmSettlementReimbursementAction;
 use App\Exports\PettyCashMatrixRecapExport;
 use App\Http\Requests\Voucher\CancelSettlementRequest;
+use App\Http\Requests\Voucher\ConfirmSettlementReimbursementRequest;
 use App\Models\PettyCashCategory;
 use App\Models\PettyCashSettlement;
 use App\Models\User;
@@ -28,13 +30,17 @@ class PettyCashSettlementController extends Controller
             abort(403, __('Anda tidak memiliki hak akses untuk melihat daftar rekap penyelesaian kas kecil.'));
         }
 
-        $query = PettyCashSettlement::with(['settledBy:id,name,nik'])
+        $query = PettyCashSettlement::with(['settledBy:id,name,nik', 'reimbursedBy:id,name,nik'])
             ->withCount('vouchers')
             ->latest('created_at');
 
         if ($request->filled('search')) {
             $search = $request->input('search');
             $query->where('settlement_number', 'like', "%{$search}%");
+        }
+
+        if ($request->filled('status') && in_array($request->input('status'), PettyCashSettlement::STATUSES, true)) {
+            $query->where('status', $request->input('status'));
         }
 
         if ($request->filled('date_from')) {
@@ -48,9 +54,17 @@ class PettyCashSettlementController extends Controller
         $perPage = $this->resolvePerPage($request);
         $settlements = $query->paginate($perPage)->withQueryString();
 
+        $pendingQuery = PettyCashSettlement::where('status', PettyCashSettlement::STATUS_SUBMITTED);
+        $pendingSummary = [
+            'count' => (clone $pendingQuery)->count(),
+            'total_amount_cents' => (int) (clone $pendingQuery)->sum('total_amount_cents'),
+        ];
+
         return Inertia::render('Voucher/SettlementIndex', [
             'settlements' => $settlements,
-            'filters' => $request->only(['search', 'date_from', 'date_to']),
+            'filters' => $request->only(['search', 'status', 'date_from', 'date_to']),
+            'pendingSummary' => $pendingSummary,
+            'canConfirmReimbursement' => $currentUser->role === 'SAC',
         ]);
     }
 
@@ -72,6 +86,7 @@ class PettyCashSettlementController extends Controller
         $settlement->load([
             'store',
             'settledBy',
+            'reimbursedBy:id,name,nik',
             'vouchers' => function ($q) {
                 $q->with(['requester:id,name,nik', 'approvedBy:id,name,nik'])->orderBy('disbursed_at')->orderBy('created_at');
             },
@@ -112,7 +127,38 @@ class PettyCashSettlementController extends Controller
             'settlement' => $settlement,
             'categories' => $orderedCategories,
             'storeManager' => $storeManager,
+            'canConfirmReimbursement' => $currentUser->role === 'SAC' && $settlement->isPendingReimbursement(),
         ]);
+    }
+
+    /**
+     * Confirm reimbursement funds received from Head Office (SAC only).
+     */
+    public function confirmReimbursement(
+        ConfirmSettlementReimbursementRequest $request,
+        PettyCashSettlement $settlement,
+        ConfirmSettlementReimbursementAction $action
+    ): RedirectResponse {
+        $currentUser = $request->user();
+
+        if ($currentUser->store_id !== $settlement->store_id) {
+            abort(403, __('Anda tidak berwenang mengonfirmasi rekapitulasi dari toko lain.'));
+        }
+
+        $updated = $action->execute(
+            settlement: $settlement,
+            actor: $currentUser,
+            reimbursedDate: $request->validated('reimbursed_date'),
+            reimbursementNotes: $request->validated('reimbursement_notes'),
+            ipAddress: $request->ip()
+        );
+
+        return redirect()
+            ->back()
+            ->with(
+                'success',
+                "Pencairan dana dari pusat untuk rekap {$updated->settlement_number} berhasil dikonfirmasi. Seluruh bon kini berstatus Selesai Direkap."
+            );
     }
 
     /**

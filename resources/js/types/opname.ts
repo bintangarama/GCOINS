@@ -157,11 +157,13 @@ export interface DisbursedVoucher {
     id: string;
     voucher_number: string;
     requester_id: string;
+    settlement_id?: string | null;
     purpose: string;
     amount_cents: number;
     category: string;
     disbursed_at: string;
     requester?: { id: string; name: string; nik: string };
+    settlement?: { id: string; settlement_number: string; status: string } | null;
 }
 
 export interface PaginatedOpnameSessions {

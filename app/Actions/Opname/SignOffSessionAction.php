@@ -65,7 +65,8 @@ class SignOffSessionAction
             // Snapshot DISBURSED vouchers at this exact moment (4.6 Immutable Snapshot)
             $disbursedVouchersSnapshot = PettyCashVoucher::where('store_id', $session->store_id)
                 ->where('status', PettyCashVoucher::STATUS_DISBURSED)
-                ->get(['id', 'voucher_number', 'amount_cents', 'requester_id', 'purpose', 'category'])
+                ->with('settlement:id,settlement_number,status')
+                ->get(['id', 'voucher_number', 'amount_cents', 'requester_id', 'settlement_id', 'purpose', 'category'])
                 ->toArray();
 
             // Snapshot denomination counts

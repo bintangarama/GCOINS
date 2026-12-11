@@ -14,6 +14,8 @@ import {
     CheckCircle,
     ShieldAlert,
     Pencil,
+    CopyPlus,
+    Banknote,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -74,6 +76,8 @@ export default function VoucherIndexPage({
     const currentUser = auth.user;
     const canApproveRole = Boolean(currentUser && ['SS', 'SAC', 'SM'].includes(currentUser.role));
     const canExportRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));
+    const canReissueBulkRole = Boolean(currentUser && ['SAC', 'SM'].includes(currentUser.role));
+    const canDisburseRole = Boolean(currentUser && currentUser.role === 'SAC');
 
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || 'ALL');
@@ -84,6 +88,10 @@ export default function VoucherIndexPage({
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
     const [isBulkApproving, setIsBulkApproving] = useState(false);
+    const [bulkReissueConfirmOpen, setBulkReissueConfirmOpen] = useState(false);
+    const [isBulkReissuing, setIsBulkReissuing] = useState(false);
+    const [bulkDisburseConfirmOpen, setBulkDisburseConfirmOpen] = useState(false);
+    const [isBulkDisbursing, setIsBulkDisbursing] = useState(false);
 
     useEffect(() => {
         setSearch(filters.search || '');
@@ -127,6 +135,23 @@ export default function VoucherIndexPage({
 
     const skippedApprovalCount = selectedVouchers.length - approvableSelected.length;
 
+    const reissuableSelected = canReissueBulkRole
+        ? selectedVouchers.filter(
+              (v) =>
+                  v.status === 'REFUNDED' &&
+                  !v.active_reissue &&
+                  Boolean(v.receipt_image_url)
+          )
+        : [];
+    const reissuableTotalAmount = reissuableSelected.reduce((sum, v) => sum + v.amount_cents, 0);
+    const skippedReissueCount = selectedVouchers.length - reissuableSelected.length;
+
+    const disbursableSelected = canDisburseRole
+        ? selectedVouchers.filter((v) => v.status === 'APPROVED_SS')
+        : [];
+    const disbursableTotalAmount = disbursableSelected.reduce((sum, v) => sum + v.amount_cents, 0);
+    const skippedDisburseCount = selectedVouchers.length - disbursableSelected.length;
+
     const handleBulkApprove = () => {
         if (approvableSelected.length === 0) return;
 
@@ -141,6 +166,42 @@ export default function VoucherIndexPage({
                     setBulkConfirmOpen(false);
                 },
                 onFinish: () => setIsBulkApproving(false),
+            }
+        );
+    };
+
+    const handleBulkReissue = () => {
+        if (reissuableSelected.length === 0) return;
+
+        setIsBulkReissuing(true);
+        router.post(
+            '/vouchers/bulk-reissue',
+            { voucher_ids: reissuableSelected.map((v) => v.id) },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelectedIds([]);
+                    setBulkReissueConfirmOpen(false);
+                },
+                onFinish: () => setIsBulkReissuing(false),
+            }
+        );
+    };
+
+    const handleBulkDisburse = () => {
+        if (disbursableSelected.length === 0) return;
+
+        setIsBulkDisbursing(true);
+        router.post(
+            '/vouchers/bulk-disburse',
+            { voucher_ids: disbursableSelected.map((v) => v.id) },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSelectedIds([]);
+                    setBulkDisburseConfirmOpen(false);
+                },
+                onFinish: () => setIsBulkDisbursing(false),
             }
         );
     };
@@ -468,7 +529,25 @@ export default function VoucherIndexPage({
                                                     />
                                                 </DataTableCell>
                                                 <DataTableCell className="font-mono font-semibold text-primary">
-                                                    {v.voucher_number}
+                                                    <div>{v.voucher_number}</div>
+                                                    {v.active_reissue && (
+                                                        <Link
+                                                            href={`/vouchers/${v.active_reissue.id}`}
+                                                            className="block text-[10px] font-normal text-blue-600 dark:text-blue-400 hover:underline mt-0.5"
+                                                            title={`Sudah diajukan ulang sebagai ${v.active_reissue.voucher_number}`}
+                                                        >
+                                                            → Pengganti: {v.active_reissue.voucher_number}
+                                                        </Link>
+                                                    )}
+                                                    {v.reissued_from && (
+                                                        <Link
+                                                            href={`/vouchers/${v.reissued_from.id}`}
+                                                            className="block text-[10px] font-normal text-muted-foreground hover:text-primary hover:underline mt-0.5"
+                                                            title={`Pengajuan ulang dari ${v.reissued_from.voucher_number}`}
+                                                        >
+                                                            ↺ Ulang dari: {v.reissued_from.voucher_number}
+                                                        </Link>
+                                                    )}
                                                 </DataTableCell>
                                                 <DataTableCell className="text-muted-foreground whitespace-nowrap">
                                                     {new Date(v.receipt_date || v.created_at).toLocaleDateString('id-ID', {
@@ -495,7 +574,18 @@ export default function VoucherIndexPage({
                                                     {formatMoney(v.amount_cents)}
                                                 </DataTableCell>
                                                 <DataTableCell align="center" className="whitespace-nowrap">
-                                                    <StatusBadge status={v.status} />
+                                                    <div className="flex flex-col items-center gap-0.5">
+                                                        <StatusBadge status={v.status} />
+                                                        {v.status === 'DISBURSED' && v.settlement && (
+                                                            <Link
+                                                                href={`/vouchers/settlements/${v.settlement.id}`}
+                                                                className="text-[10px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
+                                                                title={`Tergabung dalam rekap ${v.settlement.settlement_number} (Menunggu Cair Pusat)`}
+                                                            >
+                                                                Menunggu Cair ({v.settlement.settlement_number})
+                                                            </Link>
+                                                        )}
+                                                    </div>
                                                 </DataTableCell>
                                                 <DataTableCell align="center" className="whitespace-nowrap">
                                                     <div className="inline-flex items-center justify-center gap-1">
@@ -555,13 +645,41 @@ export default function VoucherIndexPage({
                                                     <Checkbox
                                                         checked={isSelected}
                                                         onCheckedChange={() => handleToggleRow(v.id)}
-                                                        aria-label={`Pilih voucher ${v.voucher_number}`}
+                                                        aria-label={`Pilih bon ${v.voucher_number}`}
                                                     />
-                                                    <span className="font-mono font-semibold text-xs text-primary">
-                                                        {v.voucher_number}
-                                                    </span>
+                                                    <div>
+                                                        <span className="font-mono font-semibold text-xs text-primary block">
+                                                            {v.voucher_number}
+                                                        </span>
+                                                        {v.active_reissue && (
+                                                            <Link
+                                                                href={`/vouchers/${v.active_reissue.id}`}
+                                                                className="text-[10px] font-mono text-blue-600 dark:text-blue-400 hover:underline block"
+                                                            >
+                                                                → Pengganti: {v.active_reissue.voucher_number}
+                                                            </Link>
+                                                        )}
+                                                        {v.reissued_from && (
+                                                            <Link
+                                                                href={`/vouchers/${v.reissued_from.id}`}
+                                                                className="text-[10px] font-mono text-muted-foreground hover:text-primary hover:underline block"
+                                                            >
+                                                                ↺ Ulang dari: {v.reissued_from.voucher_number}
+                                                            </Link>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                                <StatusBadge status={v.status} />
+                                                <div className="flex flex-col items-end gap-0.5">
+                                                    <StatusBadge status={v.status} />
+                                                    {v.status === 'DISBURSED' && v.settlement && (
+                                                        <Link
+                                                            href={`/vouchers/settlements/${v.settlement.id}`}
+                                                            className="text-[10px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
+                                                        >
+                                                            Menunggu Cair ({v.settlement.settlement_number})
+                                                        </Link>
+                                                    )}
+                                                </div>
                                             </div>
                                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                                                 <span className="font-medium text-foreground">{v.requester?.name || '-'}</span>
@@ -630,6 +748,30 @@ export default function VoucherIndexPage({
                         </Button>
                     )}
 
+                    {canDisburseRole && disbursableSelected.length > 0 && (
+                        <Button
+                            size="sm"
+                            disabled={isBulkDisbursing}
+                            onClick={() => setBulkDisburseConfirmOpen(true)}
+                            className="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs h-8 gap-1.5 shadow-sm"
+                        >
+                            <Banknote className="size-3.5" />
+                            Cairkan Terpilih ({disbursableSelected.length})
+                        </Button>
+                    )}
+
+                    {canReissueBulkRole && reissuableSelected.length > 0 && (
+                        <Button
+                            size="sm"
+                            disabled={isBulkReissuing}
+                            onClick={() => setBulkReissueConfirmOpen(true)}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs h-8 gap-1.5 shadow-sm"
+                        >
+                            <CopyPlus className="size-3.5" />
+                            Ajukan Ulang Terpilih ({reissuableSelected.length})
+                        </Button>
+                    )}
+
                     {canApproveRole && approvableSelected.length === 0 && selfSubmittedSelectedCount > 0 && (
                         <Button
                             size="sm"
@@ -639,7 +781,7 @@ export default function VoucherIndexPage({
                             title="Anda tidak dapat menyetujui bon milik sendiri"
                         >
                             <ShieldAlert className="size-3.5" />
-                            Milik Sendiri (Anti Self-Approve)
+                            Milik Sendiri (Perlu Approver Lain)
                         </Button>
                     )}
 
@@ -647,9 +789,17 @@ export default function VoucherIndexPage({
                         <Button
                             asChild
                             size="sm"
-                            variant={canApproveRole && approvableSelected.length > 0 ? 'outline' : 'default'}
+                            variant={
+                                (canApproveRole && approvableSelected.length > 0) ||
+                                (canDisburseRole && disbursableSelected.length > 0) ||
+                                (canReissueBulkRole && reissuableSelected.length > 0)
+                                    ? 'outline'
+                                    : 'default'
+                            }
                             className={
-                                canApproveRole && approvableSelected.length > 0
+                                (canApproveRole && approvableSelected.length > 0) ||
+                                (canDisburseRole && disbursableSelected.length > 0) ||
+                                (canReissueBulkRole && reissuableSelected.length > 0)
                                     ? 'border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs h-8 gap-1.5 shadow-sm'
                                     : 'bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-8 gap-1.5 shadow-sm'
                             }
@@ -674,13 +824,45 @@ export default function VoucherIndexPage({
                     title="Persetujuan Massal Bon Kas Kecil"
                     description={
                         skippedApprovalCount > 0
-                            ? `Apakah Anda yakin ingin menyetujui ${approvableSelected.length} bon berstatus SUBMITTED yang memenuhi syarat dengan total nominal ${formatMoney(approvableTotalAmount)}? (${skippedApprovalCount} bon lain dalam pilihan Anda dilewati otomatis karena bukan berstatus SUBMITTED atau merupakan bon milik sendiri).`
-                            : `Apakah Anda yakin ingin menyetujui ${approvableSelected.length} voucher bon kas kecil terpilih dengan total nominal ${formatMoney(approvableTotalAmount)}?`
+                            ? `Apakah Anda yakin ingin menyetujui ${approvableSelected.length} bon yang memenuhi syarat dengan total nominal ${formatMoney(approvableTotalAmount)}? (${skippedApprovalCount} bon lain dalam pilihan Anda dilewati otomatis karena statusnya belum menunggu verifikasi atau merupakan bon milik sendiri).`
+                            : `Apakah Anda yakin ingin menyetujui ${approvableSelected.length} bon kas kecil terpilih dengan total nominal ${formatMoney(approvableTotalAmount)}?`
                     }
                     confirmText={`Ya, Setujui (${approvableSelected.length})`}
                     cancelText="Batal"
                     isLoading={isBulkApproving}
                     onConfirm={handleBulkApprove}
+                />
+
+                {/* Bulk Reissue Confirmation Dialog */}
+                <ConfirmDialog
+                    open={bulkReissueConfirmOpen}
+                    onOpenChange={setBulkReissueConfirmOpen}
+                    title="Pengajuan Ulang Massal Bon Kas Kecil"
+                    description={
+                        skippedReissueCount > 0
+                            ? `Sistem akan membuat ${reissuableSelected.length} bon baru (nomor baru) dengan total nominal ${formatMoney(reissuableTotalAmount)}, menyalin pemohon asli dan lampiran kuitansinya, lalu mengirimkannya ke antrean persetujuan. (${skippedReissueCount} bon lain dilewati karena bukan berstatus Dana Dikembalikan, sudah pernah diajukan ulang, atau tidak memiliki bukti kuitansi).`
+                            : `Sistem akan membuat ${reissuableSelected.length} bon baru (nomor baru) dengan total nominal ${formatMoney(reissuableTotalAmount)}, menyalin pemohon asli dan lampiran kuitansinya, lalu mengirimkannya ke antrean persetujuan. Bon lama tetap tersimpan sebagai arsip.`
+                    }
+                    confirmText={`Ya, Ajukan Ulang (${reissuableSelected.length})`}
+                    cancelText="Batal"
+                    isLoading={isBulkReissuing}
+                    onConfirm={handleBulkReissue}
+                />
+
+                {/* Bulk Disburse Confirmation Dialog */}
+                <ConfirmDialog
+                    open={bulkDisburseConfirmOpen}
+                    onOpenChange={setBulkDisburseConfirmOpen}
+                    title="Pencairan Massal Bon Kas Kecil"
+                    description={
+                        skippedDisburseCount > 0
+                            ? `Apakah Anda yakin ingin mencairkan ${disbursableSelected.length} bon berstatus Disetujui (Siap Cair) dengan total nominal ${formatMoney(disbursableTotalAmount)}? (${skippedDisburseCount} bon lain dalam pilihan Anda dilewati karena belum berstatus Disetujui).`
+                            : `Apakah Anda yakin ingin mencairkan ${disbursableSelected.length} bon kas kecil terpilih dengan total nominal ${formatMoney(disbursableTotalAmount)}?`
+                    }
+                    confirmText={`Ya, Cairkan (${disbursableSelected.length})`}
+                    cancelText="Batal"
+                    isLoading={isBulkDisbursing}
+                    onConfirm={handleBulkDisburse}
                 />
             </div>
         </AppLayout>

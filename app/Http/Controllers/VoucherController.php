@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Actions\Voucher\ApproveVoucherAction;
 use App\Actions\Voucher\BatchSettleVouchersAction;
 use App\Actions\Voucher\BulkApproveVouchersAction;
+use App\Actions\Voucher\BulkDisburseVouchersAction;
+use App\Actions\Voucher\BulkReissueVouchersAction;
 use App\Actions\Voucher\CancelVoucherAction;
 use App\Actions\Voucher\CreateVoucherAction;
 use App\Actions\Voucher\DeleteVoucherAction;
@@ -12,6 +14,7 @@ use App\Actions\Voucher\DisburseVoucherAction;
 use App\Actions\Voucher\RecallVoucherAction;
 use App\Actions\Voucher\ReclassifyVoucherCategoryAction;
 use App\Actions\Voucher\RefundVoucherAction;
+use App\Actions\Voucher\ReissueVoucherAction;
 use App\Actions\Voucher\RejectVoucherAction;
 use App\Actions\Voucher\SubmitVoucherAction;
 use App\Actions\Voucher\UpdateVoucherAction;
@@ -63,7 +66,14 @@ class VoucherController extends Controller
         Gate::authorize('viewAny', PettyCashVoucher::class);
 
         $currentUser = $request->user();
-        $query = PettyCashVoucher::with(['requester', 'approvedBy', 'disbursedBy']);
+        $query = PettyCashVoucher::with([
+            'requester',
+            'approvedBy',
+            'disbursedBy',
+            'settlement:id,settlement_number,status',
+            'reissuedFrom:id,voucher_number,status',
+            'activeReissue:id,voucher_number,status,reissued_from_voucher_id',
+        ]);
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
@@ -320,6 +330,9 @@ class VoucherController extends Controller
             'requester',
             'approvedBy',
             'disbursedBy',
+            'settlement:id,settlement_number,status,reimbursed_at',
+            'reissuedFrom:id,voucher_number,status',
+            'activeReissue:id,voucher_number,status,reissued_from_voucher_id',
             'attachments',
             'auditLogs.performedBy',
         ]);
@@ -339,6 +352,7 @@ class VoucherController extends Controller
                 'settle' => $currentUser->can('settle', $voucher),
                 'cancel' => $currentUser->can('cancel', $voucher),
                 'refund' => $currentUser->can('refund', $voucher),
+                'reissue' => $currentUser->can('reissue', $voucher),
             ],
         ]);
     }
@@ -468,6 +482,113 @@ class VoucherController extends Controller
     }
 
     /**
+     * Reissue a REFUNDED voucher as a brand-new voucher with copied data & attachments.
+     */
+    public function reissue(Request $request, PettyCashVoucher $voucher, ReissueVoucherAction $action): RedirectResponse
+    {
+        Gate::authorize('reissue', $voucher);
+
+        $currentUser = $request->user();
+        $asSubmitted = in_array($currentUser->role, ['SAC', 'SM'], true)
+            && $request->boolean('submit_immediately', true);
+
+        $newVoucher = $action->execute($voucher, $currentUser, $asSubmitted, $request->ip());
+
+        if ($newVoucher->status === PettyCashVoucher::STATUS_SUBMITTED) {
+            return redirect()
+                ->route('vouchers.show', $newVoucher)
+                ->with('success', "Bon {$newVoucher->voucher_number} berhasil diajukan ulang dari {$voucher->voucher_number}.");
+        }
+
+        if ($newVoucher->requester_id === $currentUser->id) {
+            return redirect()
+                ->route('vouchers.edit', $newVoucher)
+                ->with('success', "Draft pengajuan ulang {$newVoucher->voucher_number} berhasil dibuat dari {$voucher->voucher_number}. Silakan periksa data dan lampiran sebelum mengajukan.");
+        }
+
+        return redirect()
+            ->route('vouchers.show', $newVoucher)
+            ->with('warning', "Draft pengajuan ulang {$newVoucher->voucher_number} dibuat karena bon asal tidak memiliki lampiran kuitansi. Pemohon asli perlu melampirkan kuitansi lalu mengajukan bon ini.");
+    }
+
+    /**
+     * Bulk reissue multiple REFUNDED vouchers directly to SUBMITTED status (SAC / SM only).
+     */
+    public function bulkReissue(Request $request, BulkReissueVouchersAction $action): RedirectResponse
+    {
+        $request->validate([
+            'voucher_ids' => ['required', 'array', 'min:1'],
+            'voucher_ids.*' => ['required', 'string'],
+        ]);
+
+        $currentUser = $request->user();
+        if (! in_array($currentUser->role, ['SAC', 'SM'], true)) {
+            abort(403, 'Anda tidak memiliki hak untuk mengajukan ulang bon secara massal.');
+        }
+
+        try {
+            $result = $action->execute(
+                $request->input('voucher_ids'),
+                $currentUser,
+                $request->ip()
+            );
+
+            $createdCount = $result['created']->count();
+            $skippedCount = $result['skipped_count'];
+
+            if ($createdCount === 0) {
+                return redirect()->back()->with(
+                    'warning',
+                    'Tidak ada bon terpilih yang memenuhi syarat pengajuan ulang (harus berstatus Dana Dikembalikan, memiliki bukti kuitansi, dan belum pernah diajukan ulang).'
+                );
+            }
+
+            $message = $skippedCount > 0
+                ? "{$createdCount} bon berhasil diajukan ulang dengan nomor baru ({$skippedCount} bon lain dilewati otomatis)."
+                : "{$createdCount} bon berhasil diajukan ulang dengan nomor baru dan siap diverifikasi.";
+
+            return redirect()->back()->with('success', $message);
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', 'Gagal memproses pengajuan ulang massal: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Bulk disburse multiple approved vouchers (SAC only).
+     */
+    public function bulkDisburse(Request $request, BulkDisburseVouchersAction $action): RedirectResponse
+    {
+        $request->validate([
+            'voucher_ids' => ['required', 'array', 'min:1'],
+            'voucher_ids.*' => ['required', 'string'],
+        ]);
+
+        $currentUser = $request->user();
+        if ($currentUser->role !== 'SAC') {
+            abort(403, 'Hanya SAC yang berwenang mencairkan bon kas kecil secara massal.');
+        }
+
+        try {
+            $disbursed = $action->execute(
+                $request->input('voucher_ids'),
+                $currentUser,
+                $request->ip()
+            );
+
+            if ($disbursed->isEmpty()) {
+                return redirect()->back()->with(
+                    'warning',
+                    'Tidak ada bon berstatus Disetujui (Siap Cair) yang dapat dicairkan dari pilihan Anda.'
+                );
+            }
+
+            return redirect()->back()->with('success', "{$disbursed->count()} bon berhasil dicairkan sekaligus.");
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', 'Gagal memproses pencairan massal: '.$e->getMessage());
+        }
+    }
+
+    /**
      * Display pending approvals queue for SS / SAC / SM.
      */
     public function pending(Request $request): Response
@@ -554,6 +675,7 @@ class VoucherController extends Controller
 
         $vouchers = PettyCashVoucher::with(['requester', 'approvedBy', 'disbursedBy'])
             ->where('status', PettyCashVoucher::STATUS_DISBURSED)
+            ->whereNull('settlement_id')
             ->latest('disbursed_at')
             ->get();
 
@@ -579,8 +701,8 @@ class VoucherController extends Controller
         $settlementNumber = $settlement?->settlement_number;
 
         $message = $settlementNumber
-            ? "{$settled->count()} voucher berhasil diselesaikan dalam Rekap {$settlementNumber}."
-            : "{$settled->count()} voucher berhasil diselesaikan (settled).";
+            ? "{$settled->count()} bon berhasil direkap dalam dokumen {$settlementNumber} (Menunggu Cair Pusat). Konfirmasi pencairan setelah dana pengganti dari pusat masuk ke rekening BRI."
+            : "{$settled->count()} bon berhasil direkap dan menunggu pencairan dari pusat.";
 
         return redirect()->route('vouchers.settlement')->with([
             'success' => $message,

@@ -290,13 +290,16 @@ Document header for petty cash reimbursement recaps (KKCL) aggregating disbursed
 | `store_id` | VARCHAR(32) | NO | — | FK → `stores.id` |
 | `settlement_number` | VARCHAR(50) | NO | — | `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`. UNIQUE. |
 | `total_amount_cents` | BIGINT | NO | 0 | Total aggregated voucher amount in cents |
-| `status` | VARCHAR(30) | NO | `SETTLED` | `SETTLED` (closed upon generation by SAC) |
+| `status` | VARCHAR(30) | NO | `SETTLED` | `SUBMITTED` (Menunggu Cair Pusat) → `SETTLED` (Dana Cair / Selesai) |
 | `settled_by_id` | VARCHAR(32) | NO | — | FK → `users.id` (SAC who generated recap) |
 | `notes` | TEXT | YES | NULL | Notes / memo regarding period expenses |
+| `reimbursed_at` | TIMESTAMP | YES | NULL | Timestamp when HO reimbursement funds were confirmed received |
+| `reimbursed_by_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SAC who confirmed reimbursement, SET NULL on delete) |
+| `reimbursement_notes` | TEXT | YES | NULL | Optional bank transfer reference / notes upon reimbursement confirmation |
 | `created_at` | DATETIME | NO | NOW() | |
 | `updated_at` | DATETIME | NO | NOW() | |
 
-**Indexes**: UNIQUE(`settlement_number`), INDEX(`store_id`, `created_at`) (`settlements_store_date_idx`)
+**Indexes**: UNIQUE(`settlement_number`), INDEX(`store_id`, `created_at`) (`settlements_store_date_idx`), INDEX(`store_id`, `status`) (`settlements_store_status_idx`)
 
 ---
 
@@ -322,12 +325,13 @@ Document header for petty cash reimbursement recaps (KKCL) aggregating disbursed
 | `disbursed_at` | DATETIME | YES | NULL | Cash handover timestamp |
 | `settled_at` | DATETIME | YES | NULL | Reimbursement timestamp |
 | `clears_sub_ledger_id` | VARCHAR(32) | YES | NULL | FK → `bri_sub_ledgers.id` (SET NULL on delete) for auto-clearing pending bank admin fees upon disbursement |
+| `reissued_from_voucher_id` | VARCHAR(32) | YES | NULL | Self-referencing FK → `petty_cash_vouchers.id` (SET NULL on delete) tracking reissue lineage from a `REFUNDED` voucher |
 | `rejection_reason` | VARCHAR(255) | YES | NULL | |
 | `deleted_at` | DATETIME | YES | NULL | Soft delete for DRAFT |
 | `created_at` | DATETIME | NO | NOW() | |
 | `updated_at` | DATETIME | NO | NOW() | |
 
-**Indexes**: UNIQUE(`voucher_number`), INDEX(`store_id`, `status`), INDEX(`store_id`, `requester_id`, `status`), INDEX(`settlement_id`) (`vouchers_settlement_idx`), INDEX(`receipt_date`) (`vouchers_receipt_date_idx`), INDEX(`deleted_at`)
+**Indexes**: UNIQUE(`voucher_number`), INDEX(`store_id`, `status`), INDEX(`store_id`, `requester_id`, `status`), INDEX(`settlement_id`) (`vouchers_settlement_idx`), INDEX(`reissued_from_voucher_id`) (`vouchers_reissued_from_idx`), INDEX(`receipt_date`) (`vouchers_receipt_date_idx`), INDEX(`deleted_at`)
 
 ---
 

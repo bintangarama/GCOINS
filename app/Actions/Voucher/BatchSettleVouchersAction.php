@@ -54,7 +54,13 @@ class BatchSettleVouchersAction
             foreach ($vouchers as $voucher) {
                 if ($voucher->status !== PettyCashVoucher::STATUS_DISBURSED) {
                     throw new InvalidVoucherStateException(
-                        "Voucher {$voucher->voucher_number} dengan status {$voucher->status} tidak dapat diselesaikan."
+                        "Bon {$voucher->voucher_number} dengan status {$voucher->status} tidak dapat direkap."
+                    );
+                }
+
+                if ($voucher->settlement_id !== null) {
+                    throw new InvalidVoucherStateException(
+                        "Bon {$voucher->voucher_number} sudah terikat pada dokumen rekap kas kecil lain."
                     );
                 }
             }
@@ -67,7 +73,7 @@ class BatchSettleVouchersAction
                 'store_id' => $actor->store_id,
                 'settlement_number' => $settlementNumber,
                 'total_amount_cents' => $totalAmountCents,
-                'status' => PettyCashSettlement::STATUS_SETTLED,
+                'status' => PettyCashSettlement::STATUS_SUBMITTED,
                 'settled_by_id' => $actor->id,
                 'notes' => $notes,
             ]);
@@ -81,14 +87,14 @@ class BatchSettleVouchersAction
                 'old_values' => null,
                 'new_values' => [
                     'settlement_number' => $settlement->settlement_number,
+                    'status' => $settlement->status,
                     'total_amount_cents' => $totalAmountCents,
                     'voucher_count' => $vouchers->count(),
                 ],
                 'ip_address' => $ipAddress,
             ]);
 
-            $settledAt = now();
-            $settledVouchers = collect();
+            $recappedVouchers = collect();
 
             foreach ($vouchers as $voucher) {
                 $oldValues = [
@@ -97,33 +103,33 @@ class BatchSettleVouchersAction
                     'settlement_id' => $voucher->settlement_id,
                 ];
 
+                // Keep voucher status as DISBURSED while recap awaits reimbursement from HO (stays in K_bon)
                 $voucher->update([
                     'settlement_id' => $settlement->id,
-                    'status' => PettyCashVoucher::STATUS_SETTLED,
-                    'settled_at' => $settledAt,
                 ]);
 
                 AuditLog::create([
                     'store_id' => $voucher->store_id,
                     'entity_name' => 'PettyCashVoucher',
                     'entity_id' => $voucher->id,
-                    'action' => 'SETTLE_VOUCHER',
+                    'action' => 'BIND_VOUCHER_TO_RECAP',
                     'performed_by_id' => $actor->id,
                     'old_values' => $oldValues,
                     'new_values' => [
                         'status' => $voucher->status,
-                        'settled_at' => $settledAt->toISOString(),
+                        'settled_at' => null,
                         'settlement_id' => $settlement->id,
+                        'settlement_number' => $settlement->settlement_number,
                     ],
                     'ip_address' => $ipAddress,
                 ]);
 
                 // Attach settlement to model in memory so caller can access it
                 $voucher->setRelation('settlement', $settlement);
-                $settledVouchers->push($voucher);
+                $recappedVouchers->push($voucher);
             }
 
-            return $settledVouchers;
+            return $recappedVouchers;
         });
     }
 }

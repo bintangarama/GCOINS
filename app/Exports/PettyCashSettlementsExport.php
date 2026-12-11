@@ -137,6 +137,10 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
                 $periodFrom = $item->period_from ? Carbon::parse($item->period_from)->format('d/m/Y') : '-';
                 $periodTo = $item->period_to ? Carbon::parse($item->period_to)->format('d/m/Y') : '-';
 
+                $statusLabel = $item->status === PettyCashSettlement::STATUS_SUBMITTED
+                    ? 'Menunggu Cair Pusat'
+                    : 'Dana Cair (Selesai)';
+
                 $sheet->setCellValue("A{$row}", $counter++);
                 $sheet->setCellValue("B{$row}", $item->settlement_number);
                 $sheet->setCellValue("C{$row}", $item->store?->code ?? '-');
@@ -144,7 +148,7 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
                 $sheet->setCellValue("E{$row}", "{$periodFrom} - {$periodTo}");
                 $sheet->setCellValue("F{$row}", $item->voucher_count);
                 $sheet->setCellValue("G{$row}", $item->total_amount_cents / 100);
-                $sheet->setCellValue("H{$row}", $item->status);
+                $sheet->setCellValue("H{$row}", $statusLabel);
                 $sheet->setCellValue("I{$row}", $item->settledBy?->name ?? '-');
                 $sheet->setCellValue("J{$row}", $item->settled_at ? Carbon::parse($item->settled_at)->format('d/m/Y H:i') : '-');
 

@@ -41,6 +41,12 @@ class ReclassifyVoucherCategoryAction
             throw new InvalidVoucherStateException("Kategori voucher berstatus {$voucher->status} sudah terkunci dan tidak dapat diubah.");
         }
 
+        if ($voucher->settlement_id !== null) {
+            throw new InvalidVoucherStateException(
+                'Kategori bon yang sudah masuk dalam dokumen Rekap Kas Kecil terkunci. Batalkan rekap terlebih dahulu jika perlu mengubah kategori.'
+            );
+        }
+
         $newCategory = trim($newCategory);
         if ($newCategory === '') {
             throw new InvalidArgumentException('Kategori pengeluaran baru wajib diisi.');
@@ -86,4 +92,3 @@ class ReclassifyVoucherCategoryAction
         });
     }
 }
-

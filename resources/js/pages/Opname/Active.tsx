@@ -1303,10 +1303,10 @@ export default function Active({
                                                     </div>
                                                     <div>
                                                         <CardTitle className="text-sm font-bold text-foreground">
-                                                            Kantong 2 — Bon Gantung (K_bon)
+                                                            Bon Kas Kecil Gantung
                                                         </CardTitle>
                                                         <CardDescription className="text-xs">
-                                                            Akumulasi voucher kas kecil berstatus DISBURSED
+                                                            Akumulasi bon yang sudah dicairkan &amp; belum diganti pusat
                                                         </CardDescription>
                                                     </div>
                                                 </div>
@@ -1321,22 +1321,58 @@ export default function Active({
                                                     Tidak ada bon gantung aktif saat ini.
                                                 </div>
                                             ) : (
-                                                <div className="divide-y divide-border max-h-60 overflow-y-auto pr-1">
-                                                    {disbursedVouchers.map((v) => (
-                                                        <div key={v.id} className="py-2 flex items-center justify-between text-xs">
-                                                            <div className="truncate mr-2">
-                                                                <p className="font-mono font-medium text-foreground truncate">
-                                                                    {v.voucher_number}
-                                                                </p>
-                                                                <p className="text-muted-foreground truncate text-[11px]">
-                                                                    {v.requester?.name} • {v.purpose}
-                                                                </p>
+                                                <div className="space-y-2.5">
+                                                    {(() => {
+                                                        const unrecappedCents = disbursedVouchers
+                                                            .filter((v) => !v.settlement_id)
+                                                            .reduce((sum, v) => sum + v.amount_cents, 0);
+                                                        const pendingReimbursementCents = disbursedVouchers
+                                                            .filter((v) => Boolean(v.settlement_id))
+                                                            .reduce((sum, v) => sum + v.amount_cents, 0);
+
+                                                        if (pendingReimbursementCents === 0) return null;
+
+                                                        return (
+                                                            <div className="grid grid-cols-2 gap-2 p-2 rounded-lg bg-muted/50 border border-border/60 text-[11px]">
+                                                                <div>
+                                                                    <span className="text-muted-foreground block">Belum Direkap</span>
+                                                                    <span className="font-mono font-bold text-foreground">
+                                                                        {formatMoney(unrecappedCents)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="border-l border-border/60 pl-2">
+                                                                    <span className="text-amber-700 dark:text-amber-400 block">Menunggu Cair Pusat</span>
+                                                                    <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
+                                                                        {formatMoney(pendingReimbursementCents)}
+                                                                    </span>
+                                                                </div>
                                                             </div>
-                                                            <span className="font-mono font-semibold text-foreground shrink-0">
-                                                                {formatMoney(v.amount_cents)}
-                                                            </span>
-                                                        </div>
-                                                    ))}
+                                                        );
+                                                    })()}
+                                                    <div className="divide-y divide-border max-h-60 overflow-y-auto pr-1">
+                                                        {disbursedVouchers.map((v) => (
+                                                            <div key={v.id} className="py-2 flex items-center justify-between text-xs gap-2">
+                                                                <div className="truncate mr-2">
+                                                                    <div className="flex items-center gap-1.5">
+                                                                        <p className="font-mono font-medium text-foreground truncate">
+                                                                            {v.voucher_number}
+                                                                        </p>
+                                                                        {v.settlement && (
+                                                                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 shrink-0">
+                                                                                Menunggu Cair ({v.settlement.settlement_number})
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    <p className="text-muted-foreground truncate text-[11px]">
+                                                                        {v.requester?.name} • {v.purpose}
+                                                                    </p>
+                                                                </div>
+                                                                <span className="font-mono font-semibold text-foreground shrink-0">
+                                                                    {formatMoney(v.amount_cents)}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             )}
                                         </CardContent>

@@ -53,8 +53,11 @@ Route::middleware(['auth', 'store.scope'])->group(function () {
         Route::get('settlement', [VoucherController::class, 'settlement'])->name('settlement');
         Route::post('batch-settle', [VoucherController::class, 'batchSettle'])->name('batch-settle');
         Route::post('bulk-approve', [VoucherController::class, 'bulkApprove'])->name('bulk-approve');
+        Route::post('bulk-disburse', [VoucherController::class, 'bulkDisburse'])->name('bulk-disburse');
+        Route::post('bulk-reissue', [VoucherController::class, 'bulkReissue'])->name('bulk-reissue');
         Route::get('settlements', [PettyCashSettlementController::class, 'index'])->name('settlements.index');
         Route::get('settlements/{settlement}', [PettyCashSettlementController::class, 'show'])->name('settlements.show');
+        Route::post('settlements/{settlement}/confirm-reimbursement', [PettyCashSettlementController::class, 'confirmReimbursement'])->name('settlements.confirm-reimbursement');
         Route::delete('settlements/{settlement}', [PettyCashSettlementController::class, 'destroy'])->name('settlements.destroy');
         Route::get('settlements/{settlement}/export-excel', [PettyCashSettlementController::class, 'exportExcel'])->name('settlements.export-excel');
         Route::get('export', [VoucherController::class, 'export'])->name('export');
@@ -70,6 +73,7 @@ Route::middleware(['auth', 'store.scope'])->group(function () {
         Route::post('{voucher}/disburse', [VoucherController::class, 'disburse'])->name('disburse');
         Route::post('{voucher}/cancel', [VoucherController::class, 'cancel'])->name('cancel');
         Route::post('{voucher}/refund', [VoucherController::class, 'refund'])->name('refund');
+        Route::post('{voucher}/reissue', [VoucherController::class, 'reissue'])->name('reissue');
     });
 
     // BRI Fund Postings (Bank Sub-Ledger)

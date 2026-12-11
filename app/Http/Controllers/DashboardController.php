@@ -81,16 +81,21 @@ class DashboardController extends Controller
                 ->toArray();
         }
 
-        // Disbursed vouchers waiting for settlement (bon gantung kasir)
+        // Disbursed vouchers waiting for recap vs recapped awaiting HO reimbursement
         $disbursedPendingSettlementCents = 0;
+        $pendingReimbursementCents = 0;
         if ($storeId) {
             $disbursedPendingSettlementCents = (int) PettyCashVoucher::where('status', 'DISBURSED')
                 ->whereNull('settlement_id')
                 ->sum('amount_cents');
+            $pendingReimbursementCents = (int) PettyCashVoucher::where('status', 'DISBURSED')
+                ->whereNotNull('settlement_id')
+                ->sum('amount_cents');
         }
-        $estimatedPhysicalCashCents = max(0, $imprestCents - $disbursedPendingSettlementCents);
+        $totalOutstandingBonCents = $disbursedPendingSettlementCents + $pendingReimbursementCents;
+        $estimatedPhysicalCashCents = max(0, $imprestCents - $totalOutstandingBonCents);
         $burnRatePercentage = $imprestCents > 0
-            ? min(100, (int) round(($disbursedPendingSettlementCents / $imprestCents) * 100))
+            ? min(100, (int) round(($totalOutstandingBonCents / $imprestCents) * 100))
             : 0;
 
         // Today's opname session check
@@ -203,6 +208,7 @@ class DashboardController extends Controller
                 'last_opname' => $lastOpname,
                 'recent_activity' => $recentActivity,
                 'disbursed_pending_settlement_cents' => $disbursedPendingSettlementCents,
+                'pending_reimbursement_cents' => $pendingReimbursementCents,
                 'estimated_physical_cash_cents' => $estimatedPhysicalCashCents,
                 'burn_rate_percentage' => $burnRatePercentage,
                 'today_opname' => $todayOpname,

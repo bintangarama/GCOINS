@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PettyCashVoucher extends Model
@@ -18,6 +20,7 @@ class PettyCashVoucher extends Model
         'store_id',
         'settlement_id',
         'clears_sub_ledger_id',
+        'reissued_from_voucher_id',
         'voucher_number',
         'requester_id',
         'amount_cents',
@@ -110,6 +113,32 @@ class PettyCashVoucher extends Model
     public function clearedSubLedger(): BelongsTo
     {
         return $this->belongsTo(BriSubLedger::class, 'clears_sub_ledger_id');
+    }
+
+    public function reissuedFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reissued_from_voucher_id')->withTrashed();
+    }
+
+    public function reissuedVouchers(): HasMany
+    {
+        return $this->hasMany(self::class, 'reissued_from_voucher_id');
+    }
+
+    public function activeReissue(): HasOne
+    {
+        return $this->hasOne(self::class, 'reissued_from_voucher_id')
+            ->where('status', '!=', self::STATUS_REJECTED)
+            ->latest('created_at');
+    }
+
+    public function hasActiveReissue(): bool
+    {
+        if ($this->relationLoaded('activeReissue')) {
+            return $this->getRelation('activeReissue') !== null;
+        }
+
+        return $this->activeReissue()->exists();
     }
 
     public function store(): BelongsTo

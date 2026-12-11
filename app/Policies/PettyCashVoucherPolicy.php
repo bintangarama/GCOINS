@@ -93,6 +93,10 @@ class PettyCashVoucherPolicy
             return false;
         }
 
+        if ($voucher->settlement_id !== null) {
+            return false;
+        }
+
         return in_array($voucher->status, [
             PettyCashVoucher::STATUS_SUBMITTED,
             PettyCashVoucher::STATUS_APPROVED_SS,
@@ -172,7 +176,8 @@ class PettyCashVoucherPolicy
             return false;
         }
 
-        return $voucher->status === PettyCashVoucher::STATUS_DISBURSED;
+        return $voucher->status === PettyCashVoucher::STATUS_DISBURSED
+            && $voucher->settlement_id === null;
     }
 
     /**
@@ -188,7 +193,8 @@ class PettyCashVoucherPolicy
             return false;
         }
 
-        return $voucher->status === PettyCashVoucher::STATUS_DISBURSED;
+        return $voucher->status === PettyCashVoucher::STATUS_DISBURSED
+            && $voucher->settlement_id === null;
     }
 
     /**
@@ -205,6 +211,36 @@ class PettyCashVoucherPolicy
         }
 
         return $voucher->status === PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING;
+    }
+
+    /**
+     * Determine whether the user can reissue a REFUNDED voucher as a new voucher.
+     * Allowed for original requester (with create permission) or SAC/SM within the same store,
+     * only when no active reissue already exists.
+     */
+    public function reissue(User $user, PettyCashVoucher $voucher): bool
+    {
+        if ($user->role === 'SYSTEM_ADMIN') {
+            return false;
+        }
+
+        if ($user->store_id !== $voucher->store_id) {
+            return false;
+        }
+
+        if ($voucher->status !== PettyCashVoucher::STATUS_REFUNDED) {
+            return false;
+        }
+
+        if ($voucher->hasActiveReissue()) {
+            return false;
+        }
+
+        if (in_array($user->role, ['SAC', 'SM'], true)) {
+            return true;
+        }
+
+        return $voucher->requester_id === $user->id && $this->create($user);
     }
 
     /**

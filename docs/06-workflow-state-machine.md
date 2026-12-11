@@ -41,13 +41,15 @@ stateDiagram-v2
 | SUBMITTED | DRAFT | Owner | Only own submitted voucher before approval/rejection | Clear `submitted_at`, log `RECALL_VOUCHER` |
 | SUBMITTED | APPROVED_SS | SS/SAC/SM | Universal Anti Self-Approval (`requester_id != user.id`, single or bulk) | Log `APPROVE_VOUCHER`, notify SAC |
 | SUBMITTED | REJECTED | SS/SAC/SM | Universal Anti Self-Approval + Reason text required | Log `REJECT_VOUCHER`, notify requester |
-| SUBMITTED / APPROVED_SS / DISBURSED | *(same status)* | SS/SAC/SM | Reclassify active expense `category` only | Update `category`, log `RECLASSIFY_CATEGORY` |
+| SUBMITTED / APPROVED_SS / DISBURSED | *(same status)* | SS/SAC/SM | Reclassify active expense `category` only (blocked once `settlement_id != null`) | Update `category`, log `RECLASSIFY_CATEGORY` |
 | APPROVED_SS | DISBURSED | SAC | — | Set disbursed_at, enters K_bon |
 | APPROVED_SS | REJECTED | SAC/SM | — | Notify requester |
-| DISBURSED | SETTLED | SAC | Grouped into `PettyCashSettlement` | Set `settled_at`, set `settlement_id`, exits K_bon, locks category |
-| SETTLED | DISBURSED | SAC/SM/SYSTEM_ADMIN | Rekap KKCL dibatalkan dengan alasan tertulis (min. 5 chars) | Clear `settled_at` & `settlement_id`, delete settlement, log `UNSETTLE_VOUCHER` & `CANCEL_SETTLEMENT_RECAP`, re-enters K_bon |
-| DISBURSED | REJECTED_REFUND_PENDING | SAC/SM | — | Staff must return cash |
+| DISBURSED (unbound) | DISBURSED (bound to `SUBMITTED` recap) | SAC | Grouped into `PettyCashSettlement` (`status = SUBMITTED`) | Set `settlement_id`, stays in K_bon (in-transit HO claim), locks category/cancel/double-recap, log `BIND_VOUCHER_TO_RECAP` |
+| DISBURSED (bound) | SETTLED | SAC | HO reimbursement confirmed on recap (`SUBMITTED → SETTLED`) | Set `settled_at`, exits K_bon, syncs active DRAFT opname, log `SETTLE_VOUCHER` & `CONFIRM_SETTLEMENT_REIMBURSEMENT` |
+| SETTLED / DISBURSED (bound) | DISBURSED (unbound) | SAC/SM/SYSTEM_ADMIN | Rekap KKCL dibatalkan dengan alasan tertulis (min. 5 chars) | Clear `settled_at` & `settlement_id`, delete settlement, syncs active DRAFT opname, log `UNSETTLE_VOUCHER` & `CANCEL_SETTLEMENT_RECAP` |
+| DISBURSED (unbound) | REJECTED_REFUND_PENDING | SAC/SM | Blocked if `settlement_id != null` | Staff must return cash |
 | REJECTED_REFUND_PENDING | REFUNDED | SAC | Cash returned confirmed | Exits K_bon |
+| REFUNDED | *(immutable; spawns new voucher)* | Requester (`DRAFT`) / SAC,SM (`SUBMITTED`) | Single-leaf chain guard (`activeReissue() == null`); receipt required for direct `SUBMITTED` | New voucher number + `reissued_from_voucher_id`, clones storage files & `Attachment` rows, logs `REISSUE_VOUCHER` & `REISSUED_TO_NEW_VOUCHER` |
 | (import) | SETTLED | SM/SAC | Excel commit with status `SETTLED` | `approved_by` & `disbursed_by` set to actor; backdated; exits K_bon |
 | (import) | DISBURSED | SM/SAC | Excel commit with status `DISBURSED` | `approved_by` & `disbursed_by` set to actor; backdated; enters K_bon |
 
@@ -57,17 +59,23 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT_PREVIEW: SAC selects period & checks DISBURSED vouchers
-    DRAFT_PREVIEW --> SETTLED: SAC executes "Buat & Selesaikan Rekap"
-    state SETTLED {
+    [*] --> DRAFT_PREVIEW: SAC selects unbound DISBURSED vouchers
+    DRAFT_PREVIEW --> SUBMITTED: SAC creates KKCL Recap (Menunggu Cair Pusat)
+    state SUBMITTED {
         [*] --> GENERATE_DOC: Generate {SEQ}/KKCL/{STORE}/{MONTH}/{YEAR}
-        GENERATE_DOC --> BIND_VOUCHERS: Update vouchers status=SETTLED & set settlement_id
-        BIND_VOUCHERS --> READY_EXPORT: Available for A4 Landscape Print & Excel Export
+        GENERATE_DOC --> BIND_VOUCHERS: Set settlement_id (status stays DISBURSED in K_bon)
+        BIND_VOUCHERS --> READY_EXPORT: Ready for A4 Landscape Print & Excel Export to HO
     }
+    SUBMITTED --> SETTLED: SAC clicks "Konfirmasi Dana Cair" (HO funds received in BRI)
+    state SETTLED {
+        [*] --> MARK_SETTLED: Set reimbursed_at & transition bound vouchers to SETTLED
+        MARK_SETTLED --> SYNC_OPNAME: Exits K_bon & syncs active DRAFT KAS_KECIL opname
+    }
+    SUBMITTED --> [*]: SAC/SM executes "Batalkan Rekap" (Unbinds vouchers)
     SETTLED --> [*]: SAC/SM executes "Batalkan Rekap" (Rollback vouchers to DISBURSED)
 ```
 
-- **Instant Settlement**: Rekap diselesaikan langsung oleh kasir (SAC) tanpa approval bertingkat di level toko.
+- **Two-Stage Reimbursement Lifecycle**: Rekap KKCL dibuat berstatus `SUBMITTED` (*Menunggu Cair Pusat*) agar dokumen dapat dicetak/diekspor ke pusat tanpa menimbulkan selisih kurang palsu pada Cash Opname ($K_{\text{bon}}$). Setelah dana pengganti benar-benar masuk rekening BRI toko, `SAC` mengonfirmasi pencairan (`SUBMITTED → SETTLED`).
 - **Export & Print**: Siap cetak langsung A4 Landscape (CSS `@media print`) dan ekspor spreadsheet `.xlsx` dengan format matriks kolom kategori.
 
 ---

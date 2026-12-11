@@ -30,6 +30,12 @@ class CancelVoucherAction
             throw new InvalidVoucherStateException("Voucher dengan status {$voucher->status} tidak dapat dibatalkan.");
         }
 
+        if ($voucher->settlement_id !== null) {
+            throw new InvalidVoucherStateException(
+                'Bon ini sudah masuk dalam dokumen Rekap Kas Kecil. Batalkan rekap terlebih dahulu jika ingin membatalkan pencairan bon ini.'
+            );
+        }
+
         return DB::transaction(function () use ($voucher, $reason, $actor, $ipAddress) {
             $oldValues = [
                 'status' => $voucher->status,
