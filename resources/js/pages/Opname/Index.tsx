@@ -177,6 +177,21 @@ export default function OpnameIndexPage({
         }
     };
 
+    const formatDateOnly = (dateStr?: string | null) => {
+        if (!dateStr) return '-';
+        try {
+            const d = new Date(dateStr);
+            if (Number.isNaN(d.getTime())) return dateStr;
+            return d.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            });
+        } catch {
+            return dateStr;
+        }
+    };
+
     return (
         <AppLayout title="Riwayat Cash Opname">
             <Head title="Riwayat Cash Opname" />
@@ -498,7 +513,7 @@ export default function OpnameIndexPage({
                                                 </Link>
                                             </DataTableCell>
                                             <DataTableCell className="text-muted-foreground whitespace-nowrap">
-                                                {session.date}
+                                                {formatDateOnly(session.date)}
                                             </DataTableCell>
                                             <DataTableCell>
                                                 <div className="font-medium text-foreground">
@@ -591,8 +606,8 @@ export default function OpnameIndexPage({
                                             <StatusBadge status={session.status} />
                                         </div>
                                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                            <span>{session.date}</span>
-                                            <span>{session.created_by?.name || 'Kasir Utama'}</span>
+                                            <span>{formatDateOnly(session.date)}</span>
+                                            <span>{session.created_by?.name || 'Kasir'}</span>
                                         </div>
                                         <div className="grid grid-cols-2 gap-2 text-xs py-2 px-2.5 bg-muted/40 rounded-lg border border-border/60">
                                             <div>

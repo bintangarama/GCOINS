@@ -107,6 +107,21 @@ export default function OpnameShowPage({
         }
     };
 
+    const formatDateOnly = (dateStr?: string | null) => {
+        if (!dateStr) return '-';
+        try {
+            const d = new Date(dateStr);
+            if (Number.isNaN(d.getTime())) return dateStr;
+            return d.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            });
+        } catch {
+            return dateStr;
+        }
+    };
+
     const isLocked = session.status === 'APPROVED';
     const isKasKecil = (session.opname_type || 'KAS_KECIL') === 'KAS_KECIL';
     const isKasBesar = session.opname_type === 'KAS_BESAR';
@@ -145,7 +160,7 @@ export default function OpnameShowPage({
                 {/* Top Navigation & Header */}
                 <PageHeader
                     title={session.opname_number}
-                    description={`Tanggal Opname: ${session.date} • Dibuat oleh: ${session.created_by?.name || 'SAC'}`}
+                    description={`Tanggal: ${formatDateOnly(session.date)} • Kasir: ${session.created_by?.name || 'Kasir'}`}
                     backHref="/opname"
                     backLabel="Riwayat Opname"
                     badge={

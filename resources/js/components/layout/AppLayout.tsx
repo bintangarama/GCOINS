@@ -489,20 +489,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                             )}
                         </div>
 
-                        {/* Right: Store Pill, Notifications & User Profile */}
-                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                            {storeBadgeText && (
-                                <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-accent/70 text-accent-foreground border border-border max-w-[240px] truncate">
-                                    <span className="font-mono font-bold text-primary shrink-0">
-                                        [{user?.store?.code}]
-                                    </span>
-                                    <span className="truncate">{user?.store?.name}</span>
-                                </span>
-                            )}
-
+                        {/* Right: Notifications & User Profile */}
+                        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                             <NotificationDropdown />
 
-                            <DropdownMenu>
+                            <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="ghost" className="flex items-center gap-2 px-1.5 sm:px-2 h-10 sm:h-9 hover:bg-muted/60">
                                         <div className="size-8 rounded-full bg-primary/12 text-primary font-bold flex items-center justify-center text-xs border border-primary/20">

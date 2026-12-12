@@ -615,6 +615,21 @@ export default function Active({
 
     const currentTypeLabel = getOpnameTypeLabel(currentType);
 
+    const formatDateOnly = (dateStr?: string | null) => {
+        if (!dateStr) return '-';
+        try {
+            const d = new Date(dateStr);
+            if (Number.isNaN(d.getTime())) return dateStr;
+            return d.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            });
+        } catch {
+            return dateStr;
+        }
+    };
+
     return (
         <AppLayout title={session ? `Cash Opname — ${session.opname_number}` : `Cash Opname — ${currentTypeLabel}`}>
             <div className="pb-24 lg:pb-6 flex flex-col gap-5 min-w-0">
@@ -693,14 +708,14 @@ export default function Active({
                                 <div className="mt-2 flex items-center gap-x-4 gap-y-1 text-xs text-muted-foreground flex-wrap">
                                     <span className="flex items-center gap-1.5">
                                         <Calendar className="size-3.5" />
-                                        Tanggal: <strong className="text-foreground">{session.date}</strong>
+                                        Tanggal: <strong className="text-foreground">{formatDateOnly(session.date)}</strong>
                                     </span>
                                     <span className="flex items-center gap-1.5">
                                         <UserIcon className="size-3.5" />
-                                        Kasir Utama: <strong className="text-foreground">{session.created_by?.name || 'Kasir Utama'}</strong>
+                                        Kasir: <strong className="text-foreground">{session.created_by?.name || 'Kasir'}</strong>
                                     </span>
                                     <span className="flex items-center gap-1.5">
-                                        Target/Plafon: <strong className="text-foreground num">{formatMoney(session.imprest_fund_cents)}</strong>
+                                        Plafon: <strong className="text-foreground num">{formatMoney(session.imprest_fund_cents)}</strong>
                                     </span>
                                     {session.previous_variance_cents !== 0 && (
                                         <span className="flex items-center gap-1.5">

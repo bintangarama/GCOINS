@@ -6,15 +6,21 @@ use App\Models\AuditLog;
 use App\Models\BriFundPosting;
 use App\Models\CashOpnameSession;
 use App\Models\PettyCashCategory;
+use App\Models\PettyCashSettlement;
 use App\Models\PettyCashVoucher;
 use App\Models\StoreOpnameConfig;
 use App\Models\User;
+use App\Services\BriBalanceService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        protected BriBalanceService $briBalanceService
+    ) {}
+
     public function __invoke(Request $request): Response
     {
         /** @var User $user */
@@ -31,17 +37,28 @@ class DashboardController extends Controller
             $imprestCents = $config?->imprest_fund_cents ?? 0;
         }
 
-        // Pending vouchers count (SUBMITTED status, needing approval)
+        // Pending vouchers count (SUBMITTED status, needing approval) & ready-to-disburse count (APPROVED_SS)
         $pendingVouchersCount = 0;
+        $readyDisburseCount = 0;
         if ($storeId) {
-            $pendingVouchersCount = PettyCashVoucher::where('status', 'SUBMITTED')
+            $pendingVouchersCount = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_SUBMITTED)
+                ->count();
+            $readyDisburseCount = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_APPROVED_SS)
                 ->count();
         }
 
-        // Pending BRI outflow count (PENDING_SS status)
+        // BRI allocation summary & pending outflows count
         $pendingOutflowsCount = 0;
+        $totalBriAllocationCents = 0;
+        $activeBriEntitiesCount = 0;
         if ($storeId) {
-            $pendingOutflowsCount = BriFundPosting::where('status', 'PENDING_SS')
+            $pendingOutflowsCount = BriFundPosting::where('status', BriFundPosting::STATUS_PENDING_SS)
+                ->count();
+            $categoryBalances = $this->briBalanceService->getAllCategoryBalances($storeId);
+            $totalBriAllocationCents = (int) ($categoryBalances['TOTAL'] ?? 0);
+            $activeBriEntitiesCount = $this->briBalanceService
+                ->getEntitiesWithBalances($storeId)
+                ->filter(fn (array $entity): bool => ($entity['running_balance_cents'] ?? 0) > 0)
                 ->count();
         }
 
@@ -50,13 +67,17 @@ class DashboardController extends Controller
         if ($storeId) {
             $session = CashOpnameSession::latest('created_at')->first();
             if ($session) {
+                $sessionDate = $session->date ?? $session->created_at;
                 $lastOpname = [
                     'id' => $session->id,
                     'session_number' => $session->opname_number ?? 'OPN-'.substr($session->id, 0, 8),
                     'status' => $session->status,
                     'variance_status' => $session->variance_status,
-                    'date' => $session->date ? $session->date->toDateString() : $session->created_at->toDateString(),
-                    'date_formatted' => $session->date ? $session->date->translatedFormat('d M Y') : $session->created_at->translatedFormat('d M Y'),
+                    'opname_type' => $session->opname_type ?? CashOpnameSession::TYPE_KAS_KECIL,
+                    'physical_total_cents' => (int) ($session->physical_total_cents ?? 0),
+                    'current_variance_cents' => (int) ($session->current_variance_cents ?? 0),
+                    'date' => $sessionDate->toDateString(),
+                    'date_formatted' => $sessionDate->copy()->locale('id')->translatedFormat('d M Y'),
                 ];
             }
         }
@@ -81,16 +102,22 @@ class DashboardController extends Controller
                 ->toArray();
         }
 
-        // Disbursed vouchers waiting for recap vs recapped awaiting HO reimbursement
+        // Disbursed vouchers waiting for recap vs recapped awaiting HO reimbursement (Two-Stage Rule 12)
         $disbursedPendingSettlementCents = 0;
+        $unsettledVouchersCount = 0;
         $pendingReimbursementCents = 0;
+        $pendingReimbursementSettlementsCount = 0;
         if ($storeId) {
-            $disbursedPendingSettlementCents = (int) PettyCashVoucher::where('status', 'DISBURSED')
-                ->whereNull('settlement_id')
-                ->sum('amount_cents');
-            $pendingReimbursementCents = (int) PettyCashVoucher::where('status', 'DISBURSED')
+            $unsettledQuery = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
+                ->whereNull('settlement_id');
+            $disbursedPendingSettlementCents = (int) (clone $unsettledQuery)->sum('amount_cents');
+            $unsettledVouchersCount = (clone $unsettledQuery)->count();
+
+            $pendingReimbursementCents = (int) PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
                 ->whereNotNull('settlement_id')
                 ->sum('amount_cents');
+            $pendingReimbursementSettlementsCount = PettyCashSettlement::where('status', PettyCashSettlement::STATUS_SUBMITTED)
+                ->count();
         }
         $totalOutstandingBonCents = $disbursedPendingSettlementCents + $pendingReimbursementCents;
         $estimatedPhysicalCashCents = max(0, $imprestCents - $totalOutstandingBonCents);
@@ -98,7 +125,7 @@ class DashboardController extends Controller
             ? min(100, (int) round(($totalOutstandingBonCents / $imprestCents) * 100))
             : 0;
 
-        // Today's opname session check
+        // Today's opname session check, falling back to any still-open (unapproved) session so Dashboard stays in sync with /opname/active
         $todayOpname = null;
         if ($storeId) {
             $todaySession = CashOpnameSession::where(function ($query) {
@@ -107,14 +134,28 @@ class DashboardController extends Controller
             })
                 ->latest('created_at')
                 ->first();
-            if ($todaySession) {
+
+            $activeSession = $todaySession ?? CashOpnameSession::whereIn('status', [
+                CashOpnameSession::STATUS_DRAFT,
+                CashOpnameSession::STATUS_SUBMITTED,
+                CashOpnameSession::STATUS_VERIFIED_SS,
+            ])
+                ->latest('created_at')
+                ->first();
+
+            if ($activeSession) {
+                $sessionDate = $activeSession->date ?? $activeSession->created_at;
+                $isToday = $todaySession !== null;
                 $todayOpname = [
-                    'id' => $todaySession->id,
-                    'session_number' => $todaySession->opname_number ?? 'OPN-'.substr($todaySession->id, 0, 8),
-                    'status' => $todaySession->status,
-                    'variance_status' => $todaySession->variance_status,
-                    'current_variance_cents' => (int) ($todaySession->current_variance_cents ?? 0),
-                    'opname_type' => $todaySession->opname_type ?? 'KAS_KECIL',
+                    'id' => $activeSession->id,
+                    'session_number' => $activeSession->opname_number ?? 'OPN-'.substr($activeSession->id, 0, 8),
+                    'status' => $activeSession->status,
+                    'variance_status' => $activeSession->variance_status,
+                    'physical_total_cents' => (int) ($activeSession->physical_total_cents ?? 0),
+                    'current_variance_cents' => (int) ($activeSession->current_variance_cents ?? 0),
+                    'opname_type' => $activeSession->opname_type ?? CashOpnameSession::TYPE_KAS_KECIL,
+                    'date_formatted' => $sessionDate->copy()->locale('id')->translatedFormat('d M Y'),
+                    'is_today' => $isToday,
                 ];
             }
         }
@@ -123,7 +164,7 @@ class DashboardController extends Controller
         $agingVouchersCount = 0;
         $agingVouchersAmountCents = 0;
         if ($storeId) {
-            $agingQuery = PettyCashVoucher::where('status', 'DISBURSED')
+            $agingQuery = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
                 ->whereNull('settlement_id')
                 ->where('created_at', '<', now()->subDays(3));
 
@@ -134,7 +175,10 @@ class DashboardController extends Controller
         // Category breakdown of spending for current month
         $categoryBreakdown = [];
         if ($storeId) {
-            $monthVouchers = PettyCashVoucher::whereIn('status', ['DISBURSED', 'SETTLED'])
+            $monthVouchers = PettyCashVoucher::whereIn('status', [
+                PettyCashVoucher::STATUS_DISBURSED,
+                PettyCashVoucher::STATUS_SETTLED,
+            ])
                 ->whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)
                 ->get();
@@ -170,6 +214,7 @@ class DashboardController extends Controller
             'approved_ready' => 0,
             'in_review' => 0,
             'rejected' => 0,
+            'refund_pending' => 0,
         ];
         if ($user->isRequesterRole()) {
             $myRecentVouchers = PettyCashVoucher::where('requester_id', $user->id)
@@ -183,20 +228,27 @@ class DashboardController extends Controller
                     'amount_cents' => (int) $v->amount_cents,
                     'status' => $v->status,
                     'rejection_reason' => $v->rejection_reason,
-                    'created_at' => $v->created_at->translatedFormat('d M Y, H:i'),
+                    'created_at' => $v->created_at->copy()->locale('id')->translatedFormat('d M Y, H:i'),
                 ])
                 ->toArray();
 
             $myVouchersSummary['approved_ready'] = PettyCashVoucher::where('requester_id', $user->id)
-                ->whereIn('status', ['APPROVED', 'APPROVED_SS'])
+                ->whereIn('status', ['APPROVED', PettyCashVoucher::STATUS_APPROVED_SS])
                 ->count();
 
             $myVouchersSummary['in_review'] = PettyCashVoucher::where('requester_id', $user->id)
-                ->whereIn('status', ['SUBMITTED', 'PENDING_SS'])
+                ->whereIn('status', [PettyCashVoucher::STATUS_SUBMITTED, 'PENDING_SS'])
+                ->count();
+
+            $myVouchersSummary['refund_pending'] = PettyCashVoucher::where('requester_id', $user->id)
+                ->where('status', PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING)
                 ->count();
 
             $myVouchersSummary['rejected'] = PettyCashVoucher::where('requester_id', $user->id)
-                ->where('status', 'REJECTED')
+                ->whereIn('status', [
+                    PettyCashVoucher::STATUS_REJECTED,
+                    PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING,
+                ])
                 ->count();
         }
 
@@ -204,11 +256,17 @@ class DashboardController extends Controller
             'dashboardData' => [
                 'imprest_cents' => $imprestCents,
                 'pending_vouchers_count' => $pendingVouchersCount,
+                'ready_disburse_count' => $readyDisburseCount,
                 'pending_outflows_count' => $pendingOutflowsCount,
+                'total_bri_allocation_cents' => $totalBriAllocationCents,
+                'active_bri_entities_count' => $activeBriEntitiesCount,
                 'last_opname' => $lastOpname,
                 'recent_activity' => $recentActivity,
                 'disbursed_pending_settlement_cents' => $disbursedPendingSettlementCents,
+                'unsettled_vouchers_count' => $unsettledVouchersCount,
                 'pending_reimbursement_cents' => $pendingReimbursementCents,
+                'pending_reimbursement_settlements_count' => $pendingReimbursementSettlementsCount,
+                'total_outstanding_bon_cents' => $totalOutstandingBonCents,
                 'estimated_physical_cash_cents' => $estimatedPhysicalCashCents,
                 'burn_rate_percentage' => $burnRatePercentage,
                 'today_opname' => $todayOpname,

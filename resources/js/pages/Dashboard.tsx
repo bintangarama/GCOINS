@@ -52,12 +52,18 @@ interface MyRecentVoucher {
 interface DashboardData {
     imprest_cents: number;
     pending_vouchers_count: number;
+    ready_disburse_count: number;
     pending_outflows_count: number;
+    total_bri_allocation_cents: number;
+    active_bri_entities_count: number;
     last_opname: {
         id: string;
         session_number: string;
         status: string;
         variance_status: string;
+        opname_type?: string;
+        physical_total_cents?: number;
+        current_variance_cents?: number;
         date: string;
         date_formatted: string;
     } | null;
@@ -71,6 +77,10 @@ interface DashboardData {
         created_at: string;
     }[];
     disbursed_pending_settlement_cents: number;
+    unsettled_vouchers_count: number;
+    pending_reimbursement_cents: number;
+    pending_reimbursement_settlements_count: number;
+    total_outstanding_bon_cents: number;
     estimated_physical_cash_cents: number;
     burn_rate_percentage: number;
     today_opname: {
@@ -78,8 +88,11 @@ interface DashboardData {
         session_number: string;
         status: string;
         variance_status: string;
+        physical_total_cents?: number;
         current_variance_cents: number;
         opname_type: string;
+        date_formatted?: string;
+        is_today?: boolean;
     } | null;
     aging_vouchers_count: number;
     aging_vouchers_amount_cents: number;
@@ -89,6 +102,7 @@ interface DashboardData {
         approved_ready: number;
         in_review: number;
         rejected: number;
+        refund_pending?: number;
     };
 }
 
@@ -99,10 +113,17 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
     const data: DashboardData = dashboardData ?? {
         imprest_cents: 0,
         pending_vouchers_count: 0,
+        ready_disburse_count: 0,
         pending_outflows_count: 0,
+        total_bri_allocation_cents: 0,
+        active_bri_entities_count: 0,
         last_opname: null,
         recent_activity: [],
         disbursed_pending_settlement_cents: 0,
+        unsettled_vouchers_count: 0,
+        pending_reimbursement_cents: 0,
+        pending_reimbursement_settlements_count: 0,
+        total_outstanding_bon_cents: 0,
         estimated_physical_cash_cents: 0,
         burn_rate_percentage: 0,
         today_opname: null,
@@ -114,6 +135,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
             approved_ready: 0,
             in_review: 0,
             rejected: 0,
+            refund_pending: 0,
         },
     };
 
@@ -261,36 +283,58 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             </div>
                         )}
 
-                        {/* B. Status Kesiapan Opname Harian Toko */}
+                        {/* B. Status Kesiapan Opname Harian / Sesi Terbuka */}
                         {data.today_opname ? (
-                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                            <div
+                                className={cn(
+                                    'rounded-xl border p-4',
+                                    data.today_opname.status === 'APPROVED'
+                                        ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/30'
+                                        : data.today_opname.is_today === false
+                                          ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/30'
+                                          : 'border-primary/25 bg-primary/5 dark:border-primary/30 dark:bg-primary/10'
+                                )}
+                            >
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                                     <div className="flex items-start gap-3">
-                                        <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300 shrink-0 mt-0.5">
+                                        <div
+                                            className={cn(
+                                                'p-2 rounded-lg shrink-0 mt-0.5',
+                                                data.today_opname.status === 'APPROVED'
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'
+                                                    : data.today_opname.is_today === false
+                                                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300'
+                                                      : 'bg-primary/15 text-primary'
+                                            )}
+                                        >
                                             <CalendarCheck className="size-5" />
                                         </div>
                                         <div>
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <h4 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                                                    Sesi Cash Opname Hari Ini: {data.today_opname.session_number}
+                                                <h4 className="text-sm font-semibold text-foreground">
+                                                    {data.today_opname.is_today === false
+                                                        ? `Sesi Cash Opname Masih Terbuka: ${data.today_opname.session_number}`
+                                                        : `Sesi Cash Opname Hari Ini: ${data.today_opname.session_number}`}
                                                 </h4>
                                                 <StatusBadge status={data.today_opname.status} />
                                                 <StatusBadge status={data.today_opname.variance_status} />
                                             </div>
-                                            <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-1">
+                                            <p className="text-xs text-muted-foreground mt-1">
                                                 {data.today_opname.status === 'APPROVED'
-                                                    ? 'Sesi opname hari ini telah disetujui (sign-off) Store Manager dan dikunci permanen.'
+                                                    ? 'Sesi opname hari ini telah disetujui Store Manager dan dikunci.'
                                                     : data.today_opname.status === 'VERIFIED_SS'
-                                                      ? 'Telah diverifikasi Supervisor (SS). Menunggu sign-off akhir dari Store Manager (SM).'
+                                                      ? 'Sudah diverifikasi Supervisor (SS), menunggu persetujuan akhir Store Manager.'
                                                       : data.today_opname.status === 'SUBMITTED'
-                                                        ? 'Telah disubmit oleh Kasir (SAC). Menunggu verifikasi fisik oleh Supervisor (SS).'
-                                                        : 'Sesi sedang dalam proses input penghitungan fisik 11 pecahan uang.'}
+                                                        ? 'Sudah diajukan Kasir, menunggu verifikasi fisik oleh Supervisor (SS).'
+                                                        : data.today_opname.date_formatted
+                                                          ? `Sesi tanggal ${data.today_opname.date_formatted} sedang dalam pengisian pecahan fisik.`
+                                                          : 'Sesi sedang dalam pengisian pecahan fisik.'}
                                             </p>
                                         </div>
                                     </div>
-                                    <Button asChild size="sm" variant="outline" className="self-end sm:self-center shrink-0 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs h-9">
+                                    <Button asChild size="sm" variant="outline" className="self-end sm:self-center shrink-0 text-xs h-9 bg-background">
                                         <Link href="/opname/active">
-                                            Buka Sesi Opname
+                                            {data.today_opname.status === 'APPROVED' ? 'Lihat Sesi Opname' : 'Lanjutkan Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
                                     </Button>
@@ -306,7 +350,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         <div>
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <h4 className="text-sm font-semibold text-foreground">
-                                                    Sesi Cash Opname Hari Ini Belum Dibuka
+                                                    Belum Ada Sesi Opname Hari Ini
                                                 </h4>
                                                 <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40">
                                                     Menunggu Input Kasir
@@ -314,8 +358,8 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                             </div>
                                             <p className="text-xs text-muted-foreground mt-1">
                                                 {isSAC
-                                                    ? 'Wajib menghitung fisik pecahan uang di brankas kas kecil hari ini sebelum tutup toko.'
-                                                    : 'Menunggu Kasir Utama (SAC) membuka sesi penghitungan fisik brankas untuk disaksikan & diverifikasi.'}
+                                                    ? 'Buka sesi cash opname untuk menghitung fisik kas hari ini sebelum tutup toko.'
+                                                    : 'Menunggu Kasir Utama (SAC) membuka sesi penghitungan fisik hari ini.'}
                                             </p>
                                         </div>
                                     </div>
@@ -329,7 +373,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         )}
                                     >
                                         <Link href="/opname/active">
-                                            {isSAC ? 'Buka Cash Opname Sekarang' : 'Periksa Jadwal Opname'}
+                                            {isSAC ? 'Buka Cash Opname' : 'Periksa Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
                                     </Button>
@@ -465,15 +509,15 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             isSystemAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
                         )}
                     >
-                        {/* Card 1: Estimasi Kas Fisik & Plafon Kas Kecil */}
+                        {/* Card 1: Sisa Plafon Kas Kecil (100% sinkron dengan Plafon - Total Bon Gantung) */}
                         <Link
-                            href={isSM ? '/admin/store-settings' : isSAC ? '/vouchers/settlement' : '/vouchers'}
+                            href={isSM ? '/admin/store-settings' : isSAC ? '/opname/active' : '/vouchers'}
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
                                 <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                                     <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
-                                        Sisa Kas Fisik Brankas
+                                        Sisa Plafon Kas Kecil
                                     </CardTitle>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -513,20 +557,34 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                 style={{ width: `${Math.min(100, Math.max(0, data.burn_rate_percentage))}%` }}
                                             />
                                         </div>
+                                        {data.today_opname && (data.today_opname.physical_total_cents ?? 0) > 0 && (
+                                            <p className="text-[11px] text-muted-foreground pt-0.5">
+                                                Fisik brankas opname:{' '}
+                                                <strong className="font-mono text-foreground">
+                                                    {formatMoney(data.today_opname.physical_total_cents ?? 0)}
+                                                </strong>
+                                            </p>
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>
                         </Link>
 
-                        {/* Card 2: Bon Kas Kecil & Gantung */}
+                        {/* Card 2: Total Bon Kas Kecil Gantung (Sinkron dengan K_bon Opname) */}
                         <Link
-                            href={['SS', 'SM', 'SAC'].includes(user?.role || '') ? '/vouchers/pending' : '/vouchers'}
+                            href={
+                                isSAC && data.unsettled_vouchers_count > 0
+                                    ? '/vouchers/settlement'
+                                    : data.pending_vouchers_count > 0 && ['SS', 'SM', 'SAC'].includes(user?.role || '')
+                                      ? '/vouchers/pending'
+                                      : '/vouchers'
+                            }
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
                                 <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                                     <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
-                                        Bon Belum Direkap
+                                        Bon Kas Kecil Gantung
                                     </CardTitle>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
@@ -537,26 +595,44 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                 </CardHeader>
                                 <CardContent>
                                     <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
-                                        {formatMoney(data.disbursed_pending_settlement_cents)}
+                                        {formatMoney(data.total_outstanding_bon_cents)}
                                     </div>
-                                    <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
-                                        <span className="font-semibold text-primary">{data.pending_vouchers_count}</span>
-                                        <span>bon menunggu persetujuan</span>
-                                    </p>
+                                    <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                                        {data.pending_reimbursement_cents > 0 && (
+                                            <p className="text-[11px] truncate">
+                                                Belum rekap <strong className="font-mono text-foreground">{formatMoney(data.disbursed_pending_settlement_cents)}</strong>
+                                                {' · '}Cair pusat <strong className="font-mono text-amber-600 dark:text-amber-400">{formatMoney(data.pending_reimbursement_cents)}</strong>
+                                            </p>
+                                        )}
+                                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span>
+                                                <strong className="text-primary">{data.pending_vouchers_count}</strong> menunggu ACC
+                                            </span>
+                                            {isSAC && data.ready_disburse_count > 0 && (
+                                                <span className="text-amber-600 dark:text-amber-400 font-medium">
+                                                    · {data.ready_disburse_count} siap cair
+                                                </span>
+                                            )}
+                                        </p>
+                                    </div>
                                 </CardContent>
                             </Card>
                         </Link>
 
-                        {/* Card 3: Outflow BRI (Hidden for SYSTEM_ADMIN) */}
+                        {/* Card 3: Saldo Dana Titipan BRI (Sinkron 100% dengan BriFund/Overview) */}
                         {!isSystemAdmin && (
                             <Link
-                                href={['SS', 'SM'].includes(user?.role || '') ? '/bri-funds/pending' : '/bri-funds'}
+                                href={
+                                    data.pending_outflows_count > 0 && ['SS', 'SM'].includes(user?.role || '')
+                                        ? '/bri-funds/pending'
+                                        : '/bri-funds'
+                                }
                                 className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                             >
                                 <Card className="h-full transition-all duration-200 hover:border-primary/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
                                     <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                                         <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
-                                            Penarikan Dana BRI
+                                            Saldo Dana Titipan BRI
                                         </CardTitle>
                                         <div className="flex items-center gap-1.5">
                                             <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
@@ -567,19 +643,25 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                     </CardHeader>
                                     <CardContent>
                                         <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
-                                            {data.pending_outflows_count}
+                                            {formatMoney(data.total_bri_allocation_cents)}
                                         </div>
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            {data.pending_outflows_count > 0
-                                                ? 'Menunggu persetujuan SS/SM'
-                                                : 'Tidak ada antrean'}
+                                        <p className="text-xs text-muted-foreground mt-1.5">
+                                            {data.pending_outflows_count > 0 ? (
+                                                <span className="text-amber-600 dark:text-amber-400 font-medium">
+                                                    {data.pending_outflows_count} penarikan menunggu ACC
+                                                </span>
+                                            ) : (
+                                                <span>
+                                                    <strong className="text-foreground">{data.active_bri_entities_count}</strong> rekanan bersaldo aktif
+                                                </span>
+                                            )}
                                         </p>
                                     </CardContent>
                                 </Card>
                             </Link>
                         )}
 
-                        {/* Card 4: Status Cash Opname */}
+                        {/* Card 4: Status Cash Opname Terakhir */}
                         <Link
                             href="/opname/active"
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
@@ -599,13 +681,27 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                 <CardContent>
                                     {data.last_opname ? (
                                         <>
-                                            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                                            <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                                                 <StatusBadge status={data.last_opname.status} />
                                                 {data.last_opname.variance_status && (
                                                     <StatusBadge status={data.last_opname.variance_status} />
                                                 )}
                                             </div>
-                                            <p className="text-xs text-muted-foreground mt-1">
+                                            {data.last_opname.current_variance_cents !== undefined &&
+                                                data.last_opname.current_variance_cents !== 0 && (
+                                                    <p
+                                                        className={cn(
+                                                            'text-xs font-mono font-bold',
+                                                            data.last_opname.current_variance_cents > 0
+                                                                ? 'text-indigo-600 dark:text-indigo-400'
+                                                                : 'text-red-600 dark:text-red-400'
+                                                        )}
+                                                    >
+                                                        Selisih: {data.last_opname.current_variance_cents > 0 ? '+' : ''}
+                                                        {formatMoney(data.last_opname.current_variance_cents)}
+                                                    </p>
+                                                )}
+                                            <p className="text-xs text-muted-foreground mt-0.5 truncate">
                                                 {data.last_opname.session_number} ({data.last_opname.date_formatted})
                                             </p>
                                         </>
@@ -613,7 +709,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         <>
                                             <div className="text-sm font-bold text-foreground">Belum Ada Sesi</div>
                                             <p className="text-xs text-muted-foreground mt-1">
-                                                {isSAC ? 'Buka sesi kasir (SAC)' : 'Sesi harian toko'}
+                                                {isSAC ? 'Buka sesi cash opname' : 'Sesi harian toko'}
                                             </p>
                                         </>
                                     )}

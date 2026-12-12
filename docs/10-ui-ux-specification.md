@@ -2,83 +2,83 @@
 
 ## 1. Design Principles
 
-- **Corporate Clean**: Professional, minimal, no decorative noise
-- **Desktop-First**: Primary layout optimized for cashier PC with numpad
-- **Fully Responsive**: All pages usable on mobile (especially voucher submission)
-- **Bilingual**: Indonesian + English labels where appropriate, professional tone
-- **Functional Focus**: Prioritize clarity and efficiency over aesthetics
-- **Print-Ready**: `@media print` CSS on report pages
+- **Guided Workflow Corporate (Opsi C)**: Bersih, profesional, terstruktur dengan panduan progres visual (`WorkflowStepper`) tanpa teks dekoratif berlebihan
+- **Desktop & Mobile Balanced**: Optimal untuk PC kasir (numpad traversal) sekaligus ergonomis satu tangan di perangkat mobile (`MobileBottomNav`, `ResponsiveFilterBar`, `MobileApprovalCard`)
+- **Natural Indonesian Operational Copy**: Bahasa Indonesia operasional toko yang lugas (**"Bon" / "Bon Kas Kecil"**, **"Ekspor Excel"**), tanpa ENUM mentah, rumus internal, atau label kurung redundan
+- **Zero Layout-Shift & Zero Horizontal Overflow**: `overflow-x: clip` + `scrollbar-gutter: stable` pada `html`, serta `modal={false}` pada dropdown topbar
+- **PWA Native Blending**: `<meta name="theme-color">` dinamis mengikuti Light/Dark mode + `apple-mobile-web-app-status-bar-style="default"` agar bar sistem iOS & Android menyatu natural
+- **Print-Ready**: `@media print` CSS pada halaman Berita Acara Cash Opname (A4 Portrait) & Rekap Matriks KKCL (A4 Landscape)
 
 ## 2. Design System
 
 ### Typography
-- Primary font: **Inter** (Google Fonts) — clean, professional, excellent readability
-- Monospace (numbers): **JetBrains Mono** or system mono — for financial figures
+- Primary font: **Instrument Sans** (dimuat lokal via `@fonts`) — bersih, modern, mudah dipindai
+- Monospace (angka finansial): utility `.num` (`font-variant-numeric: tabular-nums slashed-zero`) agar kolom angka selalu lurus vertikal
 
-### Color Palette & Theme Tokens
+### Color Palette & Theme Tokens (OKLCH — Opsi C)
 
-#### Light Mode (Clean Corporate)
-- Background: `hsl(0 0% 100%)` (clean white)
-- Card / Panel: `hsl(0 0% 100%)` with subtle border `hsl(220 13% 91%)`
-- Foreground: `hsl(224 71% 4%)` (slate near-black)
-- Primary: `hsl(220 70% 50%)` (Gramedia professional blue)
-- Destructive: `hsl(0 84% 60%)` (red for errors, shortages, negative variance)
-- Success: `hsl(142 71% 45%)` (emerald green for balanced, approved)
-- Warning: `hsl(38 92% 50%)` (amber for pending, surplus)
-- Muted Background: `hsl(220 14% 96%)` / `bg-muted/20` for gentle zebra striping
-- Border: `hsl(220 13% 91%)`
+#### Light Mode (Warm Indigo-Slate + Deep Corporate Indigo Sidebar)
+- Background Halaman: `oklch(0.976 0.006 268)` (warm indigo-slate lembut)
+- Card / Surface: `oklch(1 0 0)` dengan border `oklch(0.905 0.012 268)` dan radius `0.75rem`
+- Sidebar: `oklch(0.185 0.045 268)` (*Deep Corporate Indigo*) dengan teks terang kontras tinggi
+- Primary: `oklch(0.46 0.19 268)` (corporate indigo)
+- Destructive: merah untuk error, penolakan, dan selisih kurang
+- Success: hijau emerald untuk seimbang (`BALANCED`), disetujui, dan dana cair
+- Warning: amber untuk antrean siap cair, menunggu persetujuan, dan peringatan
 
-#### Dark Mode (Deep Midnight Slate — Ergonomic & High Contrast)
-Untuk menjamin kenyamanan mata di lingkungan kerja kasir yang minim pencahayaan dan mencegah kelelahan mata (*eye-strain*), tema gelap menggunakan palet **Deep Midnight Slate** (bukan hitam pekat #000000):
-- Background Halaman: `#0b1120` (slate-950 pekat elegan)
-- Card / Table / Dialog: `#151e32` (slate-900 elevated)
-- Border / Divider: `#1e293b` (slate-800 subtle)
-- Teks Utama (Foreground): `#f1f5f9` (slate-100 kontras tinggi WCAG AAA)
-- Teks Sekunder (Muted): `#94a3b8` (slate-400 jelas terbaca)
+#### Dark Mode (Deep Midnight Indigo-Slate — Ergonomic & High Contrast)
+Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap menggunakan palet **Deep Midnight Indigo-Slate** (bukan hitam pekat `#000000`):
+- Background Halaman: `oklch(0.14 0.025 268)`
+- Card / Table / Dialog: `oklch(0.175 0.028 268)`
+- Sidebar: `oklch(0.115 0.028 270)`
+- Border / Divider: `oklch(0.275 0.032 268)`
 - Highlight Baris Terpilih: `bg-primary/10 border-l-2 border-l-primary`
-- Zebra Striping: `even:bg-muted/20` (lembut, tidak silau)
+- Zebra Striping: `even:bg-muted/20`
+- **PWA System Bar Sync**: Inline script di `app.blade.php` & `use-appearance.tsx` menyinkronkan `<meta name="theme-color">` secara live (`#ffffff` Light / `#13182b` Dark) bersama `public/site.webmanifest` (`theme_color: "#FFFFFF"`, `background_color: "#F6F7FB"`).
 
-### Status Badge Colors
-| Status | Color | Context |
+### Status Badge Colors (`StatusBadge.tsx`)
+| Status | Color | Label Indonesia |
 |---|---|---|
-| DRAFT | Gray | Not yet submitted |
-| SUBMITTED | Blue | Awaiting review |
-| PENDING_SS | Amber | Awaiting supervisor approval |
-| APPROVED / APPROVED_SS | Green | Approved |
-| VERIFIED_SS | Teal | Supervisor verified |
-| DISBURSED | Purple | Cash handed out |
-| SETTLED | Green (dark) | Fully reconciled |
-| REJECTED | Red | Rejected |
-| REJECTED_REFUND_PENDING | Orange | Awaiting refund |
-| REFUNDED | Gray (dark) | Cash returned |
-| BALANCED | Green | Variance = 0 |
-| SURPLUS | Blue | Variance > 0 |
-| SHORTAGE | Red | Variance < 0 |
+| DRAFT | Slate / Abu-abu | Draft |
+| SUBMITTED | Biru | Menunggu Persetujuan |
+| PENDING_SS | Amber | Menunggu Persetujuan |
+| APPROVED_SS | Amber | Siap Dicairkan |
+| APPROVED | Emerald | Disetujui |
+| VERIFIED_SS | Teal / Indigo | Terverifikasi Saksi |
+| DISBURSED | Indigo | Sudah Dicairkan |
+| SETTLED | Emerald (gelap) | Selesai Direkap |
+| SETTLEMENT_SUBMITTED | Amber | Menunggu Cair Pusat |
+| SETTLEMENT_SETTLED | Emerald | Dana Cair & Selesai |
+| REJECTED | Merah | Ditolak |
+| REJECTED_REFUND_PENDING | Oranye | Wajib Pengembalian |
+| REFUNDED | Slate (gelap) | Dana Dikembalikan |
+| BALANCED | Emerald | Sesuai |
+| SURPLUS | Indigo / Biru | Lebih Kas |
+| SHORTAGE | Merah | Selisih Kurang |
 
 ## 3. Layout Structure
 
 ### Workspace Optimization & Vertical Space Ergonomics
-Untuk memberikan area kerja vertikal yang lebih luas bagi data tabel keuangan dan rekonsiliasi kasir, arsitektur layout mengadopsi prinsip:
-1. **Breadcrumb Terintegrasi di Topbar**: Jalur navigasi breadcrumb dipindahkan langsung ke dalam Topbar header utama, mengeliminasi baris kosong redundan di atas konten halaman.
-2. **Eliminasi Redundansi Teks Toko**: Penulisan toko yang berulang ("Toko Gramedia Gramedia...") dibersihkan menjadi format ringkas: `[Kode Toko] Nama Toko` di Topbar.
-3. **Desktop Collapsible Sidebar**: Sidebar desktop dapat di-minimize/expand secara dinamis via tombol collapse, memberikan lebar horizontal penuh saat meninjau tabel laporan lebar atau matriks kolom.
-4. **Perampingan Menu Navigasi**: Menu aksi yang redundan (seperti sub-menu "Buat Bon" di sidebar utama) dirampingkan karena tombol primer "Buat Bon" sudah tersemat langsung pada action bar halaman Daftar Bon.
+1. **Sidebar Ringkas**: Header sidebar hanya menampilkan logo `GC` + `G-COINS` (tanpa sub-teks nama toko dan tanpa kartu profil duplikat di footer sidebar).
+2. **Topbar Bersih & Zero Layout-Shift**: Breadcrumb terintegrasi di kiri topbar, dan kanan topbar hanya berisi lonceng notifikasi + menu avatar profil (tanpa pill nama toko). Kedua `<DropdownMenu>` topbar menggunakan `modal={false}` dipadukan dengan `scrollbar-gutter: stable` agar klik dropdown tidak menggeser konten halaman di Windows.
+3. **Desktop Collapsible Sidebar**: Toggle tunggal di kiri topbar (`Ctrl+B` / `Cmd+B`), menyimpan preferensi di `localStorage`.
+4. **Satu Sistem Navigasi Mobile (`< 1024px`)**: Tidak menggunakan tombol hamburger ganda di topbar. Navigasi mobile sepenuhnya dikelola oleh `MobileBottomNav` (`h-16 + env(safe-area-inset-bottom)`) dengan tab **"Menu"** (untuk `SAC`/`SS`/`SM`/`SYSTEM_ADMIN`) yang membuka **Bottom Sheet** berisi daftar menu lanjutan; pemohon (`SOA`/`ME`/`CS`/`BM`) memiliki 4 tab langsung (`Beranda`, `Bon Saya`, `Ajukan`, `Profil`).
+5. **Actionable-Only Navigation Badges (`navBadges`)**: Badge jumlah antrean hanya ditampilkan pada menu yang memerlukan tindakan segera peran yang login (`Daftar Bon` siap cair/wajib pengembalian, `Antrean Persetujuan`, `Penyelesaian Bon`, `Riwayat Rekap` menunggu cair pusat, `Sesi Aktif` opname, `Antrean Persetujuan` BRI) — tidak pada arsip atau menu Administrasi.
 
 ### Desktop Layout (≥ 1024px)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  Topbar [☰ Collapse] [Breadcrumb Nav]        [🔔 Notifications] [User ▾]│
+│  Topbar [◧ Collapse] [Breadcrumb Nav]        [🔔 Notif] [User Profil ▾]│
 ├──────────────┬─────────────────────────────────────────────────────────┤
+│ GC G-COINS   │                     Main Content                        │
 │              │                                                         │
-│ Sidebar      │                     Main Content                        │
-│ (Collapsible)│                                                         │
-│              │  ┌───────────────────────────────────────────────────┐  │
-│ 📊 Dashboard │  │ Page Header (Title + Action Buttons)              │  │
-│ 📝 Bon Kas   │  ├───────────────────────────────────────────────────┤  │
-│ 💰 Opname    │  │ Filter Bar / Summary Metrics                      │  │
-│ 🏦 BRI Fund  │  ├───────────────────────────────────────────────────┤  │
-│ ⚙️ Admin     │  │ Data Table (Sortable, Zebra, Multi-Select)        │  │
+│ 📊 Dashboard │  ┌───────────────────────────────────────────────────┐  │
+│ 📝 Bon Kas   │  │ Page Header (Title + Single Contextual CTA)       │  │
+│ 💰 Opname    │  ├───────────────────────────────────────────────────┤  │
+│ 🏦 Mutasi BRI│  │ QuickFilterTabs + Inline Filter Card (w-full)     │  │
+│ ⚙️ Admin     │  ├───────────────────────────────────────────────────┤  │
+│              │  │ Data Table (Sortable, Zebra, Multi-Select)        │  │
 │              │  └───────────────────────────────────────────────────┘  │
 │              │      [Floating Bulk Action Bar (if items selected)]     │
 └──────────────┴─────────────────────────────────────────────────────────┘
@@ -88,19 +88,18 @@ Untuk memberikan area kerja vertikal yang lebih luas bagi data tabel keuangan da
 
 ```
 ┌──────────────────────────────────────┐
-│  Topbar [☰] [G-COINS]          [🔔]   │
+│  Topbar [Breadcrumb / GC]  [🔔] [AU] │
 ├──────────────────────────────────────┤
-│  Page Header                         │
-│  ├── Title                           │
-│  └── Action Buttons                  │
+│  Page Header (Title + Compact CTA)   │
+│  [QuickFilterTabs (scroll-x)]        │
+│  [🔍 Cari...] [⚙️ Filter (N)]        │  ← ResponsiveFilterBar (Sheet)
 ├──────────────────────────────────────┤
-│  Page Content                        │
-│  (stacked cards, touch-friendly)     │
-│                                      │
-│  [Floating Bulk Bar on Selection]    │
+│  Stacked Mobile Cards                │
+│  (touch-friendly, min 44px targets)  │
+├──────────────────────────────────────┤
+│ Beranda | Bon Kas | Opname | BRI|Menu│  ← MobileBottomNav (fixed)
 └──────────────────────────────────────┘
-
-[☰] → Slide-out responsive drawer
+  [Menu] → Bottom Sheet semua menu lanjutan
 ```
 
 ### Sidebar Navigation Tree
@@ -108,45 +107,45 @@ Untuk memberikan area kerja vertikal yang lebih luas bagi data tabel keuangan da
 ```
 📊 Dashboard
 📝 Bon Kas Kecil
-   ├── Daftar Bon (Akses langsung ke Buat Bon & Export)
-   ├── Antrean Approval (SS/SAC/SM - Multi-select Bulk Approve)
-   └── Settlement (Matriks Rekapitulasi KKCL)
+   ├── Daftar Bon (Badge: siap cair untuk SAC / wajib refund untuk pemohon)
+   ├── Antrean Persetujuan (SS/SAC/SM — Badge: pending_vouchers)
+   ├── Penyelesaian Bon (SAC — Badge: unsettled_vouchers)
+   └── Riwayat Rekap (Badge: pending_reimbursement_settlements khusus SAC)
 💰 Cash Opname
-   ├── Riwayat Sesi (Semua tipe opname)
-   └── Sesi Aktif (Workspace 5 tipe opname)
+   ├── Sesi Aktif (SAC/SS/SM — Badge: actionable_opnames sesuai peran)
+   └── Riwayat Opname (Semua tipe opname)
 🏦 Mutasi BRI
-   ├── Overview Saldo (Sub-ledger & breakdown)
-   ├── Riwayat Mutasi (Sortable INFLOW & OUTFLOW)
-   ├── Catat Mutasi Baru
-   └── Antrean Outflow (Persetujuan pengeluaran legacy)
-⚙️ Administrasi (Role $\ge$ SAC / SM / SYSTEM_ADMIN)
-   ├── Manajemen User (NIK, Role, Status)
-   ├── Master Kategori Kas Kecil (Dual-scope)
-   ├── Pengaturan Toko
-   ├── Audit Log (Immutable append-only)
-   └── Import/Export Center
+   ├── Ringkasan Saldo (Sub-ledger & breakdown)
+   ├── Riwayat Mutasi (Dana Masuk & Dana Keluar)
+   └── Antrean Persetujuan (SS/SM — Badge: pending_bri_outflows)
+⚙️ Administrasi (SAC / SM / SYSTEM_ADMIN)
+   ├── Kelola Pengguna
+   ├── Pengaturan Toko (SM / SYSTEM_ADMIN)
+   ├── Kategori Kas Kecil
+   ├── Log Aktivitas
+   └── Ekspor & Impor
 ```
 
 ## 4. Page Specifications
 
 ### 4.1. Login Page (`/login`)
-- Centered card layout
-- Fields: NIK (text), PIN (password, masked)
-- "Masuk" button
-- Error message on invalid credentials
-- No registration link (users are created by admin)
+- Centered card layout dengan 1 ikon logo tunggal `GC` (tanpa kotak ganda bersarang) dan subjudul ringkas `SISTEM KAS & OPNAME TOKO`
+- Label ringkas tanpa keterangan kurung redundan: `NIK` (uppercase auto-format) dan `PIN Keamanan` (`PasswordInput`, `inputMode="numeric"`, `maxLength={6}`)
+- Checkbox `Tetap masuk di perangkat ini` dan tombol `Masuk` (tanpa footer dekoratif)
+- Tidak ada link registrasi (akun dibuat oleh admin/SM/SAC)
 
 ### 4.2. Dashboard (`/dashboard`)
-- **Interactive Clickable Summary Cards**:
-  - Setiap kartu metrik berfungsi sebagai tautan navigasi langsung ke modul terkait.
-  - Kartu disesuaikan secara dinamis berdasarkan peran (**Role-Based Metrics**):
-    - **SOA**: Hanya melihat status bon miliknya, plafon kas kecil, dan saldo berjalan (tidak dibebani metrik sesi cash opname kasir).
-    - **SAC**: Status kas fisik aktif, antrean bon siap cair (`APPROVED_SS`), total bon gantung ($K_{bon}$), dan status rekening pooling BRI.
-    - **SS / SM**: Antrean persetujuan bon (`SUBMITTED`), antrean persetujuan outflow BRI (legacy), status sesi opname butuh verifikasi/sign-off, dan integritas variansi.
+- **Banner Status Cash Opname Terbuka / Harian**:
+  - Mendeteksi sesi opname hari ini, dan bila belum ada sesi hari ini namun masih ada sesi terbuka (`DRAFT`, `SUBMITTED`, `VERIFIED_SS`) dari tanggal sebelumnya, menampilkan banner *"Sesi Cash Opname Masih Terbuka"* + tombol *"Lanjutkan Opname"* agar selalu sinkron dengan `/opname/active`.
+- **4 Interactive Synchronized KPI Cards (Peran Operasional: SAC / SS / SM)**:
+  1. **Sisa Plafon Kas Kecil**: `Plafon - Total Bon Gantung` + progress bar `% terpakai` + referensi cepat `Fisik brankas opname` bila ada sesi aktif.
+  2. **Bon Kas Kecil Gantung**: Total bon gantung aktif (`belum direkap + menunggu cair pusat`, 100% sinkron dengan $K_{\text{bon}}$ Opname), rincian belum rekap vs cair pusat, jumlah `menunggu ACC`, dan jumlah `siap cair` (khusus SAC).
+  3. **Saldo Dana Titipan BRI**: Total saldo alokasi BRI langsung dari `BriBalanceService::getAllCategoryBalances()` + jumlah rekanan bersaldo aktif (atau badge antrean penarikan bila ada).
+  4. **Sesi Opname Terakhir**: Status & hasil selisih, nominal selisih terakhir, nomor sesi, dan tanggal berformat Indonesia (`29 Okt 2026`).
+- **Role-Based Dashboard Pemohon (`REQUESTER_ROLES`: SOA, ME, CS, BM)**:
+  - 4 kartu klik-langsung (`Ajukan Bon Kas Kecil`, `Siap Diambil di Kasir`, `Menunggu Review SS`, `Perlu Revisi / Ditolak` yang mencakup `REJECTED` dan `REJECTED_REFUND_PENDING`) + daftar 4 pengajuan terakhir yang dapat diklik.
 - **Recent Activities Feed**:
-  - Dibatasi secara optimal ke **5 aktivitas terbaru** untuk menjaga kerapian vertikal dashboard tanpa scroll berlebih.
-- **Quick Action Bar**:
-  - Shortcut cepat sesuai hak akses (Buat Bon, Mulai Opname, Catat Mutasi BRI).
+  - 5 aktivitas terbaru dengan label tindakan berbahasa Indonesia yang mudah dibaca (tanpa ENUM mentah).
 
 ### 4.3. Voucher List (`/vouchers`)
 - **Tabel Data Interaktif**:
@@ -245,31 +244,26 @@ Untuk memberikan area kerja vertikal yang lebih luas bagi data tabel keuangan da
   - `beforeunload` guard aktif jika status input dirty (`isDenomDirty === true`).
 
 - **Section 2: Sub-Panel KAS_BESAR (`<KasBesarForm>`)** *(Hanya untuk tipe KAS_BESAR)*
-  - Register POS Z-Report: No. Mesin Kasir, No. Z-Report, Total Penjualan Tunai Sistem, dan upload foto fisik struk Z-Report.
-  - Setoran Bank: No. Slip Setoran Bank, nominal disetor, dan upload foto slip setoran bank.
+  - Register POS Z-Report & Setoran Bank wajib menggunakan `<MoneyInput>` (output integer cents langsung, mencegah bug perkalian 100x) dan dilengkapi tab switcher mobile (`activeSection`).
   - Client-Side Validation: Tombol "Ajukan Verifikasi Saksi" dinonaktifkan jika belum ada minimal 1 data Z-Report atau ada Z-Report yang belum melampirkan foto bukti fisik struk Z-Report.
 
-- **Section 3: Outstanding Vouchers (K_bon) & Mutasi BRI (K_bri)** *(Khusus KAS_KECIL)*
-  - Auto-populated list of DISBURSED vouchers.
-  - Mutasi Rekening Koran BRI dan alokasi dana non-kas kecil (B2B, Event, Aksel, Anonymous, Custom).
+- **Header, Stepper & Audit Trail Sesi**:
+  - Header menampilkan tanggal terformat Indonesia (`29 Okt 2026`), nama kasir, dan plafon tanpa ISO timestamp mentah.
+  - Satu `<WorkflowStepper>` terpadu (*Hitung* → *Diajukan* → *Saksi SS* → *Final SM*) diikuti kartu ringkas riwayat penanda tangan (tanpa stepper ganda).
+
+- **Section 3: Bon Kas Kecil Gantung & Rekonsiliasi Rekening BRI** *(Khusus KAS_KECIL)*
+  - Auto-populated list of DISBURSED vouchers (termasuk indikator bon yang sudah masuk rekap *Menunggu Cair Pusat*).
+  - Mutasi Rekening Koran BRI, biaya admin bank tertunda, dan alokasi dana non-kas kecil (B2B, Event, Aksel, Dana Titipan, Kustom).
   - Breakdown modal per entitas alokasi.
 
 - **Section 4: Mobile Approval Card (`<MobileApprovalCard>`)** *(Viewport mobile `< lg`)*
   - Ringkasan 1-kolom padat: Total Fisik, Target Baseline, Outstanding Variance.
   - Checkbox `confirm_understanding` dengan area sentuh ramah jempol tangan (touch-target min 48px).
-  - Tombol aksi verifikasi SS dan sign-off SM yang mudah dijangkau dengan satu tangan di depan brankas.
+  - Tombol aksi verifikasi SS dan persetujuan akhir SM yang mudah dijangkau dengan satu tangan di depan brankas.
 
-- **Section 5: Sticky Live Discrepancy & Action Bar**
-  - Floating bottom bar menampilkan metrik aktual, target plafon, dan pemisahan hasil rekonsiliasi menjadi dua indikator mandiri:
-    1. **Acuan Target / Plafon** (`Acuan ke 5Jt` untuk Kas Kecil, `Acuan Expected` untuk Kas Besar):
-       - Jika surplus atau pas seimbang: bernilai **`Rp 0`** dengan badge **`[Terpenuhi]`** (pokok dana plafon 5 juta sudah tercapai penuh).
-       - Jika kurang: bernilai nominal minus (misal **`-Rp 900`** atau **`-Rp 1.813.193`**) dengan badge **`[Kurang Target]`**.
-    2. **Selisih Kasir**:
-       - Menampilkan deviasi murni fisik kasir:
-         - Surplus: **`+Rp X.XXX`** dengan badge **`[Lebih Kas]`** ↗️
-         - Seimbang: **`Rp 0`** dengan badge **`[Balanced]`** ⚖️
-         - Kurang: **`-Rp X.XXX`** dengan badge **`[Selisih Kurang]`** ↘️
-  - Action buttons kontekstual: Simpan Pecahan, Simpan BRI, Ajukan Verifikasi (SAC), Verifikasi Saksi (SS), Sign-Off & Setujui (SM).
+- **Section 5: Live Discrepancy & Action Bar (Terpisah Mobile & Desktop)**:
+  - **Mobile (`< lg`)**: Fixed compact bar tepat di atas `MobileBottomNav` (`fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))]`), menampilkan 1 baris ringkas (`Selisih Kas` + status + nominal yang dapat diklik untuk membuka rincian Kas Fisik / Bon / BRI / Acuan Target, dan 1 tombol CTA di kanan) sehingga 100% bebas overflow horizontal di layar 360px–412px.
+  - **Desktop (`>= lg`)**: Sticky bottom bar (`sticky bottom-0 -mx-6`) yang otomatis sejajar baik saat sidebar diperluas maupun diciutkan, menampilkan rincian lengkap metrik aktual, target plafon, **Acuan Target**, **Selisih Kas**, dan tombol aksi kontekstual.
 
 ### 4.7. Print/Report View (`/opname/:id/report`)
 - Clean A4 layout matching Excel BACO format
@@ -360,8 +354,15 @@ Seluruh modul operasional (`Voucher`, `Opname`, `BriFund`, `Users`, `AuditLogs`)
 - <kbd>Enter</kbd> pada baris pecahan terakhir &rarr; langsung memindahkan fokus ke tombol simpan.
 - Debounce 800ms menyimpan otomatis tanpa mengganggu alur ketik kasir.
 
+### Guided Workflow & Responsive Filter Components
+1. **`ResponsiveFilterBar.tsx`**: Digunakan pada seluruh halaman daftar multi-filter (`Daftar Bon`, `Riwayat Rekap`, `Riwayat Opname`, `Riwayat Mutasi BRI`, `Log Aktivitas`). Di mobile (`< md`), tampil ringkas 1 baris (`[Cari...] + [Filter (N)]`) dengan **Bottom Sheet** berisi dropdown `w-full` dan input tanggal 2 kolom; di desktop (`>= md`), tampil inline dalam `<Card>` dengan seluruh `<SelectTrigger className="w-full">`.
+2. **`QuickFilterTabs.tsx`**: Strip pill-tab horizontal yang dapat digulir untuk perpindahan cepat status/tipe transaksi.
+3. **`WorkflowStepper.tsx`**: Bar progres multi-tahap untuk Detail Bon, Detail Rekap KKCL, dan Sesi Aktif Opname (termasuk cabang status ditolak/refund).
+4. **`DataTableMobileList`**: Mendukung prop `breakpoint?: 'sm' | 'md' | 'lg'` (default `'md'`) agar tidak pernah ada layar kosong di rentang tablet `640px–767px`.
+
 ### Notification Bell
-- Bell icon in topbar with unread count badge (red circle)
+- Bell icon in topbar with unread count badge (red circle, positioned cleanly at `-top-0.5 -right-0.5`)
+- `modal={false}` pada `<DropdownMenu>` agar tidak memicu scroll-lock/layout shift di Windows
 - Click → dropdown with recent 10 notifications
 - Each notification: icon, title, time ago, read/unread indicator
 - Click notification → navigate to relevant page
@@ -372,10 +373,10 @@ Seluruh modul operasional (`Voucher`, `Opname`, `BriFund`, `Users`, `AuditLogs`)
 
 | Breakpoint | Width | Behavior |
 |---|---|---|
-| Mobile | < 640px | Single column, stacked layout, hamburger menu |
-| Tablet | 640px - 1023px | Sidebar hidden, content adjusts |
-| Desktop | ≥ 1024px | Sidebar visible, full layout |
-| Wide | ≥ 1440px | Wider content area, more table columns |
+| Mobile | < 768px (`< md`) | `MobileBottomNav` (fixed) + Bottom Sheet `"Menu"`, `ResponsiveFilterBar` 1 baris + Filter Sheet, stacked cards |
+| Tablet | 768px – 1023px (`md`–`< lg`) | `MobileBottomNav` + Bottom Sheet `"Menu"`, inline filter card, tabel/kartu adaptif via `breakpoint="lg"` |
+| Desktop | ≥ 1024px (`lg+`) | Collapsible sidebar Deep Corporate Indigo, inline filter card, full data tables, sticky Opname bar |
+| Wide | ≥ 1440px | Wider content area, full columnar matrix view |
 
 ## 7. Print Styles
 

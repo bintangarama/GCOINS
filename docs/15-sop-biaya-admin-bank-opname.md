@@ -91,10 +91,11 @@ Sistem G-COINS mengotomatiskan siklus transisi ini dari hulu ke hilir agar tidak
 - Apabila SAC langsung menekan tombol **"Ajukan"** sebelum menekan tombol *"Simpan Rekonsiliasi BRI"* atau sebelum jeda autosave selesai, sistem secara sekuensial **menyimpan perubahan BRI terlebih dahulu ke server** baru kemudian mengeksekusi pengajuan sesi (`SubmitSessionAction`), sehingga nilai biaya admin dijamin tidak pernah hilang/reset.
 - Pada penyimpanan manual maupun pengajuan sesi, apabila `bank_admin_fee_cents > 0`, kolom `bank_admin_fee_notes` **wajib diisi** (contoh: *"Admin bulanan Okt Rp 50rb + 12x BI-Fast Rp 30rb"*).
 
-### 5.3 Mekanisme Tautan Referensi (`clears_sub_ledger_id`) — Bebas Ubah Keterangan & Kategori
-- Pembuatan bon biaya bank dapat dilakukan melalui dua jalur yang sama-sama menautkan ID secara otomatis:
-  1. Klik tombol pintasan **"Buat Bon Biaya Bank →"** langsung dari kartu Sub-Ledger BRI di halaman **Sesi Opname Aktif** (`/vouchers/create?from_sub_ledger={id}`).
-  2. Membuka menu **Buat Bon Kas Kecil** (`/vouchers/create`), di mana sistem otomatis mendeteksi adanya biaya admin bank tertunda dan menampilkan banner biru dengan tombol **"Isi & Tautkan Otomatis"** (atau langsung tertaut dengan badge `✓ Tertaut Otomatis` jika masuk dari pintasan opname).
+### 5.3 Mekanisme Tautan Referensi (`clears_sub_ledger_id`) — Khusus `SAC` & Bebas Ubah Keterangan/Kategori
+- **Pembatasan Peran Khusus `SAC`**: Banner deteksi *Biaya Admin Bank Tertunda* (`pendingBankFee`) pada halaman `/vouchers/create` maupun pengiriman field `clears_sub_ledger_id` pada `POST /vouchers` **dibatasi secara eksklusif hanya untuk peran `SAC`** (disembunyikan dari `SOA`, `ME`, `CS`, `BM`, `SS`, `SM`, dan dijaga di sisi server pada `VoucherController::store()`).
+- Pembuatan bon biaya bank oleh `SAC` dapat dilakukan melalui dua jalur yang sama-sama menautkan ID secara otomatis:
+  1. Klik tombol pintasan **"Buat Bon Biaya Bank →"** langsung dari kartu Rekonsiliasi BRI di halaman **Sesi Opname Aktif** (`/vouchers/create?from_sub_ledger={id}`).
+  2. Membuka menu **Ajukan Bon Kas Kecil** (`/vouchers/create`) sebagai `SAC`, di mana sistem otomatis mendeteksi adanya biaya admin bank tertunda dan menampilkan banner dengan tombol **"Gunakan Data Biaya Bank"** (atau langsung tertaut dengan badge `✓ Tertaut Otomatis` jika masuk dari pintasan opname).
 - Formulir bon otomatis mengisi nominal (`amount_cents`) dan rincian keterangan (`purpose`), serta menyisipkan kunci relasi tersembunyi `clears_sub_ledger_id` yang disimpan pada tabel `petty_cash_vouchers`.
 - **Ketahanan Terhadap Perubahan Teks & Kategori**: Karena pelunasan dideteksi berdasarkan kunci relasi database (`petty_cash_vouchers.clears_sub_ledger_id` $\rightarrow$ `bri_sub_ledgers.id`) dan **bukan** berdasarkan pencocokan teks atau nama kategori:
   - Kasir **bebas mengubah teks keterangan (`purpose`)** sesuai kebutuhan administrasi toko.
@@ -120,7 +121,7 @@ Sistem G-COINS mengotomatiskan siklus transisi ini dari hulu ke hilir agar tidak
 1. Input **Saldo Rekening Koran** sesuai angka riil lembar rekening koran yang tertera pada mutasi bank.
 2. Unggah foto atau dokumen PDF rekening koran yang jelas memperlihatkan saldo akhir dan baris mutasi potongan biaya bank.
 3. Jika terdapat potongan biaya bank yang belum dibuatkan bon kas kecil, input nominalnya di kolom **Biaya Admin & Transfer Bank** beserta **Keterangan Rincian Biaya Bank** (sistem akan menyimpannya secara otomatis).
-4. Klik tombol pintasan **"Buat Bon Biaya Bank →"** pada kartu Sub-Ledger BRI (atau klik *"Isi & Tautkan Otomatis"* pada banner halaman Buat Bon Kas Kecil) untuk mengajukan Bon Kas Kecil resmi sebelum jadwal rekapitulasi KKCL bulanan. Keterangan dan kategori pos beban dapat disesuaikan dengan bebas karena bon sudah tertaut otomatis (`✓ Tertaut Otomatis`).
+4. Klik tombol pintasan **"Buat Bon Biaya Bank →"** pada kartu Rekonsiliasi BRI (atau klik *"Gunakan Data Biaya Bank"* pada banner khusus `SAC` di halaman Ajukan Bon Kas Kecil) untuk mengajukan Bon Kas Kecil resmi sebelum jadwal rekapitulasi KKCL bulanan. Keterangan dan kategori pos beban dapat disesuaikan dengan bebas karena bon sudah tertaut otomatis (`✓ Tertaut Otomatis`).
 5. Setelah bon disetujui atasan dan dicairkan (`DISBURSED`), sistem **secara otomatis mengurangi/meng-nol-kan** kolom *Biaya Admin & Transfer Bank* dan memindahkan nilainya ke $K_{\text{bon}}$ tanpa perlu di-reset manual oleh SAC.
 
 ### Store Supervisor (SS - Saksi Opname):

@@ -31,12 +31,10 @@ export default function Login() {
             <Head title="Masuk - G-COINS" />
 
             <div className="w-full max-w-md flex flex-col gap-6">
-                {/* Brand Header — Opsi C Corporate Indigo */}
+                {/* Brand Header */}
                 <div className="text-center flex flex-col items-center gap-2">
-                    <div className="inline-flex items-center justify-center size-14 rounded-2xl bg-sidebar text-sidebar-foreground border border-sidebar-border shadow-lg mb-1">
-                        <span className="font-bold text-2xl tracking-tighter text-sidebar-primary-foreground bg-sidebar-primary size-10 rounded-xl flex items-center justify-center">
-                            GC
-                        </span>
+                    <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-primary text-primary-foreground font-bold text-xl tracking-tight shadow-md mb-1">
+                        GC
                     </div>
                     <h1 className="text-2xl font-bold tracking-tight text-foreground">G-COINS</h1>
                     <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">

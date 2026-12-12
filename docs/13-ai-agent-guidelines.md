@@ -71,7 +71,12 @@ Before writing any code, the AI agent MUST:
 - **DO** use Inertia's `router.visit()` or `useForm` for navigation/forms
 - **DO** compress images client-side before upload (WebP $\le$ 250KB)
 - **DO** use proper HTTP methods (GET for reads, POST for actions, PUT for updates)
-- **DO** format money consistently: `Rp 5.000.000` (no decimals for display)
+- **DO** format money consistently: `Rp 5.000.000` (no decimals for display) and ALWAYS use `<MoneyInput>` for Rupiah form fields (never raw `<Input type="number">` for `_cents` fields)
+- **DO** format displayed dates in Indonesian (`29 Okt 2026`, never raw ISO timestamps or English month abbreviations)
+- **DO** use `ResponsiveFilterBar` on multi-filter list pages (`< md` 1-row search + Bottom Sheet, `>= md` inline card with `w-full` selects)
+- **DO** set `modal={false}` on topbar `<DropdownMenu>` components and preserve `overflow-x: clip` + `scrollbar-gutter: stable` on `html`
+- **DO** synchronize Dashboard metrics directly with domain services (`BriBalanceService`, live $K_{\text{bon}}$ including pending HO reimbursement, open opname sessions)
+- **DO** restrict `pendingBankFee` and `clears_sub_ledger_id` strictly to `SAC`
 - **DO** use role tier constants for requester checks (`User::REQUESTER_ROLES` / `$user->isRequesterRole()` in PHP, `REQUESTER_ROLES` / `isRequesterRole()` in TypeScript)
 
 ### ❌ DON'T
@@ -89,6 +94,9 @@ Before writing any code, the AI agent MUST:
 - **DON'T** create custom UI components when shadcn has an equivalent
 - **DON'T** use `any` type in TypeScript — define proper types
 - **DON'T** write raw SQL — use Eloquent builder
+- **DON'T** pair a top-left mobile hamburger drawer with `MobileBottomNav` — mobile uses `MobileBottomNav` + Bottom Sheet `"Menu"` only
+- **DON'T** use `overflow-x: hidden` on root wrappers (breaks `position: sticky`) — use `overflow-x: clip`
+- **DON'T** add redundant parenthetical hints on labels (`(6 Digit)`, `(Role)`, `(RBAC)`, `(Default: 123456)`) or decorative AI-slop footers/badges
 
 ## 4. Multi-Tenancy Reminder
 

@@ -165,13 +165,14 @@
         @apply border-border;
     }
 
-    html,
-    body {
+    html {
         overflow-x: clip;
+        scrollbar-gutter: stable;
     }
 
     body {
         @apply bg-background text-foreground;
+        overflow-x: clip;
     }
 }
 

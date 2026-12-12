@@ -41,6 +41,8 @@
 | T-VCH-01 | Mandatory receipt image guard on submit (HTTP 422 ValidationException) | Feature |
 | T-CAT-01 | Dual-scope category governance (store user cannot edit global categories) | Feature |
 | T-SET-01 | Settlement generation locks vouchers (`status=SETTLED`, `settlement_id` set) | Feature |
+| T-BNK-01 | Pending bank admin fee banner & `clears_sub_ledger_id` binding strictly restricted to `SAC` (`VoucherBankFeeVisibilityTest`) | Feature |
+| T-DSH-01 | Dashboard KPIs sync with $K_{\text{bon}}$ (unsettled + pending HO reimbursement), `BriBalanceService`, open opname sessions, and requester `REJECTED_REFUND_PENDING` (`DashboardSyncTest`) | Feature |
 
 ### 🟡 High Priority
 
