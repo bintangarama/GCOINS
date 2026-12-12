@@ -126,7 +126,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     active: cleanUrl === dashboard.url(),
                     show: true,
                     badge: null as string | null,
-                    badgeTone: 'primary' as 'primary' | 'amber',
+                    badgeTone: 'primary' as 'primary' | 'amber' | 'danger',
                 },
             ],
         },
@@ -146,8 +146,13 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     badge:
                         navBadges && navBadges.ready_disburse_vouchers > 0
                             ? `${navBadges.ready_disburse_vouchers} cair`
-                            : null,
-                    badgeTone: 'amber' as const,
+                            : navBadges && navBadges.refund_pending_vouchers > 0
+                              ? String(navBadges.refund_pending_vouchers)
+                              : null,
+                    badgeTone:
+                        navBadges && navBadges.refund_pending_vouchers > 0
+                            ? ('danger' as const)
+                            : ('amber' as const),
                 },
                 {
                     label: 'Antrean Persetujuan',
@@ -167,7 +172,10 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     icon: Layers,
                     active: cleanUrl === '/vouchers/settlement',
                     show: hasRole('SAC'),
-                    badge: null,
+                    badge:
+                        navBadges && navBadges.unsettled_vouchers > 0
+                            ? String(navBadges.unsettled_vouchers)
+                            : null,
                     badgeTone: 'primary' as const,
                 },
                 {
@@ -176,8 +184,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     icon: FileText,
                     active: cleanUrl.startsWith('/vouchers/settlements'),
                     show: hasRole('SAC', 'SM', 'SS', 'SYSTEM_ADMIN'),
-                    badge: null,
-                    badgeTone: 'primary' as const,
+                    badge:
+                        navBadges && navBadges.pending_reimbursement_settlements > 0
+                            ? String(navBadges.pending_reimbursement_settlements)
+                            : null,
+                    badgeTone: 'amber' as const,
                 },
             ],
         },
@@ -190,8 +201,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     icon: Coins,
                     active: cleanUrl.startsWith('/opname/active'),
                     show: hasRole('SAC', 'SS', 'SM'),
-                    badge: null,
-                    badgeTone: 'primary' as const,
+                    badge:
+                        navBadges && navBadges.actionable_opnames > 0
+                            ? String(navBadges.actionable_opnames)
+                            : null,
+                    badgeTone: 'amber' as const,
                 },
                 {
                     label: 'Riwayat Opname',
@@ -362,9 +376,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                     'px-1.5 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
                                                     item.active
                                                         ? 'bg-white/20 text-white'
-                                                        : item.badgeTone === 'amber'
-                                                          ? 'bg-amber-500/20 text-amber-300'
-                                                          : 'bg-sidebar-primary/90 text-sidebar-primary-foreground'
+                                                        : item.badgeTone === 'danger'
+                                                          ? 'bg-red-500/20 text-red-300'
+                                                          : item.badgeTone === 'amber'
+                                                            ? 'bg-amber-500/20 text-amber-300'
+                                                            : 'bg-sidebar-primary/90 text-sidebar-primary-foreground'
                                                 )}
                                             >
                                                 {item.badge}
@@ -412,7 +428,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
 
     return (
         <TooltipProvider delayDuration={100}>
-            <div className="min-h-screen bg-background flex flex-col lg:flex-row text-foreground">
+            <div className="min-h-screen bg-background flex flex-col lg:flex-row text-foreground overflow-x-clip">
                 {title && <Head title={title} />}
 
                 {/* Desktop Fixed Sidebar */}
@@ -662,9 +678,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                                     'px-2 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
                                                                     item.active
                                                                         ? 'bg-white/20 text-white'
-                                                                        : item.badgeTone === 'amber'
-                                                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                                                          : 'bg-primary/15 text-primary'
+                                                                        : item.badgeTone === 'danger'
+                                                                          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                                                          : item.badgeTone === 'amber'
+                                                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                                            : 'bg-primary/15 text-primary'
                                                                 )}
                                                             >
                                                                 {item.badge}

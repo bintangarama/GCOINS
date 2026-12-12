@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\BriFundPosting;
+use App\Models\CashOpnameSession;
 use App\Models\Notification;
+use App\Models\PettyCashSettlement;
 use App\Models\PettyCashVoucher;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -71,6 +73,25 @@ class HandleInertiaRequests extends Middleware
                 'ready_disburse_vouchers' => $user->role === 'SAC'
                     ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_APPROVED_SS)->count()
                     : 0,
+                'refund_pending_vouchers' => $user->isRequesterRole()
+                    ? PettyCashVoucher::where('requester_id', $user->id)
+                        ->where('status', PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING)
+                        ->count()
+                    : 0,
+                'unsettled_vouchers' => $user->role === 'SAC'
+                    ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
+                        ->whereNull('settlement_id')
+                        ->count()
+                    : 0,
+                'pending_reimbursement_settlements' => $user->role === 'SAC'
+                    ? PettyCashSettlement::where('status', PettyCashSettlement::STATUS_SUBMITTED)->count()
+                    : 0,
+                'actionable_opnames' => match ($user->role) {
+                    'SAC' => CashOpnameSession::where('status', CashOpnameSession::STATUS_DRAFT)->count(),
+                    'SS' => CashOpnameSession::where('status', CashOpnameSession::STATUS_SUBMITTED)->count(),
+                    'SM' => CashOpnameSession::where('status', CashOpnameSession::STATUS_VERIFIED_SS)->count(),
+                    default => 0,
+                },
                 'pending_bri_outflows' => in_array($user->role, ['SS', 'SM'], true)
                     ? BriFundPosting::pending()->outflow()->count()
                     : 0,

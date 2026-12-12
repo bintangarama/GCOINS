@@ -196,7 +196,7 @@ class VoucherController extends Controller
         }
 
         $pendingBankFee = null;
-        if ($currentUser->store_id) {
+        if ($currentUser->store_id && $currentUser->role === 'SAC') {
             $fromSubLedgerId = $request->query('from_sub_ledger');
             $subLedgerQuery = BriSubLedger::query()
                 ->whereHas('session', function ($q) use ($currentUser) {
@@ -235,6 +235,9 @@ class VoucherController extends Controller
     public function store(StoreVoucherRequest $request, CreateVoucherAction $action): RedirectResponse
     {
         $data = $request->validated();
+        if ($request->user()->role !== 'SAC') {
+            $data['clears_sub_ledger_id'] = null;
+        }
         if ($request->hasFile('receipt_image')) {
             $data['receipt_image'] = $request->file('receipt_image');
         }
@@ -300,6 +303,9 @@ class VoucherController extends Controller
         UpdateVoucherAction $action
     ): RedirectResponse {
         $data = $request->validated();
+        if ($request->user()->role !== 'SAC') {
+            $data['clears_sub_ledger_id'] = null;
+        }
         if ($request->hasFile('receipt_image')) {
             $data['receipt_image'] = $request->file('receipt_image');
         }

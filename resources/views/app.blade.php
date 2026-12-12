@@ -5,7 +5,11 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        {{-- Set theme appearance (supports light, dark, and system) --}}
+        {{-- Set theme appearance & system bar theme-color (supports light, dark, and system) --}}
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta id="theme-color-meta" name="theme-color" content="#ffffff">
         <script>
             (function() {
                 const appearance = localStorage.getItem('appearance') || '{{ $appearance ?? "system" }}';
@@ -15,6 +19,11 @@
                     document.documentElement.classList.add('dark');
                 } else {
                     document.documentElement.classList.remove('dark');
+                }
+
+                const meta = document.getElementById('theme-color-meta');
+                if (meta) {
+                    meta.setAttribute('content', isDark ? '#13182b' : '#ffffff');
                 }
             })();
         </script>
@@ -36,7 +45,6 @@
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=gcoins">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=gcoins">
         <link rel="manifest" href="/site.webmanifest">
-        <meta name="theme-color" content="#3730A3">
 
         @fonts
 

@@ -42,7 +42,11 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
     const role: Role = user.role;
     const pendingVoucherTotal =
         (navBadges?.pending_vouchers ?? 0) + (navBadges?.ready_disburse_vouchers ?? 0);
+    const refundPendingTotal = navBadges?.refund_pending_vouchers ?? 0;
+    const actionableOpnameTotal = navBadges?.actionable_opnames ?? 0;
     const pendingBriTotal = navBadges?.pending_bri_outflows ?? 0;
+    const secondaryMenuBadgeTotal =
+        (navBadges?.unsettled_vouchers ?? 0) + (navBadges?.pending_reimbursement_settlements ?? 0);
 
     let items: BottomNavItem[];
 
@@ -61,6 +65,7 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                 href: '/vouchers',
                 icon: Receipt,
                 active: cleanUrl.startsWith('/vouchers') && !cleanUrl.startsWith('/vouchers/create'),
+                badge: refundPendingTotal,
             },
             {
                 key: 'create',
@@ -135,6 +140,7 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                 href: '/opname/active',
                 icon: Coins,
                 active: !isMenuActive && cleanUrl.startsWith('/opname'),
+                badge: actionableOpnameTotal,
             },
             {
                 key: 'bri',
@@ -153,6 +159,7 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                 onClick: onOpenMenu,
                 icon: LayoutGrid,
                 active: isMenuActive,
+                badge: secondaryMenuBadgeTotal,
             },
         ];
     }
@@ -162,13 +169,13 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
     return (
         <nav
             aria-label="Navigasi cepat mobile"
-            className="lg:hidden no-print fixed bottom-0 inset-x-0 z-30 border-t border-border bg-card/95 backdrop-blur-md safe-pb px-1.5 pt-1.5 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)]"
+            className="lg:hidden no-print fixed bottom-0 inset-x-0 z-30 w-full max-w-full overflow-hidden border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)]"
         >
-            <div className={cn('grid gap-0.5 max-w-lg mx-auto', gridColsClass)}>
+            <div className={cn('grid gap-0.5 max-w-lg mx-auto h-16 items-center px-1.5', gridColsClass)}>
                 {items.map((item) => {
                     const Icon = item.icon;
                     const sharedClassName = cn(
-                        'relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-colors min-h-[48px] cursor-pointer',
+                        'relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-colors min-h-[48px] min-w-0 cursor-pointer',
                         item.active
                             ? 'bg-primary/10 text-primary dark:bg-primary/20'
                             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'

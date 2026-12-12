@@ -44,6 +44,10 @@ import { NotificationState } from './notification';
 export type NavBadges = {
     pending_vouchers: number;
     ready_disburse_vouchers: number;
+    refund_pending_vouchers: number;
+    unsettled_vouchers: number;
+    pending_reimbursement_settlements: number;
+    actionable_opnames: number;
     pending_bri_outflows: number;
 };
 
