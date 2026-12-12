@@ -154,3 +154,23 @@ test('ThreePocketsReconciler asserts ready for submission throws exception when 
         $this->reconciler->assertReadyForSubmission($this->session);
     })->toThrow(DomainException::class, 'Perhitungan fisik pecahan uang kas belum diisi.');
 });
+
+test('ThreePocketsReconciler drops K_bon to 0 on DRAFT session when last DISBURSED voucher leaves DISBURSED status', function () {
+    // Session previously cached Rp 500.000 in vouchers_total_cents, but 0 DISBURSED vouchers exist now
+    $this->session->update(['vouchers_total_cents' => 50000000]);
+
+    $result = $this->reconciler->compute($this->session->fresh());
+
+    expect($result->vouchersTotalCents)->toBe(0);
+});
+
+test('ThreePocketsReconciler preserves frozen vouchers_total_cents snapshot on APPROVED session', function () {
+    $this->session->update([
+        'status' => CashOpnameSession::STATUS_APPROVED,
+        'vouchers_total_cents' => 75000000,
+    ]);
+
+    $result = $this->reconciler->compute($this->session->fresh());
+
+    expect($result->vouchersTotalCents)->toBe(75000000);
+});

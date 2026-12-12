@@ -2,6 +2,7 @@
 
 namespace App\Actions\Voucher;
 
+use App\Actions\Concerns\SyncsActiveDraftOpname;
 use App\Exceptions\InvalidVoucherStateException;
 use App\Models\AuditLog;
 use App\Models\BriSubLedger;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class CancelVoucherAction
 {
+    use SyncsActiveDraftOpname;
+
     /**
      * Cancel voucher post-disbursement, requiring cash to be refunded.
      * Roles: SAC, SM.
@@ -65,6 +68,8 @@ class CancelVoucherAction
                 ],
                 'ip_address' => $ipAddress,
             ]);
+
+            $this->syncActiveDraftOpnameSession($voucher->store_id);
 
             return $voucher;
         });

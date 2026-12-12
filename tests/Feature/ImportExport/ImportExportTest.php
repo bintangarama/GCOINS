@@ -4,11 +4,14 @@ use App\Actions\Import\ImportBriPostingsAction;
 use App\Actions\Import\ImportCategoriesAction;
 use App\Actions\Import\ImportUsersAction;
 use App\Actions\Import\ImportVouchersAction;
+use App\Models\PettyCashSettlement;
+use App\Models\PettyCashVoucher;
 use App\Models\Store;
 use App\Models\User;
 use Database\Seeders\PettyCashCategorySeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Hash;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -184,6 +187,41 @@ test('can download categories template and export categories and settlements', f
 
     $responseVouchersExport = $this->actingAs($this->sac)->get('/admin/import-export/export/vouchers');
     $responseVouchersExport->assertStatus(200);
+});
+
+test('export settlements excel works with real settlement rows, voucher counts, date filters, and human-readable status labels', function () {
+    $settlement = PettyCashSettlement::create([
+        'store_id' => $this->store->id,
+        'settlement_number' => '001/KKCL/GAM435/XII/2026',
+        'total_amount_cents' => 15000000,
+        'status' => PettyCashSettlement::STATUS_SUBMITTED,
+        'settled_by_id' => $this->sac->id,
+    ]);
+
+    PettyCashVoucher::create([
+        'store_id' => $this->store->id,
+        'settlement_id' => $settlement->id,
+        'voucher_number' => '001/KKCL/10435/XII/2026',
+        'requester_id' => $this->sac->id,
+        'amount_cents' => 15000000,
+        'receipt_date' => '2026-12-01',
+        'purpose' => 'ATK Toko',
+        'category' => 'OPERASIONAL',
+        'status' => PettyCashVoucher::STATUS_DISBURSED,
+    ]);
+
+    $response = $this->actingAs($this->sac)->get('/admin/import-export/export/settlements?'.http_build_query([
+        'date_from' => now()->subDay()->toDateString(),
+        'date_to' => now()->addDay()->toDateString(),
+        'status' => 'SUBMITTED',
+    ]));
+
+    $response->assertStatus(200);
+
+    $sheet = IOFactory::load($response->getFile()->getPathname())->getActiveSheet();
+    expect($sheet->getCell('B7')->getValue())->toBe('001/KKCL/GAM435/XII/2026')
+        ->and($sheet->getCell('F7')->getValue())->toBe(1)
+        ->and($sheet->getCell('H7')->getValue())->toBe('Menunggu Cair Pusat');
 });
 
 test('import categories action preview and commit creates store categories and audit log', function () {

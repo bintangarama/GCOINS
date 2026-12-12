@@ -24,7 +24,7 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
     public const ACCOUNTING_FORMAT = '"Rp "#,##0;("Rp "#,##0);"Rp "-';
 
     /**
-     * @param  array{date_from?: string, date_to?: string, search?: string}  $filters
+     * @param  array{date_from?: string, date_to?: string, search?: string, status?: string}  $filters
      */
     public function __construct(
         protected ?string $storeId = null,
@@ -112,16 +112,26 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
         $row++;
 
         // Query
-        $query = PettyCashSettlement::with(['store', 'settledBy'])->latest('settled_at');
+        $query = PettyCashSettlement::with([
+            'store',
+            'settledBy',
+            'reimbursedBy',
+            'vouchers:id,settlement_id,receipt_date,created_at',
+        ])
+            ->withCount('vouchers')
+            ->latest('created_at');
 
         if ($this->storeId) {
             $query->where('store_id', $this->storeId);
         }
+        if (! empty($this->filters['status']) && in_array($this->filters['status'], PettyCashSettlement::STATUSES, true)) {
+            $query->where('status', $this->filters['status']);
+        }
         if (! empty($this->filters['date_from'])) {
-            $query->whereDate('settled_at', '>=', $this->filters['date_from']);
+            $query->whereDate('created_at', '>=', $this->filters['date_from']);
         }
         if (! empty($this->filters['date_to'])) {
-            $query->whereDate('settled_at', '<=', $this->filters['date_to']);
+            $query->whereDate('created_at', '<=', $this->filters['date_to']);
         }
         if (! empty($this->filters['search'])) {
             $search = $this->filters['search'];
@@ -134,8 +144,13 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
         if ($settlements->isNotEmpty()) {
             $counter = 1;
             foreach ($settlements as $item) {
-                $periodFrom = $item->period_from ? Carbon::parse($item->period_from)->format('d/m/Y') : '-';
-                $periodTo = $item->period_to ? Carbon::parse($item->period_to)->format('d/m/Y') : '-';
+                $voucherDates = $item->vouchers
+                    ->map(fn ($v) => $v->receipt_date ?? $v->created_at)
+                    ->filter()
+                    ->sort();
+
+                $periodFrom = $voucherDates->isNotEmpty() ? Carbon::parse($voucherDates->first())->format('d/m/Y') : '-';
+                $periodTo = $voucherDates->isNotEmpty() ? Carbon::parse($voucherDates->last())->format('d/m/Y') : '-';
 
                 $statusLabel = $item->status === PettyCashSettlement::STATUS_SUBMITTED
                     ? 'Menunggu Cair Pusat'
@@ -146,11 +161,11 @@ class PettyCashSettlementsExport implements Export, WithEvents, WithTitle
                 $sheet->setCellValue("C{$row}", $item->store?->code ?? '-');
                 $sheet->setCellValue("D{$row}", $item->store?->name ?? '-');
                 $sheet->setCellValue("E{$row}", "{$periodFrom} - {$periodTo}");
-                $sheet->setCellValue("F{$row}", $item->voucher_count);
+                $sheet->setCellValue("F{$row}", (int) $item->vouchers_count);
                 $sheet->setCellValue("G{$row}", $item->total_amount_cents / 100);
                 $sheet->setCellValue("H{$row}", $statusLabel);
                 $sheet->setCellValue("I{$row}", $item->settledBy?->name ?? '-');
-                $sheet->setCellValue("J{$row}", $item->settled_at ? Carbon::parse($item->settled_at)->format('d/m/Y H:i') : '-');
+                $sheet->setCellValue("J{$row}", $item->created_at ? Carbon::parse($item->created_at)->format('d/m/Y H:i') : '-');
 
                 $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 $sheet->getStyle("B{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);

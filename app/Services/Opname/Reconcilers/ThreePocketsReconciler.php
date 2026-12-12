@@ -27,14 +27,16 @@ class ThreePocketsReconciler extends AbstractOpnameReconciler
             $physicalTotalCents = (int) $session->physical_total_cents;
         }
 
-        // Pocket 2: K_bon (sum of outstanding DISBURSED petty cash vouchers)
-        $vouchersTotalCents = (int) PettyCashVoucher::withoutGlobalScopes()
-            ->where('store_id', $session->store_id)
-            ->where('status', PettyCashVoucher::STATUS_DISBURSED)
-            ->sum('amount_cents');
-
-        if ($vouchersTotalCents === 0 && $session->vouchers_total_cents > 0) {
+        // Pocket 2: K_bon (sum of outstanding DISBURSED petty cash vouchers).
+        // Preserve frozen snapshot value only for APPROVED sessions (Rule 4);
+        // non-approved sessions must always reflect live DISBURSED vouchers (including Rp 0).
+        if ($session->status === CashOpnameSession::STATUS_APPROVED) {
             $vouchersTotalCents = (int) $session->vouchers_total_cents;
+        } else {
+            $vouchersTotalCents = (int) PettyCashVoucher::withoutGlobalScopes()
+                ->where('store_id', $session->store_id)
+                ->where('status', PettyCashVoucher::STATUS_DISBURSED)
+                ->sum('amount_cents');
         }
 
         // Pocket 3: K_bri (Net Kas Kecil in Bank BRI)

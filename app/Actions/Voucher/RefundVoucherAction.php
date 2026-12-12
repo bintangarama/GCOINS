@@ -2,6 +2,7 @@
 
 namespace App\Actions\Voucher;
 
+use App\Actions\Concerns\SyncsActiveDraftOpname;
 use App\Exceptions\InvalidVoucherStateException;
 use App\Models\AuditLog;
 use App\Models\PettyCashVoucher;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class RefundVoucherAction
 {
+    use SyncsActiveDraftOpname;
+
     /**
      * Confirm cash refund returned to cashier (SAC only).
      */
@@ -45,6 +48,8 @@ class RefundVoucherAction
                 ],
                 'ip_address' => $ipAddress,
             ]);
+
+            $this->syncActiveDraftOpnameSession($voucher->store_id);
 
             return $voucher;
         });

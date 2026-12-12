@@ -122,6 +122,7 @@ class ImportExportController extends Controller
             'date_from' => $request->query('start_date') ?? $request->query('date_from'),
             'date_to' => $request->query('end_date') ?? $request->query('date_to'),
             'search' => $request->query('search'),
+            'status' => $request->query('status'),
         ]);
 
         return (new PettyCashSettlementsExport($storeId, $filters))->download($fileName);
