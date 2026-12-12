@@ -156,7 +156,7 @@ export function ConfirmReimbursementDialog({
                     </div>
                 </div>
 
-                <DialogFooter className="gap-2 sm:gap-0">
+                <DialogFooter>
                     <Button
                         type="button"
                         variant="outline"
@@ -166,7 +166,7 @@ export function ConfirmReimbursementDialog({
                             onOpenChange(false);
                             setErrorMsg('');
                         }}
-                        className="text-xs"
+                        className="h-10 sm:h-9 text-xs"
                     >
                         Batal
                     </Button>
@@ -175,7 +175,7 @@ export function ConfirmReimbursementDialog({
                         size="sm"
                         disabled={isSubmitting}
                         onClick={handleConfirm}
-                        className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                        className="h-10 sm:h-9 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                     >
                         {isSubmitting ? (
                             <>

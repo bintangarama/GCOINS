@@ -50,7 +50,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
+import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
 import { MoneyInput } from '@/components/shared/MoneyInput';
 import { ImageUploader } from '@/components/shared/ImageUploader';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -602,9 +603,18 @@ export default function Active({
         }
     };
 
+    const opnameStepIndex: Record<string, number> = {
+        DRAFT: 0,
+        SUBMITTED: 1,
+        VERIFIED_SS: 2,
+        APPROVED: 3,
+    };
+
+    const currentTypeLabel = getOpnameTypeLabel(currentType);
+
     return (
-        <AppLayout title={session ? `Cash Opname — ${session.opname_number}` : `Cash Opname — ${currentType}`}>
-            <div className="pb-36 sm:pb-32 space-y-6">
+        <AppLayout title={session ? `Cash Opname — ${session.opname_number}` : `Cash Opname — ${currentTypeLabel}`}>
+            <div className="pb-6 flex flex-col gap-5">
                 {/* 1. Daily Closing Multi-Type Switcher */}
                 <DailyClosingSwitcher
                     activeType={currentType}
@@ -616,17 +626,17 @@ export default function Active({
                 {/* If No Active Session For This Type */}
                 {!session ? (
                     <Card className="border-dashed border-2 border-border text-center p-8 bg-muted/30">
-                        <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
-                            <Coins className="w-8 h-8" />
+                        <div className="mx-auto size-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
+                            <Coins className="size-8" />
                         </div>
                         <h2 className="text-xl font-bold text-foreground">
-                            Belum Ada Sesi Aktif untuk Tipe {currentType.replace('_', ' ')}
+                            Belum Ada Sesi Aktif untuk {currentTypeLabel}
                         </h2>
                         <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto">
-                            Saat ini belum ada sesi penghitungan fisik untuk tipe ini yang berstatus Draft atau Pending.
+                            Saat ini belum ada sesi penghitungan fisik untuk tipe ini yang berstatus Draft atau Menunggu Verifikasi.
                             {isSac
                                 ? ' Silakan buka sesi baru untuk memulai penghitungan fisik kasir dan rekonsiliasi hari ini.'
-                                : ' Sesi baru hanya dapat dibuka oleh petugas Senior Accounting (SAC).'}
+                                : ' Sesi baru hanya dapat dibuka oleh Kasir Utama (SAC).'}
                         </p>
 
                         <div className="mt-6 flex justify-center gap-3">
@@ -634,10 +644,10 @@ export default function Active({
                                 <Button
                                     onClick={() => handleStartSession(currentType)}
                                     disabled={isStarting}
-                                    className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm font-semibold"
+                                    className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm font-semibold h-10"
                                 >
-                                    <Plus className="w-4 h-4 mr-2" />
-                                    {isStarting ? 'Membuka Sesi...' : `Buka Sesi ${currentType.replace('_', ' ')} Baru`}
+                                    <Plus className="size-4 mr-2" />
+                                    {isStarting ? 'Membuka Sesi...' : `Buka Sesi ${currentTypeLabel} Baru`}
                                 </Button>
                             )}
                         </div>
@@ -645,13 +655,13 @@ export default function Active({
                 ) : (
                     <>
                         {/* 2. Header Information Bar */}
-                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-5 rounded-xl border border-border shadow-xs">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-4 sm:p-5 rounded-xl border border-border shadow-xs">
                             <div>
-                                <div className="flex items-center gap-3 flex-wrap">
-                                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                                        Sesi {session.opname_type.replace('_', ' ')}
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                                        Sesi {getOpnameTypeLabel(session.opname_type)}
                                     </h1>
-                                    <span className="font-mono text-base font-semibold px-2.5 py-0.5 rounded-md bg-muted text-foreground border border-border">
+                                    <span className="font-mono text-sm font-semibold px-2.5 py-0.5 rounded-md bg-muted text-foreground border border-border">
                                         {session.opname_number}
                                     </span>
                                     <StatusBadge status={session.status} />
@@ -669,29 +679,29 @@ export default function Active({
                                     {!isDenomDirty && lastSavedAt && (
                                         <Badge
                                             variant="outline"
-                                            className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-[11px] gap-1"
+                                            className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-xs gap-1"
                                         >
-                                            <Check className="w-3 h-3" />
+                                            <Check className="size-3" />
                                             Tersimpan {lastSavedAt.toLocaleTimeString('id-ID')}
                                         </Badge>
                                     )}
                                 </div>
 
-                                <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                                <div className="mt-2 flex items-center gap-x-4 gap-y-1 text-xs text-muted-foreground flex-wrap">
                                     <span className="flex items-center gap-1.5">
-                                        <Calendar className="w-3.5 h-3.5" />
+                                        <Calendar className="size-3.5" />
                                         Tanggal: <strong className="text-foreground">{session.date}</strong>
                                     </span>
                                     <span className="flex items-center gap-1.5">
-                                        <UserIcon className="w-3.5 h-3.5" />
-                                        Petugas SAC: <strong className="text-foreground">{session.created_by?.name || 'SAC'}</strong>
+                                        <UserIcon className="size-3.5" />
+                                        Kasir Utama: <strong className="text-foreground">{session.created_by?.name || 'Kasir Utama'}</strong>
                                     </span>
                                     <span className="flex items-center gap-1.5">
-                                        Target/Plafon: <strong className="text-foreground">{formatMoney(session.imprest_fund_cents)}</strong>
+                                        Target/Plafon: <strong className="text-foreground num">{formatMoney(session.imprest_fund_cents)}</strong>
                                     </span>
                                     {session.previous_variance_cents !== 0 && (
                                         <span className="flex items-center gap-1.5">
-                                            Selisih Lalu (V_prev): <strong className="text-foreground">{formatMoney(session.previous_variance_cents)}</strong>
+                                            Selisih Sesi Lalu: <strong className="text-foreground num">{formatMoney(session.previous_variance_cents)}</strong>
                                         </span>
                                     )}
                                 </div>
@@ -699,39 +709,38 @@ export default function Active({
 
                             <div className="flex items-center gap-2 flex-wrap">
                                 {!isReadOnly && (
-                                    <>
-                                        <Button
-                                            ref={saveButtonRef}
-                                            id="btn-save-denominations"
-                                            onClick={() => {
-                                                if (!isSavingDenom && isDenomDirty) {
-                                                    handleSaveDenominations();
-                                                }
-                                            }}
-                                            aria-disabled={isSavingDenom || !isDenomDirty}
-                                            variant="outline"
-                                            className={`border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-xs font-semibold ${
-                                                isSavingDenom || !isDenomDirty ? 'opacity-50 cursor-not-allowed' : ''
-                                            }`}
-                                        >
-                                            <Save className="w-4 h-4 mr-1.5" />
-                                            {isSavingDenom ? 'Menyimpan...' : 'Simpan Pecahan'}
-                                        </Button>
-
-                                        {currentType === 'KAS_KECIL' && (
-                                            <Button
-                                                onClick={() => handleSaveBri()}
-                                                disabled={isSavingBri || !isBriDirty}
-                                                className="bg-blue-600 hover:bg-blue-700 text-white shadow-xs text-xs font-semibold"
-                                            >
-                                                <Save className="w-4 h-4 mr-1.5" />
-                                                {isSavingBri ? 'Menyimpan...' : 'Simpan BRI'}
-                                            </Button>
-                                        )}
-                                    </>
+                                    <Button
+                                        ref={saveButtonRef}
+                                        id="btn-save-denominations"
+                                        onClick={() => {
+                                            if (!isSavingDenom && isDenomDirty) {
+                                                handleSaveDenominations();
+                                            }
+                                        }}
+                                        aria-disabled={isSavingDenom || !isDenomDirty}
+                                        variant="outline"
+                                        className={`h-10 sm:h-9 border-emerald-600 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-xs font-semibold ${
+                                            isSavingDenom || !isDenomDirty ? 'opacity-50 cursor-not-allowed' : ''
+                                        }`}
+                                    >
+                                        <Save className="size-4 mr-1.5" />
+                                        {isSavingDenom ? 'Menyimpan...' : 'Simpan Pecahan'}
+                                    </Button>
                                 )}
                             </div>
                         </div>
+
+                        {/* Guided Workflow Stepper */}
+                        <WorkflowStepper
+                            title="Tahapan Verifikasi Cash Opname"
+                            steps={[
+                                { key: 'DRAFT', label: 'Hitung Fisik (Draft)', shortLabel: 'Hitung' },
+                                { key: 'SUBMITTED', label: 'Diajukan Saksi', shortLabel: 'Diajukan' },
+                                { key: 'VERIFIED_SS', label: 'Terverifikasi SS', shortLabel: 'Saksi SS' },
+                                { key: 'APPROVED', label: 'Disetujui Final SM', shortLabel: 'Final SM' },
+                            ]}
+                            currentStepIndex={opnameStepIndex[session.status] ?? 0}
+                        />
 
                         {/* Rejection Alert Banner */}
                         {session.status === 'DRAFT' && session.notes && session.notes.startsWith('Ditolak') && (
@@ -1070,7 +1079,7 @@ export default function Active({
                                                 {!isReadOnly ? (
                                                     <ImageUploader
                                                         label="Unggah Rekening Koran"
-                                                        description="Format: WebP / JPG / PNG / PDF (maks. 2MB)"
+                                                        description="JPG, PNG, atau PDF (maks. 2 MB)"
                                                         initialUrl={session.sub_ledger?.statement_proof_url}
                                                         allowPdf={true}
                                                         maxPdfSizeMb={2}
@@ -1428,17 +1437,17 @@ export default function Active({
                 )}
             </div>
 
-            {/* 6. Sticky Bottom Live Discrepancy & Action Bar */}
+            {/* 6. Sticky Bottom Live Discrepancy & Action Bar (automatically aligns with sidebar collapse & clears MobileBottomNav) */}
             {session && (
-                <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-background/95 backdrop-blur-md border-t border-border shadow-lg px-3 sm:px-4 py-2.5 sm:py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <div className="sticky bottom-[62px] lg:bottom-0 -mx-4 sm:-mx-6 z-20 bg-card/95 backdrop-blur-md border-t border-border shadow-[0_-4px_16px_-4px_rgba(15,23,42,0.08)] px-4 sm:px-6 py-3">
                     <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 md:gap-4">
                         {/* Formula values */}
                         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-4 text-xs w-full md:w-auto">
                             <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">
-                                    {currentType === 'KAS_BESAR' ? 'Kas Fisik Brankas' : 'Kas Fisik (Safe)'}
+                                <span className="text-muted-foreground block text-[11px] truncate">
+                                    {currentType === 'KAS_BESAR' ? 'Kas Fisik Brankas' : 'Kas Fisik'}
                                 </span>
-                                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
+                                <span className="font-mono num font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
                                     {formatMoney(livePhysicalTotalCents)}
                                 </span>
                             </div>
@@ -1446,14 +1455,14 @@ export default function Active({
                             {currentType === 'KAS_KECIL' ? (
                                 <>
                                     <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                        <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">K_bon (Bon)</span>
-                                        <span className="font-mono font-bold text-purple-600 dark:text-purple-400 text-xs sm:text-sm">
+                                        <span className="text-muted-foreground block text-[11px] truncate">Bon Gantung</span>
+                                        <span className="font-mono num font-bold text-indigo-600 dark:text-indigo-400 text-xs sm:text-sm">
                                             {formatMoney(vouchersTotalCents)}
                                         </span>
                                     </div>
                                     <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                        <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">K_bri (Net BRI)</span>
-                                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
+                                        <span className="text-muted-foreground block text-[11px] truncate">Saldo Bersih BRI</span>
+                                        <span className="font-mono num font-bold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
                                             {formatMoney(liveBriCleanBalanceCents)}
                                         </span>
                                     </div>
@@ -1461,22 +1470,22 @@ export default function Active({
                             ) : currentType === 'KAS_BESAR' ? (
                                 <>
                                     <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                        <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">Z-Report Cash</span>
-                                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
+                                        <span className="text-muted-foreground block text-[11px] truncate">Z-Report Tunai</span>
+                                        <span className="font-mono num font-bold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
                                             +{formatMoney(totalZReportCents)}
                                         </span>
                                     </div>
                                     <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                        <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">Setor Bank</span>
-                                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-xs sm:text-sm">
+                                        <span className="text-muted-foreground block text-[11px] truncate">Setor Bank</span>
+                                        <span className="font-mono num font-bold text-amber-600 dark:text-amber-400 text-xs sm:text-sm">
                                             -{formatMoney(totalDepositCents)}
                                         </span>
                                     </div>
                                 </>
                             ) : (
                                 <div className="bg-muted/40 p-1.5 sm:p-0 rounded sm:bg-transparent">
-                                    <span className="text-muted-foreground block text-[10px] sm:text-[11px] truncate">Target Saldo</span>
-                                    <span className="font-mono font-bold text-foreground text-xs sm:text-sm">
+                                    <span className="text-muted-foreground block text-[11px] truncate">Target Saldo</span>
+                                    <span className="font-mono num font-bold text-foreground text-xs sm:text-sm">
                                         {formatMoney(targetBaselineCents)}
                                     </span>
                                 </div>
@@ -1484,9 +1493,9 @@ export default function Active({
 
                             <div className="hidden sm:block">
                                 <span className="text-muted-foreground block text-[11px] truncate">
-                                    {currentType === 'KAS_BESAR' ? 'Expected In Safe' : 'Target Plafon'}
+                                    {currentType === 'KAS_BESAR' ? 'Target Brankas' : 'Target Plafon'}
                                 </span>
-                                <span className="font-mono font-bold text-foreground text-sm">
+                                <span className="font-mono num font-bold text-foreground text-sm">
                                     {formatMoney(targetBaselineCents)}
                                 </span>
                             </div>
@@ -1497,7 +1506,7 @@ export default function Active({
                             {/* 1. Indikator Acuan Target / Plafon */}
                             <div className="text-left md:text-right">
                                 <div className="flex items-center gap-1.5 justify-start md:justify-end">
-                                    <span className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase">
+                                    <span className="text-[11px] text-muted-foreground font-semibold uppercase">
                                         {acuanTargetLabel}
                                     </span>
                                     {targetBaselineGapCents === 0 ? (
@@ -1518,12 +1527,12 @@ export default function Active({
                                 </div>
                                 <div className="flex items-center gap-1 justify-start md:justify-end mt-0.5">
                                     {targetBaselineGapCents === 0 ? (
-                                        <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+                                        <Scale className="size-4 text-emerald-500 shrink-0" />
                                     ) : (
-                                        <TrendingDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-500 shrink-0" />
+                                        <TrendingDown className="size-4 text-red-500 shrink-0" />
                                     )}
                                     <span
-                                        className={`font-mono font-extrabold text-sm sm:text-lg ${
+                                        className={`font-mono num font-extrabold text-sm sm:text-lg ${
                                             targetBaselineGapCents === 0
                                                 ? 'text-emerald-600 dark:text-emerald-400'
                                                 : 'text-red-600 dark:text-red-400'
@@ -1540,23 +1549,23 @@ export default function Active({
                             {/* 2. Indikator Selisih Kasir */}
                             <div className="text-left md:text-right">
                                 <div className="flex items-center gap-1.5 justify-start md:justify-end">
-                                    <span className="text-[10px] sm:text-[11px] text-muted-foreground font-semibold uppercase">
+                                    <span className="text-[11px] text-muted-foreground font-semibold uppercase">
                                         Selisih Kas
                                     </span>
                                     <StatusBadge status={liveVarianceStatus} />
                                 </div>
                                 <div className="flex items-center gap-1 justify-start md:justify-end mt-0.5">
                                     {liveVarianceStatus === 'BALANCED' && (
-                                        <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+                                        <Scale className="size-4 text-emerald-500 shrink-0" />
                                     )}
                                     {liveVarianceStatus === 'SURPLUS' && (
-                                        <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-500 shrink-0" />
+                                        <TrendingUp className="size-4 text-indigo-500 shrink-0" />
                                     )}
                                     {liveVarianceStatus === 'SHORTAGE' && (
-                                        <TrendingDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-500 shrink-0" />
+                                        <TrendingDown className="size-4 text-red-500 shrink-0" />
                                     )}
                                     <span
-                                        className={`font-mono font-extrabold text-sm sm:text-xl ${
+                                        className={`font-mono num font-extrabold text-sm sm:text-xl ${
                                             liveVarianceStatus === 'BALANCED'
                                                 ? 'text-emerald-600 dark:text-emerald-400'
                                                 : liveVarianceStatus === 'SURPLUS'
@@ -1570,7 +1579,7 @@ export default function Active({
                                 </div>
                             </div>
 
-                            {/* Action buttons based on Role and Workflow State */}
+                            {/* Action buttons based on Role and Workflow State (SS/SM mobile actions handled exclusively by MobileApprovalCard) */}
                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
                                 {/* SAC: Submit to SS */}
                                 {canSubmit && (
@@ -1583,23 +1592,23 @@ export default function Active({
                                                 ? 'Wajib melampirkan minimal 1 data Z-Report beserta foto bukti fisik struk'
                                                 : undefined
                                         }
-                                        className="bg-blue-600 hover:bg-blue-700 text-white h-10 px-4 text-xs font-semibold shadow-xs disabled:opacity-50"
+                                        className="h-10 px-4 text-xs font-semibold shadow-xs disabled:opacity-50"
                                     >
-                                        <Send className="w-3.5 h-3.5 mr-1.5" />
+                                        <Send className="size-3.5 mr-1.5" />
                                         Ajukan Verifikasi Saksi
                                     </Button>
                                 )}
 
-                                {/* SS: Witness Verification & Reject */}
+                                {/* SS: Witness Verification & Reject (desktop >= lg only; mobile uses MobileApprovalCard) */}
                                 {canVerify && (
-                                    <>
+                                    <div className="hidden lg:flex items-center gap-2">
                                         <Button
                                             onClick={() => setShowRejectModal(true)}
                                             variant="outline"
                                             size="sm"
-                                            className="border-red-400 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 h-10 px-3 text-xs"
+                                            className="border-destructive/40 text-destructive hover:bg-destructive/10 h-10 px-3 text-xs"
                                         >
-                                            <XCircle className="w-3.5 h-3.5 mr-1.5" />
+                                            <XCircle className="size-3.5 mr-1.5" />
                                             Tolak ke Draft
                                         </Button>
                                         <Button
@@ -1607,22 +1616,22 @@ export default function Active({
                                             size="sm"
                                             className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
                                         >
-                                            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                                            <CheckCircle2 className="size-3.5 mr-1.5" />
                                             Verifikasi Saksi Fisik
                                         </Button>
-                                    </>
+                                    </div>
                                 )}
 
-                                {/* SM: Sign-Off & Reject */}
+                                {/* SM: Sign-Off & Reject (desktop >= lg only; mobile uses MobileApprovalCard) */}
                                 {canSignOff && (
-                                    <>
+                                    <div className="hidden lg:flex items-center gap-2">
                                         <Button
                                             onClick={() => setShowRejectModal(true)}
                                             variant="outline"
                                             size="sm"
-                                            className="border-red-400 text-red-600 hover:bg-red-50 dark:hover:bg-red-950 h-10 px-3 text-xs"
+                                            className="border-destructive/40 text-destructive hover:bg-destructive/10 h-10 px-3 text-xs"
                                         >
-                                            <XCircle className="w-3.5 h-3.5 mr-1.5" />
+                                            <XCircle className="size-3.5 mr-1.5" />
                                             Tolak ke Draft
                                         </Button>
                                         <Button
@@ -1630,10 +1639,10 @@ export default function Active({
                                             size="sm"
                                             className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
                                         >
-                                            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
-                                            Sign-Off & Setujui
+                                            <ShieldCheck className="size-3.5 mr-1.5" />
+                                            Setujui Final
                                         </Button>
-                                    </>
+                                    </div>
                                 )}
 
                                 {/* Locked session indicator */}
@@ -1642,7 +1651,7 @@ export default function Active({
                                         variant="outline"
                                         className="h-10 px-3 border-emerald-500 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold gap-1.5 text-xs"
                                     >
-                                        <Lock className="w-3.5 h-3.5" />
+                                        <Lock className="size-3.5" />
                                         Terkunci Permanen
                                     </Badge>
                                 )}
@@ -1742,12 +1751,12 @@ export default function Active({
                             Dengan mengklik tombol verifikasi di bawah ini, saya menyatakan telah menyaksikan dan menghitung secara langsung seluruh kas fisik di brankas toko sesuai dengan rincian {formatMoney(livePhysicalTotalCents)}.
                         </p>
                     </div>
-                    <DialogFooter className="gap-2 sm:gap-0">
+                    <DialogFooter>
                         <Button variant="outline" onClick={() => setShowVerifyModal(false)} disabled={isVerifying}>
                             Batal
                         </Button>
                         <Button onClick={handleVerifySession} disabled={isVerifying} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                            <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                            <CheckCircle2 className="size-4 mr-1.5" />
                             {isVerifying ? 'Memverifikasi...' : 'Verifikasi & Tanda Tangani'}
                         </Button>
                     </DialogFooter>
@@ -1759,11 +1768,11 @@ export default function Active({
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-foreground">
-                            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                            Persetujuan Final (Sign-Off SM)
+                            <ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
+                            Persetujuan Final (Store Manager)
                         </DialogTitle>
                         <DialogDescription className="text-muted-foreground text-sm">
-                            Persetujuan ini akan mengunci seluruh nilai kas secara permanen (Rule 4: Immutable Snapshot).
+                            Persetujuan akhir ini akan mengunci seluruh nilai kas pada sesi opname secara permanen.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -1782,15 +1791,18 @@ export default function Active({
                             </div>
                             <div className="flex justify-between border-t border-border pt-1.5">
                                 <span className="text-muted-foreground">{acuanTargetLabel}:</span>
-                                <span className={targetBaselineGapCents === 0 ? 'text-emerald-600 font-semibold' : 'text-red-600 font-semibold'}>
+                                <span className={targetBaselineGapCents === 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-red-600 dark:text-red-400 font-semibold'}>
                                     {formatMoney(targetBaselineGapCents)}
                                 </span>
                             </div>
-                            <div className="flex justify-between border-t border-border pt-2 text-sm font-bold">
+                            <div className="flex justify-between items-center border-t border-border pt-2 text-sm font-bold">
                                 <span>Selisih Kas:</span>
-                                <span className={liveVarianceStatus === 'BALANCED' ? 'text-emerald-600' : liveVarianceStatus === 'SURPLUS' ? 'text-indigo-600' : 'text-red-600'}>
-                                    {liveOutstandingVarianceCents > 0 ? '+' : ''}
-                                    {formatMoney(liveOutstandingVarianceCents)} ({liveVarianceStatus})
+                                <span className="inline-flex items-center gap-2">
+                                    <span className={liveVarianceStatus === 'BALANCED' ? 'text-emerald-600 dark:text-emerald-400' : liveVarianceStatus === 'SURPLUS' ? 'text-indigo-600 dark:text-indigo-400' : 'text-red-600 dark:text-red-400'}>
+                                        {liveOutstandingVarianceCents > 0 ? '+' : ''}
+                                        {formatMoney(liveOutstandingVarianceCents)}
+                                    </span>
+                                    <StatusBadge status={liveVarianceStatus} />
                                 </span>
                             </div>
                         </div>

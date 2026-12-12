@@ -4,11 +4,8 @@ import {
     Plus,
     Search,
     Filter,
-    Calendar,
     Receipt,
     Eye,
-    ChevronLeft,
-    ChevronRight,
     RefreshCw,
     FileSpreadsheet,
     CheckCircle,
@@ -20,8 +17,9 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
     Select,
     SelectContent,
@@ -29,9 +27,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getCategoryLabel } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { QuickFilterTabs } from '@/components/shared/QuickFilterTabs';
+import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
 import {
     DataTable,
     DataTableHead,
@@ -47,7 +47,7 @@ import {
 import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
-import { PaginatedVouchers, PettyCashCategoryItem, VoucherStatus } from '@/types/voucher';
+import { PaginatedVouchers, PettyCashCategoryItem } from '@/types/voucher';
 import { PageProps, User } from '@/types/auth';
 
 interface VoucherIndexProps {
@@ -278,6 +278,28 @@ export default function VoucherIndexPage({
         router.get('/vouchers', perPage ? { per_page: perPage } : {});
     };
 
+    const handleQuickStatusChange = (nextStatus: string) => {
+        setStatus(nextStatus);
+        router.get(
+            '/vouchers',
+            {
+                search: search || undefined,
+                status: nextStatus !== 'ALL' ? nextStatus : undefined,
+                category: category !== 'ALL' ? category : undefined,
+                requester_id: requesterId !== 'ALL' ? requesterId : undefined,
+                date_from: dateFrom || undefined,
+                date_to: dateTo || undefined,
+                sort: filters.sort || undefined,
+                direction: filters.direction || undefined,
+                per_page: getActivePerPageParam(),
+            },
+            {
+                preserveState: true,
+                replace: true,
+            }
+        );
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             applyFilters();
@@ -288,11 +310,11 @@ export default function VoucherIndexPage({
         <AppLayout>
             <Head title="Daftar Bon Kas Kecil" />
 
-            <div className="space-y-6">
+            <div className={selectedIds.length > 0 ? 'flex flex-col gap-5 pb-24' : 'flex flex-col gap-5'}>
                 <PageHeader
                     title="Daftar Bon Kas Kecil"
                     icon={Receipt}
-                    description="Kelola riwayat pengeluaran kas kecil, status persetujuan, dan pencairan"
+                    description="Pengajuan, persetujuan, dan pencairan bon kas kecil"
                 >
                     {canExportRole && (
                         <Button asChild variant="outline" size="sm" className="gap-1.5 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold shadow-xs">
@@ -320,46 +342,59 @@ export default function VoucherIndexPage({
                     </Button>
                 </PageHeader>
 
-                {/* Filter Toolbar */}
-                <Card className="border shadow-sm">
-                    <CardContent className="p-4 space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                            {/* Search */}
-                            <div className="lg:col-span-2 relative">
-                                <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
-                                <Input
-                                    placeholder="Cari nomor bon atau keperluan..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    onKeyDown={handleKeyDown}
-                                    className="pl-9 h-9 text-xs"
-                                />
-                            </div>
+                {/* Quick Status Tabs */}
+                <QuickFilterTabs
+                    value={status}
+                    onChange={handleQuickStatusChange}
+                    options={[
+                        { value: 'ALL', label: 'Semua' },
+                        { value: 'DRAFT', label: 'Draft' },
+                        { value: 'SUBMITTED', label: 'Menunggu' },
+                        { value: 'APPROVED_SS', label: 'Siap Dicairkan' },
+                        { value: 'DISBURSED', label: 'Sudah Dicairkan' },
+                        { value: 'SETTLED', label: 'Selesai Direkap' },
+                        { value: 'REJECTED', label: 'Ditolak' },
+                        { value: 'REJECTED_REFUND_PENDING', label: 'Wajib Pengembalian' },
+                        { value: 'REFUNDED', label: 'Dana Dikembalikan' },
+                    ]}
+                />
 
-                            {/* Status Filter */}
-                            <div>
-                                <Select value={status} onValueChange={(val) => setStatus(val)}>
-                                    <SelectTrigger className="h-9 text-xs">
-                                        <SelectValue placeholder="Semua Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="ALL" className="text-xs font-medium">Semua Status</SelectItem>
-                                        <SelectItem value="DRAFT" className="text-xs">Draft</SelectItem>
-                                        <SelectItem value="SUBMITTED" className="text-xs">Menunggu Verifikasi</SelectItem>
-                                        <SelectItem value="APPROVED_SS" className="text-xs">Disetujui (Siap Cair)</SelectItem>
-                                        <SelectItem value="DISBURSED" className="text-xs">Sudah Dicairkan</SelectItem>
-                                        <SelectItem value="SETTLED" className="text-xs">Selesai Direkap</SelectItem>
-                                        <SelectItem value="REJECTED" className="text-xs">Ditolak</SelectItem>
-                                        <SelectItem value="REJECTED_REFUND_PENDING" className="text-xs">Batal (Wajib Refund)</SelectItem>
-                                        <SelectItem value="REFUNDED" className="text-xs">Dana Dikembalikan</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Category Filter */}
-                            <div>
+                {/* Responsive Filter Toolbar (Compact Search+Sheet on mobile, Inline Card on desktop) */}
+                <ResponsiveFilterBar
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    onSearchSubmit={applyFilters}
+                    searchPlaceholder="Cari nomor bon atau keperluan..."
+                    activeFilterCount={
+                        (category !== 'ALL' ? 1 : 0) +
+                        (requesterId !== 'ALL' ? 1 : 0) +
+                        (dateFrom ? 1 : 0) +
+                        (dateTo ? 1 : 0)
+                    }
+                    hasAnyFilter={Boolean(
+                        search ||
+                            status !== 'ALL' ||
+                            category !== 'ALL' ||
+                            requesterId !== 'ALL' ||
+                            dateFrom ||
+                            dateTo
+                    )}
+                    onApply={applyFilters}
+                    onReset={resetFilters}
+                    sheetTitle="Filter Bon Kas Kecil"
+                    totalLabel={
+                        <span>
+                            Ditemukan <strong className="text-foreground num">{vouchers.total}</strong> transaksi
+                        </span>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="voucher-category-m" className="text-xs font-semibold text-foreground">
+                                    Kategori
+                                </Label>
                                 <Select value={category} onValueChange={(val) => setCategory(val)}>
-                                    <SelectTrigger className="h-9 text-xs">
+                                    <SelectTrigger id="voucher-category-m" className="w-full h-10 text-base">
                                         <SelectValue placeholder="Semua Kategori" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -369,7 +404,7 @@ export default function VoucherIndexPage({
                                             const name = typeof c === 'string' ? c : c.name;
                                             return (
                                                 <SelectItem key={code} value={code} className="text-xs">
-                                                    {name} ({code})
+                                                    {name}
                                                 </SelectItem>
                                             );
                                         })}
@@ -377,60 +412,183 @@ export default function VoucherIndexPage({
                                 </Select>
                             </div>
 
-                            {/* Date From */}
-                            <div>
-                                <Input
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(e) => setDateFrom(e.target.value)}
-                                    className="h-9 text-xs"
-                                    placeholder="Dari tgl"
-                                />
+                            {requesters.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="voucher-requester-m" className="text-xs font-semibold text-foreground">
+                                        Pemohon
+                                    </Label>
+                                    <Select value={requesterId} onValueChange={(val) => setRequesterId(val)}>
+                                        <SelectTrigger id="voucher-requester-m" className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Pemohon" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL" className="text-xs font-medium">Semua Pemohon</SelectItem>
+                                            {requesters.map((req) => (
+                                                <SelectItem key={req.id} value={req.id} className="text-xs">
+                                                    {req.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="voucher-date-from-m" className="text-xs font-semibold text-foreground">
+                                        Dari Tanggal
+                                    </Label>
+                                    <Input
+                                        id="voucher-date-from-m"
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="voucher-date-to-m" className="text-xs font-semibold text-foreground">
+                                        Sampai Tanggal
+                                    </Label>
+                                    <Input
+                                        id="voucher-date-to-m"
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    }
+                    desktopFilters={
+                        <>
+                            <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                                {/* Search */}
+                                <div className="col-span-2 lg:col-span-4 flex flex-col gap-1">
+                                    <Label htmlFor="voucher-search" className="text-xs font-medium text-muted-foreground">
+                                        Cari Bon
+                                    </Label>
+                                    <div className="relative">
+                                        <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                                        <Input
+                                            id="voucher-search"
+                                            placeholder="Nomor bon atau keperluan..."
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                            onKeyDown={handleKeyDown}
+                                            className="pl-9 h-9 text-xs"
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Category Filter */}
+                                <div className="lg:col-span-2 flex flex-col gap-1">
+                                    <Label htmlFor="voucher-category" className="text-xs font-medium text-muted-foreground">
+                                        Kategori
+                                    </Label>
+                                    <Select value={category} onValueChange={(val) => setCategory(val)}>
+                                        <SelectTrigger id="voucher-category" className="w-full h-9 text-xs">
+                                            <SelectValue placeholder="Semua Kategori" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL" className="text-xs font-medium">Semua Kategori</SelectItem>
+                                            {categories.map((c) => {
+                                                const code = typeof c === 'string' ? c : c.code;
+                                                const name = typeof c === 'string' ? c : c.name;
+                                                return (
+                                                    <SelectItem key={code} value={code} className="text-xs">
+                                                        {name}
+                                                    </SelectItem>
+                                                );
+                                            })}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Requester Filter */}
+                                {requesters.length > 0 && (
+                                    <div className="lg:col-span-2 flex flex-col gap-1">
+                                        <Label htmlFor="voucher-requester" className="text-xs font-medium text-muted-foreground">
+                                            Pemohon
+                                        </Label>
+                                        <Select value={requesterId} onValueChange={(val) => setRequesterId(val)}>
+                                            <SelectTrigger id="voucher-requester" className="w-full h-9 text-xs">
+                                                <SelectValue placeholder="Semua Pemohon" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ALL" className="text-xs font-medium">Semua Pemohon</SelectItem>
+                                                {requesters.map((req) => (
+                                                    <SelectItem key={req.id} value={req.id} className="text-xs">
+                                                        {req.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
+
+                                {/* Date From */}
+                                <div className={requesters.length > 0 ? 'lg:col-span-2 flex flex-col gap-1' : 'lg:col-span-3 flex flex-col gap-1'}>
+                                    <Label htmlFor="voucher-date-from" className="text-xs font-medium text-muted-foreground">
+                                        Dari Tanggal
+                                    </Label>
+                                    <Input
+                                        id="voucher-date-from"
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
+
+                                {/* Date To */}
+                                <div className={requesters.length > 0 ? 'lg:col-span-2 flex flex-col gap-1' : 'lg:col-span-3 flex flex-col gap-1'}>
+                                    <Label htmlFor="voucher-date-to" className="text-xs font-medium text-muted-foreground">
+                                        Sampai Tanggal
+                                    </Label>
+                                    <Input
+                                        id="voucher-date-to"
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
                             </div>
 
-                            {/* Date To */}
-                            <div>
-                                <Input
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                    className="h-9 text-xs"
-                                    placeholder="Sampai tgl"
-                                />
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+                                <span className="text-xs text-muted-foreground">
+                                    Ditemukan <strong className="text-foreground num">{vouchers.total}</strong> transaksi
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={resetFilters}
+                                        className="text-xs h-9 gap-1.5"
+                                    >
+                                        <RefreshCw className="size-3.5" />
+                                        Reset
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={applyFilters}
+                                        className="text-xs h-9 gap-1.5"
+                                    >
+                                        <Filter className="size-3.5" />
+                                        Terapkan Filter
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
+                        </>
+                    }
+                />
 
-                        <div className="flex items-center justify-between pt-1 border-t">
-                            <span className="text-xs text-muted-foreground">
-                                Ditemukan <b>{vouchers.total}</b> transaksi
-                            </span>
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={resetFilters}
-                                    className="text-xs h-8 gap-1.5"
-                                >
-                                    <RefreshCw className="w-3 h-3" />
-                                    Reset
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={applyFilters}
-                                    className="text-xs h-8 gap-1.5"
-                                >
-                                    <Filter className="w-3 h-3" />
-                                    Terapkan Filter
-                                </Button>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Voucher Data Table */}
-                <Card className="border shadow-sm overflow-hidden">
-                    {/* Desktop Table View */}
-                    <div className="hidden sm:block">
+                {/* Voucher Data Table — Single-Border Container */}
+                <div className="flex flex-col gap-3">
+                    {/* Desktop Table View (>= lg) */}
+                    <div className="hidden lg:block">
                         <DataTable>
                             <DataTableHead>
                                 <tr>
@@ -507,12 +665,12 @@ export default function VoucherIndexPage({
                                                         Reset Filter
                                                     </Button>
                                                 )}
-                                                <Link href="/vouchers/create">
-                                                    <Button size="sm" className="text-xs h-8 gap-1.5">
-                                                        <Plus className="w-3.5 h-3.5" />
-                                                        Ajukan Bon Baru
+                                                    <Button asChild size="sm" className="text-xs h-9 gap-1.5">
+                                                        <Link href="/vouchers/create">
+                                                            <Plus className="size-3.5" />
+                                                            Ajukan Bon Baru
+                                                        </Link>
                                                     </Button>
-                                                </Link>
                                             </div>
                                         }
                                     />
@@ -525,7 +683,7 @@ export default function VoucherIndexPage({
                                                     <Checkbox
                                                         checked={isSelected}
                                                         onCheckedChange={() => handleToggleRow(v.id)}
-                                                        aria-label={`Pilih voucher ${v.voucher_number}`}
+                                                        aria-label={`Pilih bon ${v.voucher_number}`}
                                                     />
                                                 </DataTableCell>
                                                 <DataTableCell className="font-mono font-semibold text-primary">
@@ -590,19 +748,19 @@ export default function VoucherIndexPage({
                                                 <DataTableCell align="center" className="whitespace-nowrap">
                                                     <div className="inline-flex items-center justify-center gap-1">
                                                         {v.status === 'DRAFT' && currentUser?.id === v.requester_id && (
-                                                            <Link href={`/vouchers/${v.id}/edit`}>
-                                                                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
+                                                            <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs gap-1">
+                                                                <Link href={`/vouchers/${v.id}/edit`}>
                                                                     <Pencil className="size-3.5 text-muted-foreground" />
                                                                     Edit
-                                                                </Button>
-                                                            </Link>
-                                                        )}
-                                                        <Link href={`/vouchers/${v.id}`}>
-                                                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1">
-                                                                <Eye className="w-3.5 h-3.5 text-muted-foreground" />
-                                                                Detail
+                                                                </Link>
                                                             </Button>
-                                                        </Link>
+                                                        )}
+                                                        <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs gap-1">
+                                                            <Link href={`/vouchers/${v.id}`}>
+                                                                <Eye className="size-3.5 text-muted-foreground" />
+                                                                Detail
+                                                            </Link>
+                                                        </Button>
                                                     </div>
                                                 </DataTableCell>
                                             </DataTableRow>
@@ -613,48 +771,69 @@ export default function VoucherIndexPage({
                         </DataTable>
                     </div>
 
-                    {/* Mobile Card List View */}
-                    <div className="sm:hidden">
+                    {/* Mobile & Tablet Card List View (< lg) */}
+                    <div className="lg:hidden flex flex-col gap-2">
+                        {vouchers.data.length > 0 && (
+                            <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                                <label className="inline-flex items-center gap-2 cursor-pointer py-1">
+                                    <Checkbox
+                                        checked={isAllSelected}
+                                        onCheckedChange={handleSelectAll}
+                                        aria-label="Pilih semua bon di halaman ini"
+                                    />
+                                    <span>Pilih semua ({vouchers.data.length} bon)</span>
+                                </label>
+                                <span>Ketuk kartu untuk memilih</span>
+                            </div>
+                        )}
                         {vouchers.data.length === 0 ? (
-                            <div className="p-8 text-center flex flex-col items-center justify-center gap-2">
-                                <Receipt className="w-10 h-10 stroke-1 text-muted-foreground/60 mb-1" />
-                                <p className="text-sm font-semibold text-foreground">Tidak ada voucher yang ditemukan</p>
-                                <p className="text-xs text-muted-foreground">Coba sesuaikan filter pencarian atau buat pengajuan baru.</p>
+                            <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
+                                <Receipt className="size-10 stroke-1 text-muted-foreground/60 mb-1" />
+                                <p className="text-sm font-semibold text-foreground">Belum ada data bon kas kecil</p>
+                                <p className="text-xs text-muted-foreground">Coba sesuaikan filter pencarian atau ajukan bon baru.</p>
                                 <div className="flex items-center gap-2 mt-3">
                                     {(filters.search || filters.status || filters.category || filters.requester_id || filters.date_from || filters.date_to) && (
-                                        <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-9">
-                                            Reset
+                                        <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-10">
+                                            Reset Filter
                                         </Button>
                                     )}
-                                    <Link href="/vouchers/create">
-                                        <Button size="sm" className="text-xs h-9 gap-1.5">
-                                            <Plus className="w-3.5 h-3.5" />
-                                            Buat Baru
-                                        </Button>
-                                    </Link>
+                                    <Button asChild size="sm" className="text-xs h-10 gap-1.5">
+                                        <Link href="/vouchers/create">
+                                            <Plus className="size-3.5" />
+                                            Ajukan Bon Baru
+                                        </Link>
+                                    </Button>
                                 </div>
                             </div>
                         ) : (
-                            <DataTableMobileList>
+                            <DataTableMobileList breakpoint="lg">
                                 {vouchers.data.map((v) => {
                                     const isSelected = selectedIds.includes(v.id);
                                     return (
-                                        <DataTableMobileCard key={v.id} selected={isSelected}>
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div className="flex items-center gap-2">
+                                        <DataTableMobileCard
+                                            key={v.id}
+                                            selected={isSelected}
+                                            onClick={() => handleToggleRow(v.id)}
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="flex items-start gap-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
                                                     <Checkbox
                                                         checked={isSelected}
                                                         onCheckedChange={() => handleToggleRow(v.id)}
                                                         aria-label={`Pilih bon ${v.voucher_number}`}
+                                                        className="mt-0.5"
                                                     />
-                                                    <div>
-                                                        <span className="font-mono font-semibold text-xs text-primary block">
+                                                    <div className="min-w-0">
+                                                        <Link
+                                                            href={`/vouchers/${v.id}`}
+                                                            className="font-mono font-semibold text-xs text-primary hover:underline block truncate"
+                                                        >
                                                             {v.voucher_number}
-                                                        </span>
+                                                        </Link>
                                                         {v.active_reissue && (
                                                             <Link
                                                                 href={`/vouchers/${v.active_reissue.id}`}
-                                                                className="text-[10px] font-mono text-blue-600 dark:text-blue-400 hover:underline block"
+                                                                className="text-[11px] font-mono text-blue-600 dark:text-blue-400 hover:underline block"
                                                             >
                                                                 → Pengganti: {v.active_reissue.voucher_number}
                                                             </Link>
@@ -662,28 +841,29 @@ export default function VoucherIndexPage({
                                                         {v.reissued_from && (
                                                             <Link
                                                                 href={`/vouchers/${v.reissued_from.id}`}
-                                                                className="text-[10px] font-mono text-muted-foreground hover:text-primary hover:underline block"
+                                                                className="text-[11px] font-mono text-muted-foreground hover:text-primary hover:underline block"
                                                             >
                                                                 ↺ Ulang dari: {v.reissued_from.voucher_number}
                                                             </Link>
                                                         )}
                                                     </div>
                                                 </div>
-                                                <div className="flex flex-col items-end gap-0.5">
+                                                <div className="flex flex-col items-end gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                                                     <StatusBadge status={v.status} />
                                                     {v.status === 'DISBURSED' && v.settlement && (
                                                         <Link
                                                             href={`/vouchers/settlements/${v.settlement.id}`}
-                                                            className="text-[10px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
+                                                            className="text-[11px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
                                                         >
                                                             Menunggu Cair ({v.settlement.settlement_number})
                                                         </Link>
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                                <span className="font-medium text-foreground">{v.requester?.name || '-'}</span>
-                                                <span>
+                                            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                <span className="font-medium text-foreground truncate">{v.requester?.name || '-'}</span>
+                                                <span className="shrink-0">
+                                                    {getCategoryLabel(v.category, categories)} ·{' '}
                                                     {new Date(v.receipt_date || v.created_at).toLocaleDateString('id-ID', {
                                                         day: 'numeric',
                                                         month: 'short',
@@ -691,25 +871,25 @@ export default function VoucherIndexPage({
                                                 </span>
                                             </div>
                                             <p className="text-xs text-muted-foreground line-clamp-2">{v.purpose}</p>
-                                            <div className="flex items-center justify-between pt-1 border-t border-border/60">
+                                            <div className="flex items-center justify-between pt-2 border-t border-border/60" onClick={(e) => e.stopPropagation()}>
                                                 <span className="font-mono num font-bold text-sm text-foreground">
                                                     {formatMoney(v.amount_cents)}
                                                 </span>
                                                 <div className="flex items-center gap-1.5">
                                                     {v.status === 'DRAFT' && currentUser?.id === v.requester_id && (
-                                                        <Link href={`/vouchers/${v.id}/edit`}>
-                                                            <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+                                                        <Button asChild variant="outline" size="sm" className="h-9 px-3 text-xs gap-1.5">
+                                                            <Link href={`/vouchers/${v.id}/edit`}>
                                                                 <Pencil className="size-3.5" />
                                                                 Edit
-                                                            </Button>
-                                                        </Link>
-                                                    )}
-                                                    <Link href={`/vouchers/${v.id}`}>
-                                                        <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5">
-                                                            <Eye className="w-3.5 h-3.5" />
-                                                            Detail
+                                                            </Link>
                                                         </Button>
-                                                    </Link>
+                                                    )}
+                                                    <Button asChild variant="outline" size="sm" className="h-9 px-3 text-xs gap-1.5">
+                                                        <Link href={`/vouchers/${v.id}`}>
+                                                            <Eye className="size-3.5" />
+                                                            Detail
+                                                        </Link>
+                                                    </Button>
                                                 </div>
                                             </div>
                                         </DataTableMobileCard>
@@ -720,15 +900,18 @@ export default function VoucherIndexPage({
                     </div>
 
                     {/* Standardized Responsive Pagination */}
-                    <Pagination
-                        links={vouchers.links}
-                        currentPage={vouchers.current_page}
-                        lastPage={vouchers.last_page}
-                        from={vouchers.from}
-                        to={vouchers.to}
-                        total={vouchers.total}
-                    />
-                </Card>
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
+                        <Pagination
+                            links={vouchers.links}
+                            currentPage={vouchers.current_page}
+                            lastPage={vouchers.last_page}
+                            from={vouchers.from}
+                            to={vouchers.to}
+                            total={vouchers.total}
+                            className="border-t-0"
+                        />
+                    </div>
+                </div>
 
                 {/* Floating Bulk Action Bar for Selected Vouchers */}
                 <DataTableBulkBar
@@ -781,7 +964,7 @@ export default function VoucherIndexPage({
                             title="Anda tidak dapat menyetujui bon milik sendiri"
                         >
                             <ShieldAlert className="size-3.5" />
-                            Milik Sendiri (Perlu Approver Lain)
+                            Milik Sendiri (Perlu Persetujuan Lain)
                         </Button>
                     )}
 

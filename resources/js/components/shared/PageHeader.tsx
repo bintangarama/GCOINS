@@ -63,8 +63,8 @@ export function PageHeader({
                         </div>
                     )}
                     <div className="flex items-center gap-2.5 flex-wrap">
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-                            {TitleIcon && <TitleIcon className="size-6 text-primary shrink-0" />}
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+                            {TitleIcon && <TitleIcon className="size-5 sm:size-6 text-primary shrink-0" />}
                             <span>{title}</span>
                         </h1>
                         {badge}

@@ -245,38 +245,38 @@ export function DataTableBulkBar({
     return (
         <div
             className={cn(
-                'fixed bottom-6 left-1/2 -translate-x-1/2 z-40',
-                'flex items-center justify-between gap-3 sm:gap-5 px-4 py-2.5',
-                'bg-slate-900/95 dark:bg-slate-800/95 text-slate-100',
-                'backdrop-blur-md border border-slate-700/80 shadow-2xl rounded-2xl',
-                'max-w-2xl w-[calc(100%-2rem)] sm:w-auto',
+                'fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40',
+                'flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 px-4 py-2.5',
+                'bg-sidebar/95 text-sidebar-foreground',
+                'backdrop-blur-md border border-sidebar-border shadow-2xl rounded-2xl',
+                'max-w-3xl w-[calc(100%-1.5rem)] sm:w-auto',
                 'animate-in fade-in slide-in-from-bottom-4 duration-200',
                 className
             )}
         >
             {/* Left: Selected count & Total Amount */}
             <div className="flex items-center gap-2 sm:gap-3 text-xs shrink-0">
-                <span className="flex items-center justify-center size-6 rounded-full bg-primary text-primary-foreground font-mono font-bold text-xs">
+                <span className="flex items-center justify-center size-6 rounded-full bg-sidebar-primary text-sidebar-primary-foreground font-mono font-bold text-xs">
                     {selectedCount}
                 </span>
-                <span className="font-medium text-slate-200">
+                <span className="font-medium text-sidebar-foreground">
                     Dipilih
                 </span>
                 {totalAmountCents !== undefined && totalAmountCents > 0 && (
-                    <span className="hidden sm:inline-block font-mono text-emerald-400 font-semibold border-l border-slate-700 pl-3">
+                    <span className="font-mono text-emerald-400 font-semibold border-l border-sidebar-border pl-2.5 sm:pl-3">
                         Total {formatMoney(totalAmountCents)}
                     </span>
                 )}
             </div>
 
             {/* Right: Actions & Clear Button */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
                 {children}
 
                 <button
                     type="button"
                     onClick={onClearSelection}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="size-8 inline-flex items-center justify-center rounded-lg text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
                     title="Batalkan pilihan"
                     aria-label="Batalkan pilihan"
                 >
@@ -287,12 +287,33 @@ export function DataTableBulkBar({
     );
 }
 
+const MOBILE_LIST_BREAKPOINT_CLASS: Record<'sm' | 'md' | 'lg', string> = {
+    sm: 'sm:hidden',
+    md: 'md:hidden',
+    lg: 'lg:hidden',
+};
+
 /**
- * Mobile card list container: used to present tables as stacked touch cards on small screens.
+ * Mobile card list container: used to present tables as stacked touch cards on small/tablet screens.
+ * Defaults to `md:hidden` to match `hidden md:block` desktop tables without a 640px-767px dead zone.
  */
-export function DataTableMobileList({ children, className }: { children: React.ReactNode; className?: string }) {
+export function DataTableMobileList({
+    children,
+    className,
+    breakpoint = 'md',
+}: {
+    children: React.ReactNode;
+    className?: string;
+    breakpoint?: 'sm' | 'md' | 'lg';
+}) {
     return (
-        <div className={cn('divide-y divide-border sm:hidden rounded-xl border border-border bg-card overflow-hidden shadow-xs', className)}>
+        <div
+            className={cn(
+                'divide-y divide-border rounded-xl border border-border bg-card overflow-hidden shadow-xs',
+                MOBILE_LIST_BREAKPOINT_CLASS[breakpoint],
+                className
+            )}
+        >
             {children}
         </div>
     );

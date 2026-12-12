@@ -174,17 +174,19 @@ Sesuai dokumen operasional fisik toko **Gramedia World Karawang (`GAM435`)**, si
 2. Validasi FormRequest menolak pengajuan tanpa foto kuitansi dengan pesan HTTP 422 (*Foto kuitansi/bukti wajib dilampirkan sebelum pengajuan*).
 3. Pembuatan draft (`is_submit = false`) diizinkan tanpa foto struk.
 
-### 3. Alur Rekapitulasi Kas Kecil (Settlement Recap KKCL)
-1. Seluruh voucher berstatus `DISBURSED` dikelompokkan pada menu **Settlement Kas Kecil**.
-2. Kasir (SAC) memilih voucher yang akan direkapitulasi secara massal (*batch settle*).
-3. Sistem secara atomik:
-   - Membuat entitas `PettyCashSettlement` baru.
-   - Menerbitkan nomor dokumen invoice unik format Gramedia: `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}` (contoh: `026/KKCL/GAM435/X/2026`).
-   - Mengaitkan foreign key `settlement_id` pada seluruh voucher terpilih.
-   - Mengubah status voucher menjadi `SETTLED`.
-   - Menghitung total pengeluaran dalam satuan integer sen (`total_amount_cents`).
-   - Merekam rekam jejak audit (*Audit Log*).
-4. Status rekapitulasi **langsung selesai (`SETTLED`)** setelah dibuat oleh SAC tanpa blocking persetujuan berbelit, sehingga dana kas kecil dapat segera diajukan penggantian (*reimbursement / dropping kas*) ke finance pusat.
+### 3. Alur Rekapitulasi Kas Kecil 2-Tahap (Settlement Recap KKCL)
+1. Seluruh bon berstatus `DISBURSED` yang belum masuk rekap (`settlement_id = NULL`) dikelompokkan pada menu **Penyelesaian Bon**.
+2. **Tahap 1 — Pembuatan & Pengiriman Rekap ke Pusat (`SUBMITTED` / Menunggu Cair Pusat)**:
+   - Kasir (SAC) memilih bon yang akan direkapitulasi secara massal (*batch settle*).
+   - Sistem secara atomik:
+     - Membuat entitas `PettyCashSettlement` baru dengan status `SUBMITTED` (*Menunggu Cair Pusat*).
+     - Menerbitkan nomor dokumen invoice unik format Gramedia: `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}` (contoh: `026/KKCL/GAM435/X/2026`).
+     - Mengaitkan foreign key `settlement_id` pada seluruh bon terpilih (terkunci dari rekap ganda, pembatalan bon, maupun reklasifikasi kategori), **namun mempertahankan status bon di `DISBURSED`** agar nilainya tetap terhitung pada Kantong 2 ($K_{\text{bon}}$) Cash Opname selama dana pengganti dari pusat belum cair ke rekening BRI.
+     - Menghitung total pengeluaran dalam satuan integer sen (`total_amount_cents`) dan merekam log audit (`CREATE_SETTLEMENT_RECAP` & `BIND_VOUCHER_TO_RECAP`).
+   - Dokumen KKCL sudah langsung bisa dicetak atau diekspor ke Excel untuk dikirim ke Finance Pusat.
+3. **Tahap 2 — Konfirmasi Dana Cair dari Pusat (`SETTLED` / Dana Cair)**:
+   - Ketika transfer penggantian (*reimbursement / dropping kas*) dari pusat benar-benar masuk ke mutasi rekening BRI toko, SAC menekan tombol **"Konfirmasi Dana Cair"** pada halaman Detail atau Riwayat Rekap (mengisi tanggal dana masuk dan catatan mutasi opsional).
+   - Sistem secara atomik mengubah status rekap & seluruh bon terikat ke `SETTLED` (`reimbursed_at`, `reimbursed_by_id`, `settled_at`), mengeluarkan nilainya dari $K_{\text{bon}}$ tepat bersamaan dengan naiknya $K_{\text{bri}}$, menyinkronkan sesi Cash Opname `DRAFT` aktif jika ada, dan mencatat log audit (`CONFIRM_SETTLEMENT_REIMBURSEMENT` & `SETTLE_VOUCHER`).
 
 ### 4. Format Output Ganda Dokumen Rekapitulasi (KKCL)
 - **Cetak Langsung Fisik Web (`@media print` A4 Landscape)**:
@@ -193,16 +195,16 @@ Sesuai dokumen operasional fisik toko **Gramedia World Karawang (`GAM435`)**, si
   - File spreadsheet berkolom matriks akuntansi dengan styling border, format mata uang `#,##0`, formula penjumlahan `=SUM()`, dan layout siap cetak landscape.
 
 ### 5. Alur Pembatalan Rekapitulasi Kas Kecil (Undo / Rollback Settlement)
-1. Jika kasir (SAC) atau Store Manager (SM) mendapati kesalahan dalam pengelompokan kas kecil sebelum diajukan atau diganti dananya oleh pusat:
-   - SAC atau SM dapat menekan tombol **"Batalkan Rekap"** dari halaman Detail Rekap atau Riwayat Rekapitulasi (`/vouchers/settlements`).
+1. Jika kasir (SAC) atau Store Manager (SM) mendapati kesalahan dalam pengelompokan kas kecil (baik saat masih berstatus `SUBMITTED` / *Menunggu Cair Pusat* maupun setelah `SETTLED` / *Dana Cair*):
+   - SAC atau SM dapat menekan tombol **"Batalkan Rekap"** dari halaman Detail Rekap atau Riwayat Rekap (`/vouchers/settlements`).
    - Pengguna wajib memasukkan alasan pembatalan tertulis (minimal 5 karakter).
 2. Sistem secara atomik (`DB::transaction`):
-   - Mengembalikan seluruh voucher terikat dari status `SETTLED` kembali ke `DISBURSED`.
+   - Memastikan seluruh bon terikat berada pada status `DISBURSED`.
    - Mengosongkan kaitan `settlement_id = NULL` dan `settled_at = NULL`.
-   - Mencatat log audit `UNSETTLE_VOUCHER` pada masing-masing voucher dan `CANCEL_SETTLEMENT_RECAP` pada dokumen rekapitulasi.
-   - Menghapus entitas `PettyCashSettlement`.
+   - Mencatat log audit `UNSETTLE_VOUCHER` pada masing-masing bon dan `CANCEL_SETTLEMENT_RECAP` pada dokumen rekapitulasi.
+   - Menghapus entitas `PettyCashSettlement` dan menyinkronkan ulang sesi Cash Opname `DRAFT` aktif jika ada.
 3. Dampak rekonsiliasi kas:
-   - Seluruh voucher otomatis kembali muncul di menu **Settlement Kas Kecil** (`/vouchers/settlement`) untuk dapat direkapitulasi ulang atau direklasifikasi pos bebannya.
-   - Seluruh voucher tersebut seketika **kembali terhitung pada Kantong 2 ($K_{\text{bon}}$)** pada sesi Cash Opname Kas Kecil toko sehingga saldo fisik kas brankas kembali seimbang.
+   - Seluruh bon otomatis kembali muncul di menu **Penyelesaian Bon** (`/vouchers/settlement`) untuk dapat direkapitulasi ulang atau direklasifikasi pos bebannya.
+   - Jika rekap yang dibatalkan berstatus `SETTLED`, seluruh bon tersebut seketika **kembali terhitung pada Kantong 2 ($K_{\text{bon}}$)** pada sesi Cash Opname Kas Kecil toko; jika berstatus `SUBMITTED`, total $K_{\text{bon}}$ tidak berubah (hanya melepas ikatan rekap).
 
 

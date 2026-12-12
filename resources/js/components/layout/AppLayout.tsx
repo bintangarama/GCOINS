@@ -9,14 +9,10 @@ import {
     Settings,
     FileText,
     LogOut,
-    Menu,
     ChevronDown,
-    ChevronLeft,
-    ChevronRight,
     Shield,
     Layers,
     History,
-    PlusCircle,
     ArrowUpDown,
     KeyRound,
     ShieldCheck,
@@ -28,6 +24,7 @@ import {
     PanelLeftOpen,
 } from 'lucide-react';
 import { NotificationDropdown } from './NotificationDropdown';
+import { MobileBottomNav } from './MobileBottomNav';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -36,10 +33,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Badge } from '@/components/ui/badge';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { getRoleLabel } from '@/components/shared/StatusBadge';
 import { resolveDefaultBreadcrumbs } from '@/lib/breadcrumbs';
 import { rememberListUrl, resolveRememberedListUrl } from '@/lib/list-url-memory';
 import { useAppearance } from '@/hooks/use-appearance';
@@ -61,7 +58,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
     useFlashToast();
     const { appearance, updateAppearance } = useAppearance();
     const { props, url } = usePage<PageProps>();
-    const { auth, flash } = props;
+    const { auth, navBadges } = props;
     const user = auth.user;
     const [mobileOpen, setMobileOpen] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -92,7 +89,6 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
     }, []);
 
     // Remember active list page URL (including filters, sort, per_page, and page) in sessionStorage
-    rememberListUrl(url);
     useEffect(() => {
         rememberListUrl(url);
     }, [url]);
@@ -101,7 +97,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
     const rawBreadcrumbs = breadcrumbs !== undefined ? breadcrumbs : resolveDefaultBreadcrumbs(url, title);
     const resolvedBreadcrumbs = rawBreadcrumbs.map((item) => ({
         ...item,
-        href: resolveRememberedListUrl(item.href),
+        href: typeof item.href === 'string' ? resolveRememberedListUrl(item.href) : item.href,
     }));
 
     const handleLogout = () => {
@@ -113,7 +109,12 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
         return roles.includes(user.role);
     };
 
-    // Navigation items based on 10-ui-ux-specification.md
+    const storeBadgeText = user?.store
+        ? `[${user.store.code}] ${user.store.name}`
+        : null;
+
+    const cleanUrl = url.split('?')[0];
+
     const navSections = [
         {
             title: 'Menu Utama',
@@ -122,8 +123,10 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     label: 'Dashboard',
                     href: dashboard.url(),
                     icon: LayoutDashboard,
-                    active: url === dashboard.url(),
+                    active: cleanUrl === dashboard.url(),
                     show: true,
+                    badge: null as string | null,
+                    badgeTone: 'primary' as 'primary' | 'amber',
                 },
             ],
         },
@@ -135,32 +138,46 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     href: '/vouchers',
                     icon: Receipt,
                     active:
-                        url.startsWith('/vouchers') &&
-                        !url.startsWith('/vouchers/pending') &&
-                        !url.startsWith('/vouchers/settlement') &&
-                        !url.startsWith('/vouchers/settlements'),
+                        cleanUrl.startsWith('/vouchers') &&
+                        !cleanUrl.startsWith('/vouchers/pending') &&
+                        !cleanUrl.startsWith('/vouchers/settlement') &&
+                        !cleanUrl.startsWith('/vouchers/settlements'),
                     show: hasRole(...REQUESTER_ROLES, 'SS', 'SAC', 'SM'),
+                    badge:
+                        navBadges && navBadges.ready_disburse_vouchers > 0
+                            ? `${navBadges.ready_disburse_vouchers} cair`
+                            : null,
+                    badgeTone: 'amber' as const,
                 },
                 {
                     label: 'Antrean Persetujuan',
                     href: '/vouchers/pending',
                     icon: Shield,
-                    active: url.startsWith('/vouchers/pending'),
+                    active: cleanUrl.startsWith('/vouchers/pending'),
                     show: hasRole('SS', 'SAC', 'SM'),
+                    badge:
+                        navBadges && navBadges.pending_vouchers > 0
+                            ? String(navBadges.pending_vouchers)
+                            : null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Penyelesaian Bon',
                     href: '/vouchers/settlement',
                     icon: Layers,
-                    active: url === '/vouchers/settlement',
+                    active: cleanUrl === '/vouchers/settlement',
                     show: hasRole('SAC'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Riwayat Rekap',
                     href: '/vouchers/settlements',
                     icon: FileText,
-                    active: url.startsWith('/vouchers/settlements'),
+                    active: cleanUrl.startsWith('/vouchers/settlements'),
                     show: hasRole('SAC', 'SM', 'SS', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
             ],
         },
@@ -171,15 +188,21 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     label: 'Sesi Aktif',
                     href: '/opname/active',
                     icon: Coins,
-                    active: url.startsWith('/opname/active'),
+                    active: cleanUrl.startsWith('/opname/active'),
                     show: hasRole('SAC', 'SS', 'SM'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Riwayat Opname',
                     href: '/opname',
                     icon: FileText,
-                    active: url === '/opname' || (url.startsWith('/opname?') || (url.startsWith('/opname/') && !url.startsWith('/opname/active'))),
+                    active:
+                        cleanUrl === '/opname' ||
+                        (cleanUrl.startsWith('/opname/') && !cleanUrl.startsWith('/opname/active')),
                     show: hasRole('SS', 'SAC', 'SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
             ],
         },
@@ -190,22 +213,34 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     label: 'Ringkasan Saldo',
                     href: '/bri-funds',
                     icon: Building2,
-                    active: url === '/bri-funds' || url === '/bri-funds/create',
+                    active:
+                        cleanUrl === '/bri-funds' ||
+                        cleanUrl === '/bri-funds/create' ||
+                        cleanUrl.startsWith('/bri-funds/entity/'),
                     show: hasRole('SS', 'SAC', 'SM'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Riwayat Mutasi',
                     href: '/bri-funds/postings',
                     icon: History,
-                    active: url.startsWith('/bri-funds/postings'),
+                    active: cleanUrl.startsWith('/bri-funds/postings'),
                     show: hasRole('SS', 'SAC', 'SM'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Antrean Persetujuan',
                     href: '/bri-funds/pending',
                     icon: Shield,
-                    active: url.startsWith('/bri-funds/pending'),
+                    active: cleanUrl.startsWith('/bri-funds/pending'),
                     show: hasRole('SS', 'SM'),
+                    badge:
+                        navBadges && navBadges.pending_bri_outflows > 0
+                            ? String(navBadges.pending_bri_outflows)
+                            : null,
+                    badgeTone: 'primary' as const,
                 },
             ],
         },
@@ -216,65 +251,75 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     label: 'Kelola Pengguna',
                     href: usersRoutes.index.url(),
                     icon: Users,
-                    active: url.startsWith('/admin/users'),
+                    active: cleanUrl.startsWith('/admin/users'),
                     show: hasRole('SAC', 'SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Pengaturan Toko',
                     href: '/admin/store-settings',
                     icon: Settings,
-                    active: url.startsWith('/admin/store-settings'),
+                    active: cleanUrl.startsWith('/admin/store-settings'),
                     show: hasRole('SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Kategori Kas Kecil',
                     href: '/admin/categories',
                     icon: Tags,
-                    active: url.startsWith('/admin/categories'),
+                    active: cleanUrl.startsWith('/admin/categories'),
                     show: hasRole('SAC', 'SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Log Aktivitas',
                     href: '/admin/audit-logs',
                     icon: ShieldCheck,
-                    active: url.startsWith('/admin/audit-logs'),
+                    active: cleanUrl.startsWith('/admin/audit-logs'),
                     show: hasRole('SAC', 'SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
                 {
                     label: 'Ekspor & Impor',
                     href: '/admin/import-export',
                     icon: ArrowUpDown,
-                    active: url.startsWith('/admin/import-export'),
+                    active: cleanUrl.startsWith('/admin/import-export'),
                     show: hasRole('SAC', 'SM', 'SYSTEM_ADMIN'),
+                    badge: null,
+                    badgeTone: 'primary' as const,
                 },
             ],
         },
     ];
 
     const renderNavContent = (isCollapsed: boolean = false) => (
-        <div className="flex flex-col h-full bg-slate-900 text-slate-100">
-            {/* Brand Logo & Title */}
+        <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
+            {/* Brand Logo */}
             <div
                 className={cn(
-                    'flex items-center border-b border-slate-800 transition-all duration-300',
-                    isCollapsed ? 'justify-center px-2 py-3.5' : 'gap-3 px-6 py-4'
+                    'flex items-center border-b border-sidebar-border transition-all duration-300 h-14',
+                    isCollapsed ? 'justify-center px-2' : 'gap-3 px-4'
                 )}
             >
-                <div className="flex items-center justify-center size-9 rounded-lg bg-blue-600 font-bold text-white shadow-md shadow-blue-500/20 shrink-0">
+                <div className="flex items-center justify-center size-9 rounded-xl bg-sidebar-primary font-bold text-sidebar-primary-foreground shadow-sm shrink-0 text-sm tracking-tight">
                     GC
                 </div>
                 {!isCollapsed && (
-                    <div className="min-w-0 flex-1 overflow-hidden animate-in fade-in duration-200">
-                        <h1 className="font-bold text-base leading-tight tracking-tight text-white">G-COINS</h1>
-                    </div>
+                    <span className="font-bold text-base leading-none tracking-tight text-sidebar-foreground truncate">
+                        G-COINS
+                    </span>
                 )}
             </div>
 
             {/* Navigation links */}
             <nav
                 className={cn(
-                    'flex-1 overflow-y-auto py-4 flex flex-col gap-6 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
-                    isCollapsed ? 'px-2' : 'px-4'
+                    'flex-1 overflow-y-auto py-4 flex flex-col gap-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                    isCollapsed ? 'px-2' : 'px-3'
                 )}
             >
                 {navSections.map((section, idx) => {
@@ -284,11 +329,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     return (
                         <div key={idx} className="flex flex-col gap-1">
                             {!isCollapsed ? (
-                                <p className="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 truncate animate-in fade-in duration-150">
+                                <p className="px-2.5 text-[11px] font-semibold text-sidebar-foreground/55 uppercase tracking-wider mb-1 truncate">
                                     {section.title}
                                 </p>
                             ) : (
-                                idx > 0 && <div className="my-1.5 border-t border-slate-800/80 mx-2" />
+                                idx > 0 && <div className="my-1.5 border-t border-sidebar-border/80 mx-2" />
                             )}
                             {visibleItems.map((item, itemIdx) => {
                                 const Icon = item.icon;
@@ -298,17 +343,36 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                         href={item.href}
                                         onClick={() => setMobileOpen(false)}
                                         className={cn(
-                                            'flex items-center rounded-lg text-sm font-medium transition-colors',
+                                            'relative flex items-center rounded-xl text-sm font-medium transition-colors',
                                             isCollapsed
                                                 ? 'justify-center size-10 mx-auto'
-                                                : 'gap-3 px-3 py-2.5',
+                                                : 'justify-between gap-2 px-3 py-2.5',
                                             item.active
-                                                ? 'bg-blue-600 text-white shadow-xs'
-                                                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                                ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-xs'
+                                                : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                                         )}
                                     >
-                                        <Icon className={cn('shrink-0', isCollapsed ? 'size-5' : 'size-4')} />
-                                        {!isCollapsed && <span className="truncate">{item.label}</span>}
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                            <Icon className={cn('shrink-0', isCollapsed ? 'size-5' : 'size-4')} />
+                                            {!isCollapsed && <span className="truncate">{item.label}</span>}
+                                        </span>
+                                        {!isCollapsed && item.badge && (
+                                            <span
+                                                className={cn(
+                                                    'px-1.5 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
+                                                    item.active
+                                                        ? 'bg-white/20 text-white'
+                                                        : item.badgeTone === 'amber'
+                                                          ? 'bg-amber-500/20 text-amber-300'
+                                                          : 'bg-sidebar-primary/90 text-sidebar-primary-foreground'
+                                                )}
+                                            >
+                                                {item.badge}
+                                            </span>
+                                        )}
+                                        {isCollapsed && item.badge && (
+                                            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-400 ring-2 ring-sidebar" />
+                                        )}
                                     </Link>
                                 );
 
@@ -319,9 +383,12 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                             <TooltipContent
                                                 side="right"
                                                 sideOffset={10}
-                                                className="bg-slate-800 text-white border border-slate-700 shadow-md font-medium text-xs py-1.5 px-2.5"
+                                                className="bg-sidebar text-sidebar-foreground border border-sidebar-border shadow-md font-medium text-xs py-1.5 px-2.5"
                                             >
-                                                {item.label}
+                                                <span>{item.label}</span>
+                                                {item.badge && (
+                                                    <span className="ml-1.5 font-mono text-amber-300">({item.badge})</span>
+                                                )}
                                             </TooltipContent>
                                         </Tooltip>
                                     );
@@ -333,43 +400,25 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     );
                 })}
             </nav>
-
-            {/* Desktop Bottom Collapse Toggle */}
-            <div className="p-2 border-t border-slate-800 hidden lg:block">
-                <button
-                    type="button"
-                    onClick={toggleSidebar}
-                    className={cn(
-                        'flex items-center w-full rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors py-2 cursor-pointer',
-                        isCollapsed ? 'justify-center px-1' : 'px-3 gap-3'
-                    )}
-                    title={isCollapsed ? 'Perluas Sidebar (Ctrl+B)' : 'Ciutkan Sidebar (Ctrl+B)'}
-                >
-                    {isCollapsed ? (
-                        <ChevronRight className="size-4 shrink-0" />
-                    ) : (
-                        <>
-                            <ChevronLeft className="size-4 shrink-0" />
-                            <span className="truncate">Ciutkan Sidebar</span>
-                            <kbd className="ml-auto text-[10px] bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 text-slate-400 font-mono">
-                                Ctrl+B
-                            </kbd>
-                        </>
-                    )}
-                </button>
-            </div>
         </div>
     );
 
+    const isMobileMenuActive =
+        mobileOpen ||
+        cleanUrl.startsWith('/admin') ||
+        cleanUrl.startsWith('/vouchers/pending') ||
+        cleanUrl.startsWith('/vouchers/settlement') ||
+        cleanUrl.startsWith('/bri-funds/pending');
+
     return (
         <TooltipProvider delayDuration={100}>
-            <div className="min-h-screen bg-slate-50/50 dark:bg-background flex flex-col lg:flex-row text-foreground">
+            <div className="min-h-screen bg-background flex flex-col lg:flex-row text-foreground">
                 {title && <Head title={title} />}
 
                 {/* Desktop Fixed Sidebar */}
                 <aside
                     className={cn(
-                        'hidden lg:block shrink-0 border-r border-slate-800 bg-slate-900 transition-all duration-300 ease-in-out',
+                        'hidden lg:block shrink-0 border-r border-sidebar-border bg-sidebar transition-all duration-300 ease-in-out',
                         sidebarCollapsed ? 'w-16' : 'w-64'
                     )}
                 >
@@ -386,29 +435,10 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                 {/* Main Content Area */}
                 <div className="flex-1 flex flex-col min-w-0">
                     {/* Topbar */}
-                    <header className="sticky top-0 z-30 bg-white/95 dark:bg-card/90 backdrop-blur-xs border-b border-slate-200 dark:border-border h-14 flex items-center justify-between px-4 sm:px-6 lg:px-8 shadow-2xs transition-colors">
-                        {/* Left: Mobile trigger, Desktop Toggle & Breadcrumbs in Topbar */}
-                        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-4">
-                            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                                <SheetTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Buka menu navigasi"
-                                        className="lg:hidden text-muted-foreground hover:text-foreground size-9 shrink-0"
-                                    >
-                                        <Menu className="size-5" />
-                                    </Button>
-                                </SheetTrigger>
-                                <SheetContent side="left" className="p-0 w-72 bg-slate-900 border-r-slate-800 text-slate-100">
-                                    <SheetHeader className="sr-only">
-                                        <SheetTitle>Menu Navigasi</SheetTitle>
-                                    </SheetHeader>
-                                    {renderNavContent(false)}
-                                </SheetContent>
-                            </Sheet>
-
-                            {/* Desktop Sidebar Toggle Button */}
+                    <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border h-14 flex items-center justify-between px-3 sm:px-6 lg:px-8 transition-colors">
+                        {/* Left: Mobile Brand (when no breadcrumb), Desktop Toggle & Breadcrumbs */}
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2 sm:mr-4">
+                            {/* Desktop Sidebar Toggle Button (single clean control, Ctrl+B) */}
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -424,129 +454,234 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                 )}
                             </Button>
 
-                            <div className="hidden lg:block h-4 w-px bg-slate-200 dark:bg-border shrink-0" />
+                            <div className="hidden lg:block h-4 w-px bg-border shrink-0" />
 
-                            {/* Topbar Breadcrumbs */}
-                            {resolvedBreadcrumbs && resolvedBreadcrumbs.length > 0 && (
-                                <div className="min-w-0 overflow-hidden">
+                            {/* Topbar Breadcrumbs (or compact brand mark on mobile home) */}
+                            {resolvedBreadcrumbs && resolvedBreadcrumbs.length > 0 ? (
+                                <div className="min-w-0 overflow-hidden flex-1">
                                     <Breadcrumbs breadcrumbs={resolvedBreadcrumbs} />
                                 </div>
+                            ) : (
+                                <Link href={dashboard.url()} className="flex lg:hidden items-center gap-2 min-w-0">
+                                    <span className="flex items-center justify-center size-7 rounded-lg bg-primary text-primary-foreground font-bold text-xs shrink-0">
+                                        GC
+                                    </span>
+                                    <span className="font-bold text-sm tracking-tight text-foreground truncate">
+                                        G-COINS
+                                    </span>
+                                </Link>
                             )}
                         </div>
 
-                    {/* Right: Notifications Dropdown & User Profile Dropdown */}
-                    <div className="flex items-center gap-2 sm:gap-4">
-                        <NotificationDropdown />
+                        {/* Right: Store Pill, Notifications & User Profile */}
+                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                            {storeBadgeText && (
+                                <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-accent/70 text-accent-foreground border border-border max-w-[240px] truncate">
+                                    <span className="font-mono font-bold text-primary shrink-0">
+                                        [{user?.store?.code}]
+                                    </span>
+                                    <span className="truncate">{user?.store?.name}</span>
+                                </span>
+                            )}
 
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="flex items-center gap-2 px-2 hover:bg-muted/60">
-                                    <div className="size-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-xs border border-primary/20">
-                                        {user?.name?.substring(0, 2).toUpperCase() || 'U'}
-                                    </div>
-                                    <div className="hidden sm:block text-left text-xs">
-                                        <p className="font-semibold text-foreground leading-tight">{user?.name}</p>
-                                        <p className="text-muted-foreground font-mono">{user?.role}</p>
-                                    </div>
-                                    <ChevronDown className="size-4 text-muted-foreground" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                                <DropdownMenuItem asChild>
-                                    <Link href="/profile" className="flex items-center cursor-pointer">
-                                        <KeyRound className="size-4 mr-2 text-muted-foreground" />
-                                        <span>Profil & Ubah PIN</span>
-                                    </Link>
-                                </DropdownMenuItem>
-                                {hasRole('SM', 'SYSTEM_ADMIN') && (
+                            <NotificationDropdown />
+
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" className="flex items-center gap-2 px-1.5 sm:px-2 h-10 sm:h-9 hover:bg-muted/60">
+                                        <div className="size-8 rounded-full bg-primary/12 text-primary font-bold flex items-center justify-center text-xs border border-primary/20">
+                                            {user?.name?.substring(0, 2).toUpperCase() || 'U'}
+                                        </div>
+                                        <div className="hidden sm:block text-left text-xs">
+                                            <p className="font-semibold text-foreground leading-tight max-w-[140px] truncate">
+                                                {user?.name}
+                                            </p>
+                                            <p className="text-[11px] text-muted-foreground leading-tight">
+                                                {getRoleLabel(user?.role)}
+                                            </p>
+                                        </div>
+                                        <ChevronDown className="size-4 text-muted-foreground hidden sm:block" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-60">
+                                    {user && (
+                                        <>
+                                            <div className="px-2.5 py-2 sm:hidden">
+                                                <p className="text-xs font-semibold text-foreground truncate">{user.name}</p>
+                                                <p className="text-[11px] text-muted-foreground truncate">
+                                                    {getRoleLabel(user.role)}
+                                                </p>
+                                                {storeBadgeText && (
+                                                    <p className="text-[11px] text-primary font-medium truncate mt-0.5">
+                                                        {storeBadgeText}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <DropdownMenuSeparator className="sm:hidden" />
+                                        </>
+                                    )}
                                     <DropdownMenuItem asChild>
-                                        <Link href="/admin/store-settings" className="flex items-center cursor-pointer">
-                                            <Settings className="size-4 mr-2 text-muted-foreground" />
-                                            <span>Pengaturan Toko</span>
+                                        <Link href="/profile" className="flex items-center cursor-pointer">
+                                            <KeyRound className="size-4 mr-2 text-muted-foreground" />
+                                            <span>Profil & Ubah PIN</span>
                                         </Link>
                                     </DropdownMenuItem>
-                                )}
-                                <DropdownMenuSeparator />
+                                    {hasRole('SM', 'SYSTEM_ADMIN') && (
+                                        <DropdownMenuItem asChild>
+                                            <Link href="/admin/store-settings" className="flex items-center cursor-pointer">
+                                                <Settings className="size-4 mr-2 text-muted-foreground" />
+                                                <span>Pengaturan Toko</span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuSeparator />
 
-                                {/* Theme Appearance Switcher */}
-                                <div className="px-2 py-1.5">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                                        Tema Tampilan
-                                    </p>
-                                    <div className="grid grid-cols-3 gap-1 bg-muted/50 p-1 rounded-lg border border-border">
-                                        <button
-                                            type="button"
-                                            onClick={() => updateAppearance('light')}
-                                            className={`flex items-center justify-center gap-1 py-1 rounded text-xs font-semibold transition-all ${
-                                                appearance === 'light'
-                                                    ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                    : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                            title="Tema Terang"
-                                        >
-                                            <Sun className="size-3" />
-                                            <span>Terang</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => updateAppearance('dark')}
-                                            className={`flex items-center justify-center gap-1 py-1 rounded text-xs font-semibold transition-all ${
-                                                appearance === 'dark'
-                                                    ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                    : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                            title="Tema Gelap"
-                                        >
-                                            <Moon className="size-3" />
-                                            <span>Gelap</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => updateAppearance('system')}
-                                            className={`flex items-center justify-center gap-1 py-1 rounded text-xs font-semibold transition-all ${
-                                                appearance === 'system'
-                                                    ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                    : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                            title="Ikuti Pengaturan Sistem"
-                                        >
-                                            <Monitor className="size-3" />
-                                            <span>Auto</span>
-                                        </button>
+                                    {/* Theme Appearance Switcher */}
+                                    <div className="px-2 py-1.5">
+                                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                                            Tema Tampilan
+                                        </p>
+                                        <div className="grid grid-cols-3 gap-1 bg-muted/60 p-1 rounded-lg border border-border">
+                                            <button
+                                                type="button"
+                                                onClick={() => updateAppearance('light')}
+                                                className={cn(
+                                                    'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
+                                                    appearance === 'light'
+                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground'
+                                                )}
+                                                title="Tema Terang"
+                                            >
+                                                <Sun className="size-3.5" />
+                                                <span>Terang</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => updateAppearance('dark')}
+                                                className={cn(
+                                                    'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
+                                                    appearance === 'dark'
+                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground'
+                                                )}
+                                                title="Tema Gelap"
+                                            >
+                                                <Moon className="size-3.5" />
+                                                <span>Gelap</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => updateAppearance('system')}
+                                                className={cn(
+                                                    'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
+                                                    appearance === 'system'
+                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground'
+                                                )}
+                                                title="Ikuti Pengaturan Sistem"
+                                            >
+                                                <Monitor className="size-3.5" />
+                                                <span>Auto</span>
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
 
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer focus:bg-destructive/10 focus:text-destructive">
-                                    <LogOut className="size-4 mr-2" />
-                                    <span>Keluar (Logout)</span>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </header>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        onClick={handleLogout}
+                                        className="text-destructive cursor-pointer focus:bg-destructive/10 focus:text-destructive"
+                                    >
+                                        <LogOut className="size-4 mr-2" />
+                                        <span>Keluar</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </header>
 
-                {/* Flash Messages (Only rendered when message exists) */}
-                {(flash?.success || flash?.error) && (
-                    <div className="px-4 sm:px-6 pt-4">
-                        {flash.success && (
-                            <div className="mb-2 p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm font-medium flex items-center justify-between shadow-xs">
-                                <span>{flash.success}</span>
-                            </div>
-                        )}
-                        {flash.error && (
-                            <div className="mb-2 p-3.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-sm font-medium flex items-center justify-between shadow-xs">
-                                <span>{flash.error}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
+                    {/* Page Content (extra bottom space on mobile for MobileBottomNav) */}
+                    <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-6">{children}</main>
+                </div>
 
-                {/* Page Content */}
-                <main className="flex-1 p-4 sm:p-6">{children}</main>
+                {/* Role-aware Mobile Bottom Navigation Bar */}
+                <MobileBottomNav
+                    onOpenMenu={() => setMobileOpen(true)}
+                    isMenuActive={isMobileMenuActive}
+                />
+
+                {/* Mobile Full Menu Bottom Sheet (opened from MobileBottomNav "Menu" tab) */}
+                <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                    <SheetContent
+                        side="bottom"
+                        className="lg:hidden rounded-t-2xl max-h-[82vh] p-0 gap-0 overflow-hidden bg-card text-foreground border-t border-border"
+                    >
+                        <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mt-2.5 shrink-0" />
+                        <SheetHeader className="px-5 pt-3 pb-3 border-b border-border text-left">
+                            <SheetTitle className="text-base font-bold text-foreground">
+                                Semua Menu
+                            </SheetTitle>
+                            {storeBadgeText && (
+                                <p className="text-xs text-muted-foreground truncate">
+                                    {storeBadgeText}
+                                </p>
+                            )}
+                        </SheetHeader>
+                        <nav className="overflow-y-auto px-4 py-4 space-y-5 safe-pb">
+                            {navSections.map((section, idx) => {
+                                const visibleItems = section.items.filter((item) => item.show);
+                                if (visibleItems.length === 0) return null;
+
+                                return (
+                                    <div key={idx} className="space-y-1.5">
+                                        <p className="px-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                                            {section.title}
+                                        </p>
+                                        <div className="grid grid-cols-1 gap-1">
+                                            {visibleItems.map((item, itemIdx) => {
+                                                const Icon = item.icon;
+                                                return (
+                                                    <Link
+                                                        key={itemIdx}
+                                                        href={item.href}
+                                                        onClick={() => setMobileOpen(false)}
+                                                        className={cn(
+                                                            'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px]',
+                                                            item.active
+                                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                                : 'text-foreground hover:bg-muted'
+                                                        )}
+                                                    >
+                                                        <span className="flex items-center gap-3 min-w-0">
+                                                            <Icon className="size-4 shrink-0" />
+                                                            <span className="truncate">{item.label}</span>
+                                                        </span>
+                                                        {item.badge && (
+                                                            <span
+                                                                className={cn(
+                                                                    'px-2 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
+                                                                    item.active
+                                                                        ? 'bg-white/20 text-white'
+                                                                        : item.badgeTone === 'amber'
+                                                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                                          : 'bg-primary/15 text-primary'
+                                                                )}
+                                                            >
+                                                                {item.badge}
+                                                            </span>
+                                                        )}
+                                                    </Link>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </nav>
+                    </SheetContent>
+                </Sheet>
             </div>
-        </div>
-    </TooltipProvider>
+        </TooltipProvider>
     );
 }
 

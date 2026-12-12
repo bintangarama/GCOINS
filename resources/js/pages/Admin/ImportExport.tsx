@@ -24,6 +24,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 
 interface ImportExportProps {
     store?: { id: string; code: string; name: string } | null;
@@ -136,11 +143,11 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
 
     return (
         <AppLayout title="Pusat Import & Export">
-            <div className="max-w-5xl flex flex-col gap-6">
+            <div className="max-w-5xl mx-auto flex flex-col gap-6">
                 <PageHeader
-                    title="Pusat Import & Export Data"
+                    title="Ekspor & Impor Data"
                     icon={ArrowUpDown}
-                    description="Cadangkan data operasional atau migrasikan data historis toko dengan validasi otomatis"
+                    description="Ekspor dan impor data operasional toko"
                 >
                     {/* Tab Switcher */}
                     <div className="flex items-center gap-1 p-1 bg-muted rounded-lg border border-border">
@@ -191,7 +198,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -202,9 +209,9 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                 <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1">
                                     <Receipt className="w-5 h-5" />
                                 </div>
-                                <CardTitle className="text-base text-foreground">Rekapitulasi Voucher Kas Kecil</CardTitle>
+                                <CardTitle className="text-base text-foreground">Rekapitulasi Bon Kas Kecil</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Unduh rekap seluruh pengajuan voucher, status realisasi, dan pencairan dana kas kecil.
+                                    Unduh rekap seluruh pengajuan bon, status realisasi, dan pencairan dana kas kecil.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
@@ -213,7 +220,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -226,7 +233,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                 </div>
                                 <CardTitle className="text-base text-foreground">Mutasi Rekening Bank BRI</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Unduh riwayat transaksi inflow, outflow, dan alokasi saldo sub-ledger BRI.
+                                    Unduh riwayat dana masuk, dana keluar, dan alokasi saldo rekening BRI toko.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
@@ -235,7 +242,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -248,7 +255,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                 </div>
                                 <CardTitle className="text-base text-foreground">Catatan Audit Sistem</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Unduh rekam jejak aktivitas, otorisasi, dan riwayat snapshot perubahan finansial.
+                                    Unduh rekam jejak aktivitas, persetujuan, dan riwayat perubahan transaksi keuangan.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
@@ -257,7 +264,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -279,7 +286,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -292,7 +299,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                 </div>
                                 <CardTitle className="text-base text-foreground">Daftar Rekap Kas Kecil (KKCL)</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Unduh riwayat arsip seluruh dokumen rekapitulasi settlement pengeluaran kas kecil beserta nomor invoice KKCL.
+                                    Unduh riwayat arsip seluruh dokumen rekap pencairan kas kecil beserta nomor KKCL.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
@@ -301,7 +308,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
-                                    <span>Unduh Excel (.xlsx)</span>
+                                    <span>Ekspor Excel</span>
                                 </a>
                             </CardContent>
                         </Card>
@@ -325,23 +332,27 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             <CardContent className="space-y-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {/* Type Selector */}
-                                    <div className="space-y-1.5">
+                                    <div className="flex flex-col gap-1.5">
                                         <Label className="text-xs font-semibold text-foreground">Jenis Data Impor</Label>
-                                        <select
+                                        <Select
                                             value={importType}
-                                            onChange={(e) => {
-                                                setImportType(e.target.value as ImportType);
+                                            onValueChange={(val) => {
+                                                setImportType(val as ImportType);
                                                 setPreviewResult(null);
                                                 setSelectedFile(null);
                                                 setAnalysisError(null);
                                             }}
-                                            className="w-full text-xs bg-background text-foreground border border-input rounded-lg px-3 py-2.5 font-medium focus:outline-none focus:ring-2 focus:ring-ring"
                                         >
-                                            <option value="users">Data Pegawai / Pengguna (Users)</option>
-                                            <option value="vouchers">Data Historis Voucher Bon Kas Kecil</option>
-                                            <option value="categories">Data Master Kategori Kas Kecil</option>
-                                            <option value="bri-postings">Data Historis Mutasi Bank BRI</option>
-                                        </select>
+                                            <SelectTrigger className="h-10 sm:h-9 text-base sm:text-xs font-medium">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="users">Data Pegawai / Pengguna</SelectItem>
+                                                <SelectItem value="vouchers">Data Historis Bon Kas Kecil</SelectItem>
+                                                <SelectItem value="categories">Data Master Kategori Kas Kecil</SelectItem>
+                                                <SelectItem value="bri-postings">Data Historis Mutasi Bank BRI</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
 
                                     {/* Template Download */}
@@ -455,8 +466,8 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                                             </CardDescription>
                                         </CardHeader>
                                         <CardContent className="pt-0">
-                                            <div className="max-h-60 overflow-y-auto rounded-lg border border-destructive/20 bg-card">
-                                                <table className="w-full text-xs text-left">
+                                            <div className="max-h-60 overflow-auto rounded-lg border border-destructive/20 bg-card">
+                                                <table className="w-full min-w-[520px] text-xs text-left">
                                                     <thead className="bg-destructive/10 text-destructive font-semibold border-b border-destructive/20">
                                                         <tr>
                                                             <th className="px-3 py-2">Baris Excel</th>
@@ -491,38 +502,38 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
 
                                 {/* Valid Rows Preview Table */}
                                 <Card>
-                                    <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                                    <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                         <div>
                                             <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                                Preview Data Valid yang Akan Diimpor ({previewResult.valid_rows.length})
+                                                <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                                                Pratinjau Data Valid ({previewResult.valid_rows.length})
                                             </CardTitle>
                                             <CardDescription className="text-xs">
-                                                Periksa kembali sampel data sebelum melakukan commit ke database.
+                                                Periksa kembali sampel data sebelum menyimpan data ke sistem.
                                             </CardDescription>
                                         </div>
 
                                         <Button
                                             onClick={handleCommit}
                                             disabled={previewResult.valid_rows.length === 0 || committing}
-                                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-5 shadow-xs"
+                                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-10 sm:h-9 px-5 shadow-xs shrink-0"
                                         >
                                             {committing ? (
                                                 <>
-                                                    <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                                                    <RefreshCw className="size-3.5 mr-1.5 animate-spin" />
                                                     Menyimpan Data...
                                                 </>
                                             ) : (
                                                 <>
-                                                    <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                                                    <CheckCircle2 className="size-3.5 mr-1.5" />
                                                     Konfirmasi Impor ({previewResult.valid_rows.length} Baris)
                                                 </>
                                             )}
                                         </Button>
                                     </CardHeader>
                                     <CardContent className="pt-0">
-                                        <div className="max-h-80 overflow-y-auto rounded-lg border border-border">
-                                            <table className="w-full text-xs text-left">
+                                        <div className="max-h-80 overflow-auto rounded-lg border border-border">
+                                            <table className="w-full min-w-[520px] text-xs text-left">
                                                 <thead className="bg-muted/50 text-foreground font-semibold border-b border-border sticky top-0">
                                                     <tr>
                                                         <th className="px-3 py-2">Baris</th>

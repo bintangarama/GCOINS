@@ -98,16 +98,29 @@ export default function NotificationIndex({
 
     const getIcon = (type: string) => {
         const t = type.toUpperCase();
-        if (t.includes('VOUCHER')) {
-            return <Receipt className="w-5 h-5 text-blue-600" />;
+        if (t.includes('VOUCHER') || t.includes('SETTLEMENT')) {
+            return <Receipt className="size-5 text-primary" />;
         }
         if (t.includes('OPNAME')) {
-            return <Coins className="w-5 h-5 text-emerald-600" />;
+            return <Coins className="size-5 text-emerald-600 dark:text-emerald-400" />;
         }
         if (t.includes('BRI')) {
-            return <Building2 className="w-5 h-5 text-amber-600" />;
+            return <Building2 className="size-5 text-amber-600 dark:text-amber-400" />;
         }
-        return <Bell className="w-5 h-5 text-slate-600" />;
+        return <Bell className="size-5 text-muted-foreground" />;
+    };
+
+    const formatEntityBadge = (entityType: string): string => {
+        const map: Record<string, string> = {
+            VOUCHER: 'Bon Kas Kecil',
+            PETTY_CASH_VOUCHER: 'Bon Kas Kecil',
+            SETTLEMENT: 'Rekap Kas Kecil',
+            OPNAME: 'Cash Opname',
+            OPNAME_SESSION: 'Cash Opname',
+            BRI_FUND: 'Mutasi BRI',
+            BRI_POSTING: 'Mutasi BRI',
+        };
+        return map[entityType.toUpperCase()] ?? entityType.replaceAll('_', ' ');
     };
 
     const formatTime = (dateString: string) => {
@@ -127,11 +140,11 @@ export default function NotificationIndex({
 
     return (
         <AppLayout title="Notifikasi">
-            <div className="max-w-4xl flex flex-col gap-6">
+            <div className="max-w-4xl mx-auto flex flex-col gap-5">
                 <PageHeader
-                    title="Pusat Notifikasi"
+                    title="Notifikasi"
                     icon={Bell}
-                    description="Semua pembaruan aktivitas voucher, cash opname, dan mutasi bank Anda."
+                    description="Pemberitahuan aktivitas terbaru"
                 >
                     {unreadCount > 0 && (
                         <Button
@@ -147,7 +160,7 @@ export default function NotificationIndex({
                 </PageHeader>
 
                 {/* Filter Tabs */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Link
                         href="/notifications"
                         className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
@@ -245,8 +258,8 @@ export default function NotificationIndex({
                                                     {formatTime(item.created_at)}
                                                 </span>
                                                 {item.entity_type && (
-                                                    <span className="bg-muted px-2 py-0.5 rounded text-[11px] text-muted-foreground uppercase font-sans">
-                                                        {item.entity_type}
+                                                    <span className="bg-muted px-2 py-0.5 rounded text-xs text-muted-foreground font-sans">
+                                                        {formatEntityBadge(item.entity_type)}
                                                     </span>
                                                 )}
                                             </div>
@@ -284,12 +297,17 @@ export default function NotificationIndex({
                 )}
 
                 {/* Pagination */}
-                <Pagination
-                    links={notifications.links}
-                    currentPage={notifications.current_page}
-                    lastPage={notifications.last_page}
-                    total={notifications.total}
-                />
+                <div className="rounded-xl border border-border bg-card shadow-xs">
+                    <Pagination
+                        links={notifications.links}
+                        currentPage={notifications.current_page}
+                        lastPage={notifications.last_page}
+                        from={(notifications as any).from}
+                        to={(notifications as any).to}
+                        total={notifications.total}
+                        className="border-t-0"
+                    />
+                </div>
             </div>
 
             <ConfirmDialog

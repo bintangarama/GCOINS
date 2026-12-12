@@ -22,11 +22,11 @@
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
-                background-color: oklch(1 0 0);
+                background-color: oklch(0.976 0.006 268);
             }
 
             html.dark {
-                background-color: oklch(0.145 0 0);
+                background-color: oklch(0.14 0.025 268);
             }
         </style>
 
@@ -36,7 +36,7 @@
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=gcoins">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=gcoins">
         <link rel="manifest" href="/site.webmanifest">
-        <meta name="theme-color" content="#2563EB">
+        <meta name="theme-color" content="#3730A3">
 
         @fonts
 

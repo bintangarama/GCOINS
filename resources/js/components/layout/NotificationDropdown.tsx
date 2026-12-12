@@ -33,6 +33,7 @@ export function NotificationDropdown() {
     const getNotificationUrl = (item: NotificationItem): string => {
         if (!item.entity_type || !item.entity_id) return '/notifications';
         const type = item.entity_type.toUpperCase();
+        if (type.includes('SETTLEMENT')) return `/vouchers/settlements/${item.entity_id}`;
         if (type.includes('VOUCHER')) return `/vouchers/${item.entity_id}`;
         if (type.includes('OPNAME') || type.includes('SESSION')) return `/opname/${item.entity_id}`;
         if (type.includes('BRI')) return `/bri-funds/postings`;
@@ -60,16 +61,16 @@ export function NotificationDropdown() {
 
     const getIcon = (type: string) => {
         const t = type.toUpperCase();
-        if (t.includes('VOUCHER')) {
-            return <Receipt className="w-4 h-4 text-blue-600" />;
+        if (t.includes('VOUCHER') || t.includes('SETTLEMENT')) {
+            return <Receipt className="size-4 text-primary" />;
         }
         if (t.includes('OPNAME')) {
-            return <Coins className="w-4 h-4 text-emerald-600" />;
+            return <Coins className="size-4 text-emerald-600 dark:text-emerald-400" />;
         }
         if (t.includes('BRI')) {
-            return <Building2 className="w-4 h-4 text-amber-600" />;
+            return <Building2 className="size-4 text-amber-600 dark:text-amber-400" />;
         }
-        return <Bell className="w-4 h-4 text-slate-500" />;
+        return <Bell className="size-4 text-muted-foreground" />;
     };
 
     const formatRelativeTime = (dateStr: string) => {
@@ -101,9 +102,9 @@ export function NotificationDropdown() {
                     )}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80 sm:w-96 p-0 shadow-lg border-border">
+            <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-sm sm:w-96 p-0 shadow-lg border-border">
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/40">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-muted/40">
                     <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm text-foreground">Notifikasi</span>
                         {unreadCount > 0 && (
@@ -113,13 +114,16 @@ export function NotificationDropdown() {
                         )}
                     </div>
                     {unreadCount > 0 && (
-                        <button
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={handleMarkAllRead}
-                            className="text-xs font-medium text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer"
+                            className="h-8 px-2 text-xs font-medium text-primary hover:text-primary"
                         >
-                            <CheckCheck className="w-3.5 h-3.5" />
+                            <CheckCheck className="size-3.5" />
                             <span>Tandai dibaca</span>
-                        </button>
+                        </Button>
                     )}
                 </div>
 
@@ -127,45 +131,46 @@ export function NotificationDropdown() {
                 <div className="max-h-80 overflow-y-auto divide-y divide-border">
                     {recent.length === 0 ? (
                         <div className="py-8 px-4 text-center text-muted-foreground">
-                            <Bell className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                            <Bell className="size-8 mx-auto mb-2 opacity-40" />
                             <p className="text-xs font-medium">Tidak ada notifikasi baru</p>
                         </div>
                     ) : (
                         recent.map((item) => {
                             const isUnread = !item.read_at;
                             return (
-                                <div
+                                <button
+                                    type="button"
                                     key={item.id}
                                     onClick={() => handleItemClick(item)}
-                                    className={`px-4 py-3 flex items-start gap-3 hover:bg-muted/50 transition-colors cursor-pointer text-left ${
-                                        isUnread ? 'bg-blue-50/50 dark:bg-blue-950/30' : ''
+                                    className={`w-full px-4 py-3 flex items-start gap-3 hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none transition-colors cursor-pointer text-left ${
+                                        isUnread ? 'bg-primary/5 dark:bg-primary/10' : ''
                                     }`}
                                 >
                                     <div className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                                        isUnread ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'bg-muted text-muted-foreground'
+                                        isUnread ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground'
                                     }`}>
                                         {getIcon(item.type)}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center justify-between gap-1">
-                                            <p className={`text-xs font-semibold truncate ${
-                                                isUnread ? 'text-foreground font-bold' : 'text-foreground'
+                                            <p className={`text-xs truncate ${
+                                                isUnread ? 'text-foreground font-bold' : 'text-foreground font-semibold'
                                             }`}>
                                                 {item.title}
                                             </p>
                                             {isUnread && (
-                                                <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+                                                <span className="size-1.5 rounded-full bg-primary shrink-0"></span>
                                             )}
                                         </div>
                                         <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                                             {item.message}
                                         </p>
-                                        <div className="flex items-center gap-1 mt-1 text-[10px] text-muted-foreground">
-                                            <Clock className="w-3 h-3" />
+                                        <div className="flex items-center gap-1 mt-1 text-[11px] text-muted-foreground">
+                                            <Clock className="size-3" />
                                             <span>{formatRelativeTime(item.created_at)}</span>
                                         </div>
                                     </div>
-                                </div>
+                                </button>
                             );
                         })
                     )}
@@ -175,10 +180,10 @@ export function NotificationDropdown() {
                 <div className="p-2 border-t border-border bg-muted/40">
                     <Link
                         href="/notifications"
-                        className="w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-primary hover:text-primary/80 hover:bg-primary/10 rounded-md transition-colors"
+                        className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-primary hover:text-primary/80 hover:bg-primary/10 rounded-md transition-colors"
                     >
                         <span>Lihat Semua Notifikasi</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
+                        <ChevronRight className="size-3.5" />
                     </Link>
                 </div>
             </DropdownMenuContent>

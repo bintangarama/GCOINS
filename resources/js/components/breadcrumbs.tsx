@@ -28,26 +28,26 @@ export function Breadcrumbs({
 
     return (
         <div className="min-w-0">
-            {/* Mobile View (< sm): Compact Parent Back-Link & Active Page */}
-            <div className="flex sm:hidden items-center gap-1.5 min-w-0">
+            {/* Mobile View (< sm): Touch-friendly Parent Back-Link & Flexible Active Page */}
+            <div className="flex sm:hidden items-center gap-1 min-w-0">
                 {parentItem ? (
                     <>
                         <Link
                             href={parentItem.href}
-                            className="inline-flex items-center text-xs font-medium text-muted-foreground hover:text-foreground shrink-0 py-0.5 pr-1 -ml-0.5 rounded hover:bg-muted/60 transition-colors"
+                            className="inline-flex items-center min-h-10 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0 px-1.5 -ml-1.5 rounded-lg hover:bg-muted/60 transition-colors max-w-[42%]"
                             title={`Kembali ke ${parentItem.title}`}
                         >
-                            <ChevronLeft className="size-4 shrink-0 -ml-0.5" />
-                            <span className="max-w-[85px] truncate">{parentItem.title}</span>
+                            <ChevronLeft className="size-4 shrink-0" />
+                            <span className="truncate">{parentItem.title}</span>
                         </Link>
                         <span className="text-muted-foreground/40 text-xs shrink-0 select-none">/</span>
-                        <span className="text-xs font-semibold text-foreground truncate max-w-[120px]">
+                        <span className="text-xs font-semibold text-foreground truncate min-w-0 flex-1">
                             {currentItem.title}
                         </span>
                     </>
                 ) : (
-                    <div className="flex items-center text-xs font-semibold text-foreground truncate">
-                        <Home className="size-3.5 mr-1.5 inline shrink-0 text-muted-foreground" />
+                    <div className="flex items-center text-sm font-semibold text-foreground truncate">
+                        <Home className="size-4 mr-1.5 inline shrink-0 text-primary" />
                         <span className="truncate">{currentItem.title}</span>
                     </div>
                 )}

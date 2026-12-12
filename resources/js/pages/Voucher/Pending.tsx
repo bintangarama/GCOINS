@@ -8,10 +8,11 @@ import {
     ShieldAlert,
     AlertCircle,
     Check,
+    Loader2,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -21,10 +22,11 @@ import {
     DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { getRoleLabel } from '@/components/shared/StatusBadge';
 import {
     DataTable,
     DataTableHead,
@@ -60,8 +62,10 @@ export default function PendingApprovalsPage({
 }: PendingApprovalsProps) {
     const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
     const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+    const [approveTarget, setApproveTarget] = useState<PettyCashVoucher | null>(null);
     const [selectedVoucher, setSelectedVoucher] = useState<PettyCashVoucher | null>(null);
     const [rejectionReason, setRejectionReason] = useState('');
+    const [rejectError, setRejectError] = useState('');
     const [isProcessing, setIsProcessing] = useState(false);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -109,9 +113,11 @@ export default function PendingApprovalsPage({
         );
     };
 
-    const handleApprove = (voucher: PettyCashVoucher) => {
+    const confirmSingleApprove = () => {
+        if (!approveTarget) return;
         setIsProcessing(true);
-        router.post(`/vouchers/${voucher.id}/approve`, {}, {
+        router.post(`/vouchers/${approveTarget.id}/approve`, {}, {
+            onSuccess: () => setApproveTarget(null),
             onFinish: () => setIsProcessing(false),
         });
     };
@@ -136,6 +142,7 @@ export default function PendingApprovalsPage({
     const handleReject = () => {
         if (!selectedVoucher || !rejectionReason.trim()) return;
 
+        setRejectError('');
         setIsProcessing(true);
         router.post(
             `/vouchers/${selectedVoucher.id}/reject`,
@@ -145,6 +152,10 @@ export default function PendingApprovalsPage({
                     setRejectDialogOpen(false);
                     setSelectedVoucher(null);
                     setRejectionReason('');
+                    setRejectError('');
+                },
+                onError: (errors) => {
+                    setRejectError(errors.reason || 'Gagal menolak bon. Pastikan alasan sudah diisi.');
                 },
                 onFinish: () => setIsProcessing(false),
             }
@@ -155,31 +166,34 @@ export default function PendingApprovalsPage({
         <AppLayout title="Antrean Persetujuan Bon">
             <Head title="Antrean Persetujuan Bon" />
 
-            <div className="space-y-6">
+            <div className={selectedIds.length > 0 ? 'flex flex-col gap-5 pb-24' : 'flex flex-col gap-5'}>
                 <PageHeader
                     title="Antrean Persetujuan Bon"
                     icon={Clock}
-                    description="Daftar pengajuan bon kas kecil yang menunggu pemeriksaan dan persetujuan"
+                    description="Bon kas kecil menunggu persetujuan"
                 >
-                    <span className="text-xs font-semibold px-3 py-1 bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-full">
+                    <Badge
+                        variant="outline"
+                        className="text-xs font-semibold px-3 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                    >
                         {vouchers.total} Menunggu Persetujuan
-                    </span>
+                    </Badge>
                 </PageHeader>
 
-                {/* Anti self-approval alert reminder */}
+                {/* Kebijakan persetujuan alert reminder */}
                 {(currentUserRole === 'SAC' || currentUserRole === 'SS' || hasOwnPendingVoucher) && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-300 flex items-center gap-2.5">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-blue-600" />
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-xl p-3.5 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2.5">
+                        <AlertCircle className="size-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
                         <span>
                             <b>Kebijakan Persetujuan:</b> Pembuat bon tidak dapat menyetujui atau menolak pengajuan miliknya sendiri. Bon yang Anda ajukan harus diperiksa oleh pejabat lain ({currentUserRole === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}).
                         </span>
                     </div>
                 )}
 
-                {/* Table */}
-                <Card className="border shadow-xs overflow-hidden">
-                    {/* Desktop View */}
-                    <div className="hidden sm:block">
+                {/* Table — Single-border container */}
+                <div className="flex flex-col gap-3">
+                    {/* Desktop View (>= lg) */}
+                    <div className="hidden lg:block">
                         <DataTable>
                             <DataTableHead>
                                 <tr>
@@ -230,7 +244,7 @@ export default function PendingApprovalsPage({
                                     >
                                         Nominal
                                     </DataTableHeaderCell>
-                                    <DataTableHeaderCell align="center">Status Anti-Self</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center">Kewenangan</DataTableHeaderCell>
                                     <DataTableHeaderCell align="center">Aksi Cepat</DataTableHeaderCell>
                                 </tr>
                             </DataTableHead>
@@ -238,15 +252,13 @@ export default function PendingApprovalsPage({
                                 {vouchers.data.length === 0 ? (
                                     <DataTableEmpty
                                         colSpan={9}
-                                        icon={<Check className="w-10 h-10 text-emerald-500 stroke-1" />}
-                                        message="Semua voucher telah diproses"
-                                        description="Tidak ada antrean voucher yang menunggu verifikasi atau persetujuan saat ini."
+                                        icon={<Check className="size-10 text-emerald-500 stroke-1" />}
+                                        message="Semua bon telah diproses"
+                                        description="Tidak ada antrean bon yang menunggu pemeriksaan atau persetujuan saat ini."
                                         action={
-                                            <Link href="/vouchers">
-                                                <Button variant="outline" size="sm" className="text-xs h-8">
-                                                    Lihat Riwayat Voucher
-                                                </Button>
-                                            </Link>
+                                            <Button asChild variant="outline" size="sm" className="text-xs h-9">
+                                                <Link href="/vouchers">Lihat Daftar Bon</Link>
+                                            </Button>
                                         }
                                     />
                                 ) : (
@@ -265,7 +277,7 @@ export default function PendingApprovalsPage({
                                                         checked={isSelected}
                                                         disabled={isSelfApprovalBlocked}
                                                         onCheckedChange={() => handleToggleRow(v.id, isSelfApprovalBlocked)}
-                                                        aria-label={`Pilih voucher ${v.voucher_number}`}
+                                                        aria-label={`Pilih bon ${v.voucher_number}`}
                                                     />
                                                 </DataTableCell>
                                                 <DataTableCell className="font-mono font-semibold text-primary">
@@ -280,14 +292,14 @@ export default function PendingApprovalsPage({
                                                 </DataTableCell>
                                                 <DataTableCell>
                                                     <div className="font-medium text-foreground">{v.requester?.name}</div>
-                                                    <div className="text-[10px] text-muted-foreground font-mono">
-                                                        {v.requester?.nik} ({v.requester?.role})
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {getRoleLabel(v.requester?.role)}
                                                     </div>
                                                 </DataTableCell>
                                                 <DataTableCell>
-                                                    <span className="font-mono text-[11px] bg-muted px-2 py-0.5 rounded">
-                                                        {v.category}
-                                                    </span>
+                                                    <Badge variant="secondary" className="text-xs font-medium">
+                                                        {v.category.replaceAll('_', ' ')}
+                                                    </Badge>
                                                 </DataTableCell>
                                                 <DataTableCell className="max-w-xs truncate text-muted-foreground" title={v.purpose}>
                                                     {v.purpose}
@@ -297,49 +309,52 @@ export default function PendingApprovalsPage({
                                                 </DataTableCell>
                                                 <DataTableCell align="center" className="whitespace-nowrap">
                                                     {isSelfApprovalBlocked ? (
-                                                        <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                                                            <ShieldAlert className="w-3 h-3" />
+                                                        <Badge variant="outline" className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 gap-1">
+                                                            <ShieldAlert className="size-3" />
                                                             {currentUserRole === 'SAC'
                                                                 ? 'Milik Sendiri (Perlu SS/SM)'
-                                                                : 'Milik Sendiri (Perlu Approver Lain)'}
-                                                        </span>
+                                                                : 'Milik Sendiri (Perlu Pejabat Lain)'}
+                                                        </Badge>
                                                     ) : (
-                                                        <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                                                            Siap Verifikasi
-                                                        </span>
+                                                        <Badge variant="outline" className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800">
+                                                            Siap Diperiksa
+                                                        </Badge>
                                                     )}
                                                 </DataTableCell>
                                                 <DataTableCell align="center" onClick={(e) => e.stopPropagation()}>
                                                     <div className="flex items-center justify-center gap-1.5">
-                                                        <Link href={`/vouchers/${v.id}`}>
-                                                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                                                                <Eye className="w-3.5 h-3.5" />
-                                                            </Button>
-                                                        </Link>
+                                                        <Button asChild variant="ghost" size="icon" className="size-8" title="Lihat Detail Bon">
+                                                            <Link href={`/vouchers/${v.id}`} aria-label={`Lihat detail ${v.voucher_number}`}>
+                                                                <Eye className="size-4" />
+                                                            </Link>
+                                                        </Button>
 
                                                         {!isSelfApprovalBlocked && (
                                                             <>
                                                                 <Button
                                                                     size="sm"
                                                                     disabled={isProcessing}
-                                                                    onClick={() => handleApprove(v)}
-                                                                    className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                                                                    onClick={() => setApproveTarget(v)}
+                                                                    className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                                                                 >
-                                                                    <CheckCircle className="w-3.5 h-3.5" />
+                                                                    <CheckCircle className="size-3.5" />
                                                                     Setujui
                                                                 </Button>
 
                                                                 <Button
                                                                     variant="outline"
-                                                                    size="sm"
+                                                                    size="icon"
                                                                     disabled={isProcessing}
+                                                                    title="Tolak Bon"
+                                                                    aria-label={`Tolak bon ${v.voucher_number}`}
                                                                     onClick={() => {
                                                                         setSelectedVoucher(v);
+                                                                        setRejectError('');
                                                                         setRejectDialogOpen(true);
                                                                     }}
-                                                                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                                                    className="size-8 text-destructive hover:bg-destructive/10"
                                                                 >
-                                                                    <XCircle className="w-3.5 h-3.5" />
+                                                                    <XCircle className="size-4" />
                                                                 </Button>
                                                             </>
                                                         )}
@@ -353,21 +368,32 @@ export default function PendingApprovalsPage({
                         </DataTable>
                     </div>
 
-                    {/* Mobile View */}
-                    <div className="sm:hidden">
+                    {/* Mobile & Tablet View (< lg) */}
+                    <div className="lg:hidden flex flex-col gap-2">
+                        {eligibleVouchers.length > 0 && (
+                            <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                                <label className="inline-flex items-center gap-2 cursor-pointer py-1">
+                                    <Checkbox
+                                        checked={isAllEligibleSelected}
+                                        onCheckedChange={handleSelectAll}
+                                        aria-label="Pilih semua bon yang dapat disetujui"
+                                    />
+                                    <span>Pilih semua ({eligibleVouchers.length} bon)</span>
+                                </label>
+                                <span>Ketuk kartu untuk memilih</span>
+                            </div>
+                        )}
                         {vouchers.data.length === 0 ? (
-                            <div className="p-8 text-center flex flex-col items-center justify-center gap-2">
-                                <Check className="w-10 h-10 text-emerald-500 stroke-1 mb-1" />
-                                <p className="text-sm font-semibold text-foreground">Semua voucher telah diproses</p>
-                                <p className="text-xs text-muted-foreground">Tidak ada antrean voucher saat ini.</p>
-                                <Link href="/vouchers" className="mt-2">
-                                    <Button variant="outline" size="sm" className="text-xs h-9">
-                                        Lihat Riwayat Voucher
-                                    </Button>
-                                </Link>
+                            <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
+                                <Check className="size-10 text-emerald-500 stroke-1 mb-1" />
+                                <p className="text-sm font-semibold text-foreground">Semua bon telah diproses</p>
+                                <p className="text-xs text-muted-foreground">Tidak ada antrean bon saat ini.</p>
+                                <Button asChild variant="outline" size="sm" className="text-xs h-10 mt-2">
+                                    <Link href="/vouchers">Lihat Daftar Bon</Link>
+                                </Button>
                             </div>
                         ) : (
-                            <DataTableMobileList>
+                            <DataTableMobileList breakpoint="lg">
                                 {vouchers.data.map((v) => {
                                     const isSelfApprovalBlocked = v.requester_id === currentUserId;
                                     const isSelected = selectedIds.includes(v.id);
@@ -384,20 +410,21 @@ export default function PendingApprovalsPage({
                                                         checked={isSelected}
                                                         disabled={isSelfApprovalBlocked}
                                                         onCheckedChange={() => handleToggleRow(v.id, isSelfApprovalBlocked)}
+                                                        aria-label={`Pilih bon ${v.voucher_number}`}
                                                     />
                                                     <span className="font-mono font-semibold text-xs text-primary">
                                                         {v.voucher_number}
                                                     </span>
                                                 </div>
                                                 {isSelfApprovalBlocked ? (
-                                                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                                                        <ShieldAlert className="w-3 h-3" />
+                                                    <Badge variant="outline" className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 gap-1">
+                                                        <ShieldAlert className="size-3" />
                                                         {currentUserRole === 'SAC' ? 'Perlu SS/SM' : 'Milik Sendiri'}
-                                                    </span>
+                                                    </Badge>
                                                 ) : (
-                                                    <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                                                        Siap Verifikasi
-                                                    </span>
+                                                    <Badge variant="outline" className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800">
+                                                        Siap Diperiksa
+                                                    </Badge>
                                                 )}
                                             </div>
                                             <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -415,33 +442,36 @@ export default function PendingApprovalsPage({
                                                     {formatMoney(v.amount_cents)}
                                                 </span>
                                                 <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                                    <Link href={`/vouchers/${v.id}`}>
-                                                        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs">
-                                                            <Eye className="w-3.5 h-3.5" />
-                                                        </Button>
-                                                    </Link>
+                                                    <Button asChild variant="outline" size="icon" className="size-9" title="Lihat Detail">
+                                                        <Link href={`/vouchers/${v.id}`} aria-label={`Lihat detail ${v.voucher_number}`}>
+                                                            <Eye className="size-4" />
+                                                        </Link>
+                                                    </Button>
                                                     {!isSelfApprovalBlocked && (
                                                         <>
                                                             <Button
                                                                 size="sm"
                                                                 disabled={isProcessing}
-                                                                onClick={() => handleApprove(v)}
-                                                                className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                                                                onClick={() => setApproveTarget(v)}
+                                                                className="h-9 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                                                             >
-                                                                <CheckCircle className="w-3.5 h-3.5" />
+                                                                <CheckCircle className="size-3.5" />
                                                                 Setujui
                                                             </Button>
                                                             <Button
                                                                 variant="outline"
-                                                                size="sm"
+                                                                size="icon"
                                                                 disabled={isProcessing}
+                                                                title="Tolak Bon"
+                                                                aria-label={`Tolak bon ${v.voucher_number}`}
                                                                 onClick={() => {
                                                                     setSelectedVoucher(v);
+                                                                    setRejectError('');
                                                                     setRejectDialogOpen(true);
                                                                 }}
-                                                                className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                                                className="size-9 text-destructive hover:bg-destructive/10"
                                                             >
-                                                                <XCircle className="w-3.5 h-3.5" />
+                                                                <XCircle className="size-4" />
                                                             </Button>
                                                         </>
                                                     )}
@@ -454,15 +484,18 @@ export default function PendingApprovalsPage({
                         )}
                     </div>
 
-                    <Pagination
-                        links={vouchers.links}
-                        currentPage={vouchers.current_page}
-                        lastPage={vouchers.last_page}
-                        from={vouchers.from}
-                        to={vouchers.to}
-                        total={vouchers.total}
-                    />
-                </Card>
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
+                        <Pagination
+                            links={vouchers.links}
+                            currentPage={vouchers.current_page}
+                            lastPage={vouchers.last_page}
+                            from={vouchers.from}
+                            to={vouchers.to}
+                            total={vouchers.total}
+                            className="border-t-0"
+                        />
+                    </div>
+                </div>
 
                 {/* Floating Bulk Action Bar */}
                 <DataTableBulkBar
@@ -474,7 +507,7 @@ export default function PendingApprovalsPage({
                         size="sm"
                         disabled={isProcessing}
                         onClick={() => setBulkConfirmOpen(true)}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-xs h-8 gap-1.5"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-xs h-9 gap-1.5"
                     >
                         <CheckCircle className="size-3.5" />
                         Setujui {selectedIds.length} Bon Terpilih
@@ -482,12 +515,30 @@ export default function PendingApprovalsPage({
                 </DataTableBulkBar>
             </div>
 
+            {/* Single Approve Confirmation Dialog */}
+            <ConfirmDialog
+                open={Boolean(approveTarget)}
+                onOpenChange={(open) => !open && setApproveTarget(null)}
+                variant="positive"
+                title="Setujui Pengajuan Bon?"
+                description={
+                    approveTarget
+                        ? `Setujui bon ${approveTarget.voucher_number} dari ${approveTarget.requester?.name || '-'} sebesar ${formatMoney(approveTarget.amount_cents)} agar siap dicairkan?`
+                        : ''
+                }
+                confirmText="Ya, Setujui Bon"
+                cancelText="Batal"
+                isLoading={isProcessing}
+                onConfirm={confirmSingleApprove}
+            />
+
             {/* Bulk Approve Confirmation Dialog */}
             <ConfirmDialog
                 open={bulkConfirmOpen}
                 onOpenChange={setBulkConfirmOpen}
-                title="Persetujuan Massal Voucher Kas Kecil"
-                description={`Apakah Anda yakin ingin menyetujui ${selectedIds.length} voucher bon kas kecil terpilih dengan total nominal ${formatMoney(selectedTotalAmount)}?`}
+                variant="positive"
+                title="Persetujuan Massal Bon Kas Kecil"
+                description={`Apakah Anda yakin ingin menyetujui ${selectedIds.length} bon kas kecil terpilih dengan total nominal ${formatMoney(selectedTotalAmount)}?`}
                 confirmText="Ya, Setujui Semua"
                 cancelText="Batal"
                 isLoading={isProcessing}
@@ -495,33 +546,42 @@ export default function PendingApprovalsPage({
             />
 
             {/* Reject Modal */}
-            <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
-                <DialogContent>
+            <Dialog open={rejectDialogOpen} onOpenChange={(open) => !isProcessing && setRejectDialogOpen(open)}>
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="text-base text-destructive">Tolak Pengajuan Voucher</DialogTitle>
+                        <DialogTitle className="text-base text-destructive">Tolak Pengajuan Bon</DialogTitle>
                         <DialogDescription className="text-xs">
-                            Masukkan alasan penolakan untuk voucher{' '}
-                            <b>{selectedVoucher?.voucher_number}</b>.
+                            Masukkan alasan penolakan untuk bon{' '}
+                            <strong className="font-mono text-foreground">{selectedVoucher?.voucher_number}</strong>.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2 py-2">
+                    <div className="flex flex-col gap-2 py-2">
                         <Label htmlFor="reason" className="text-xs font-semibold">
                             Alasan Penolakan <span className="text-destructive">*</span>
                         </Label>
-                        <Input
+                        <Textarea
                             id="reason"
-                            placeholder="Alasan penolakan..."
+                            rows={3}
+                            placeholder="Jelaskan alasan penolakan agar pemohon dapat memperbaiki..."
                             value={rejectionReason}
-                            onChange={(e) => setRejectionReason(e.target.value)}
-                            className="text-xs"
+                            onChange={(e) => {
+                                setRejectionReason(e.target.value);
+                                if (rejectError) setRejectError('');
+                            }}
+                            disabled={isProcessing}
+                            className="text-base sm:text-xs"
                         />
+                        {rejectError && (
+                            <p className="text-xs text-destructive font-medium">{rejectError}</p>
+                        )}
                     </div>
                     <DialogFooter>
                         <Button
                             variant="outline"
                             size="sm"
+                            disabled={isProcessing}
                             onClick={() => setRejectDialogOpen(false)}
-                            className="text-xs"
+                            className="h-10 sm:h-9 text-xs"
                         >
                             Batal
                         </Button>
@@ -530,9 +590,10 @@ export default function PendingApprovalsPage({
                             size="sm"
                             disabled={!rejectionReason.trim() || isProcessing}
                             onClick={handleReject}
-                            className="text-xs"
+                            className="h-10 sm:h-9 text-xs gap-1.5"
                         >
-                            Konfirmasi Tolak
+                            {isProcessing && <Loader2 className="size-3.5 animate-spin" />}
+                            {isProcessing ? 'Memproses...' : 'Konfirmasi Tolak'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

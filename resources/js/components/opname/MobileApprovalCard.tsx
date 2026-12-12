@@ -15,6 +15,7 @@ import {
     AlertCircle,
     FileText,
 } from 'lucide-react';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CashOpnameSession } from '@/types/opname';
 import { formatMoney } from '@/lib/money';
 
@@ -69,48 +70,37 @@ export function MobileApprovalCard({
                                 {isSsAction ? 'Verifikasi Saksi (SS)' : 'Persetujuan Final (SM)'}
                             </span>
                         </div>
-                        <Badge
-                            variant="outline"
-                            className={`text-xs px-2.5 py-0.5 font-bold ${
-                                isBalanced
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                                    : isSurplus
-                                    ? 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                                    : 'bg-red-50 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
-                            }`}
-                        >
-                            {isBalanced ? 'BALANCED' : isSurplus ? 'LEBIH KAS' : 'SELISIH KURANG'}
-                        </Badge>
+                        <StatusBadge status={isBalanced ? 'BALANCED' : isSurplus ? 'SURPLUS' : 'SHORTAGE'} />
                     </div>
 
                     {/* Compact Metrics */}
                     <div className="grid grid-cols-3 gap-2 py-2 px-2.5 rounded-xl bg-muted/40 border border-border text-center">
                         <div>
-                            <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
-                                Fisik
+                            <span className="text-[11px] uppercase font-semibold text-muted-foreground block">
+                                Total Aktual
                             </span>
-                            <span className="text-xs font-bold font-mono text-foreground">
+                            <span className="text-xs font-bold num text-foreground">
                                 {formatMoney(session.total_actual_cents)}
                             </span>
                         </div>
                         <div>
-                            <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                            <span className="text-[11px] uppercase font-semibold text-muted-foreground block">
                                 Target
                             </span>
-                            <span className="text-xs font-bold font-mono text-foreground">
+                            <span className="text-xs font-bold num text-foreground">
                                 {formatMoney(session.target_reconciled_cents || session.imprest_fund_cents)}
                             </span>
                         </div>
                         <div>
-                            <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                            <span className="text-[11px] uppercase font-semibold text-muted-foreground block">
                                 Selisih
                             </span>
                             <span
-                                className={`text-xs font-bold font-mono ${
+                                className={`text-xs font-bold num ${
                                     isBalanced
                                         ? 'text-emerald-600 dark:text-emerald-400'
                                         : isSurplus
-                                        ? 'text-blue-600 dark:text-blue-400'
+                                        ? 'text-sky-600 dark:text-sky-400'
                                         : 'text-red-600 dark:text-red-400'
                                 }`}
                             >

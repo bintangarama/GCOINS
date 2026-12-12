@@ -139,7 +139,7 @@ export function CancelSettlementDialog({
                     </div>
                 </div>
 
-                <DialogFooter className="gap-2 sm:gap-0">
+                <DialogFooter>
                     <Button
                         type="button"
                         variant="outline"
@@ -150,7 +150,7 @@ export function CancelSettlementDialog({
                             setReason('');
                             setErrorMsg('');
                         }}
-                        className="text-xs"
+                        className="h-10 sm:h-9 text-xs"
                     >
                         Batal
                     </Button>
@@ -160,7 +160,7 @@ export function CancelSettlementDialog({
                         size="sm"
                         disabled={!isReasonValid || isSubmitting}
                         onClick={handleConfirm}
-                        className="text-xs gap-1.5 shadow-xs"
+                        className="h-10 sm:h-9 text-xs gap-1.5 shadow-xs"
                     >
                         {isSubmitting ? (
                             <>

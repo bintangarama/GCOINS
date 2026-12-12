@@ -64,10 +64,15 @@ export function MoneyInput({
                 type="text"
                 inputMode="numeric"
                 disabled={disabled}
+                aria-invalid={Boolean(error) || undefined}
                 value={displayValue}
                 onChange={handleChange}
                 placeholder={placeholder}
-                className={cn('pl-9 font-mono text-sm tracking-wide', error && 'border-destructive focus-visible:ring-destructive', className)}
+                className={cn(
+                    'pl-9 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wide',
+                    error && 'border-destructive focus-visible:ring-destructive',
+                    className
+                )}
             />
         </div>
     );

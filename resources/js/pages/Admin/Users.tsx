@@ -41,8 +41,11 @@ import {
     DataTableRow,
     DataTableCell,
     DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
 } from '@/components/shared/DataTable';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Pagination } from '@/components/shared/Pagination';
 import { PageProps, Role, Store, User } from '@/types/auth';
@@ -199,7 +202,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                 <PageHeader
                     title="Manajemen Pengguna"
                     icon={UsersIcon}
-                    description="Kelola akun karyawan toko, penetapan peran (RBAC), dan reset keamanan PIN"
+                    description="Kelola akun, peran, dan PIN karyawan toko"
                 >
                     <Button onClick={handleOpenCreate} className="shadow-xs gap-2">
                         <UserPlus className="size-4" />
@@ -209,24 +212,42 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
                 {/* Filter and Search Bar */}
                 <Card>
-                    <CardHeader className="pb-3">
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                            <div className="relative w-full sm:w-72">
-                                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-3" />
+                    <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 w-full sm:max-w-sm">
+                            <div className="relative flex-1">
+                                <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                                 <Input
-                                    placeholder="Cari NIK, Nama, Peran... (Tekan Enter)"
+                                    placeholder="Cari NIK, nama, atau peran..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     onKeyDown={handleSearchKeyDown}
-                                    className="pl-9 h-10 text-sm"
+                                    className="pl-9 h-10 sm:h-9 text-base sm:text-xs"
                                 />
                             </div>
-                            <div className="text-xs text-muted-foreground font-medium self-end sm:self-center">
-                                Total Pengguna Terdaftar: <span className="font-bold text-foreground">{users.total}</span>
-                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() =>
+                                    router.get(
+                                        usersRoutes.index.url(),
+                                        { search: search || undefined, per_page: getActivePerPageParam() },
+                                        { preserveState: true }
+                                    )
+                                }
+                                className="h-10 sm:h-9 px-3.5 text-xs shrink-0"
+                            >
+                                Cari
+                            </Button>
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-0">
+                        <div className="text-xs text-muted-foreground font-medium self-end sm:self-center">
+                            Total Pengguna Terdaftar: <span className="font-bold num text-foreground">{users.total}</span>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Desktop Table (>= lg) & Mobile Cards (< lg) */}
+                <div className="flex flex-col gap-3">
+                    <div className="hidden lg:block">
                         <DataTable>
                             <DataTableHead>
                                 <tr>
@@ -255,7 +276,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                         currentDirection={filters?.direction || 'desc'}
                                         onSort={handleSort}
                                     >
-                                        Peran (RBAC)
+                                        Peran
                                     </DataTableHeaderCell>
                                     <DataTableHeaderCell>Toko / Unit</DataTableHeaderCell>
                                     <DataTableHeaderCell>No. HP</DataTableHeaderCell>
@@ -275,9 +296,9 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                 {users.data.length === 0 ? (
                                     <DataTableEmpty
                                         colSpan={7}
-                                        icon={<UsersIcon className="w-10 h-10 text-muted-foreground/40 stroke-1" />}
+                                        icon={<UsersIcon className="size-10 text-muted-foreground/40 stroke-1" />}
                                         message="Tidak ada data pengguna yang ditemukan"
-                                        description={search ? "Coba gunakan kata kunci pencarian yang lain." : "Belum ada data pengguna yang terdaftar."}
+                                        description={search ? 'Coba gunakan kata kunci pencarian yang lain.' : 'Belum ada data pengguna yang terdaftar.'}
                                         action={
                                             search ? (
                                                 <Button
@@ -285,15 +306,16 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                                     size="sm"
                                                     onClick={() => {
                                                         setSearch('');
-                                                        router.get(usersRoutes.index.url());
+                                                        const perPage = getActivePerPageParam();
+                                                        router.get(usersRoutes.index.url(), perPage ? { per_page: perPage } : {});
                                                     }}
-                                                    className="text-xs h-8"
+                                                    className="text-xs h-9"
                                                 >
                                                     Reset Pencarian
                                                 </Button>
                                             ) : (
-                                                <Button size="sm" onClick={handleOpenCreate} className="text-xs h-8 gap-1.5">
-                                                    <UserPlus className="w-3.5 h-3.5" />
+                                                <Button size="sm" onClick={handleOpenCreate} className="text-xs h-9 gap-1.5">
+                                                    <UserPlus className="size-3.5" />
                                                     Tambah Pengguna
                                                 </Button>
                                             )
@@ -324,53 +346,110 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                             <DataTableCell>
                                                 <StatusBadge status={userItem.is_active ? 'ACTIVE' : 'INACTIVE'} />
                                             </DataTableCell>
-                                            <DataTableCell align="right" className="space-x-1 whitespace-nowrap">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => handleOpenEdit(userItem)}
-                                                    className="h-8 px-2 text-muted-foreground hover:text-foreground"
-                                                    title="Edit User"
-                                                >
-                                                    <Edit2 className="w-3.5 h-3.5" />
-                                                </Button>
-
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => handleOpenResetPin(userItem)}
-                                                    className="h-8 px-2 text-primary hover:text-primary/80 hover:bg-primary/10"
-                                                    title="Reset PIN"
-                                                >
-                                                    <KeyRound className="w-3.5 h-3.5" />
-                                                </Button>
-
-                                                {currentUser?.id !== userItem.id && (
+                                            <DataTableCell align="right" className="whitespace-nowrap">
+                                                <div className="inline-flex items-center gap-1">
                                                     <Button
                                                         variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => handleToggleStatus(userItem)}
-                                                        className={`h-8 px-2 ${
-                                                            userItem.is_active
-                                                                ? 'text-destructive hover:bg-destructive/10'
-                                                                : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                                                        }`}
-                                                        title={userItem.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                                        size="icon"
+                                                        onClick={() => handleOpenEdit(userItem)}
+                                                        className="size-8 text-muted-foreground hover:text-foreground"
+                                                        title="Edit Pengguna"
+                                                        aria-label={`Edit ${userItem.name}`}
                                                     >
-                                                        {userItem.is_active ? (
-                                                            <XCircle className="w-3.5 h-3.5" />
-                                                        ) : (
-                                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                                        )}
+                                                        <Edit2 className="size-4" />
                                                     </Button>
-                                                )}
+
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => handleOpenResetPin(userItem)}
+                                                        className="size-8 text-primary hover:bg-primary/10"
+                                                        title="Reset PIN"
+                                                        aria-label={`Reset PIN ${userItem.name}`}
+                                                    >
+                                                        <KeyRound className="size-4" />
+                                                    </Button>
+
+                                                    {currentUser?.id !== userItem.id && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleToggleStatus(userItem)}
+                                                            className={`size-8 ${
+                                                                userItem.is_active
+                                                                    ? 'text-destructive hover:bg-destructive/10'
+                                                                    : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                                            }`}
+                                                            title={userItem.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                                            aria-label={userItem.is_active ? `Nonaktifkan ${userItem.name}` : `Aktifkan ${userItem.name}`}
+                                                        >
+                                                            {userItem.is_active ? (
+                                                                <XCircle className="size-4" />
+                                                            ) : (
+                                                                <CheckCircle2 className="size-4" />
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                </div>
                                             </DataTableCell>
                                         </DataTableRow>
                                     ))
                                 )}
                             </DataTableBody>
                         </DataTable>
+                    </div>
 
+                    {/* Mobile & Tablet Cards (< lg) */}
+                    <div className="lg:hidden">
+                        {users.data.length === 0 ? (
+                            <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center gap-2 shadow-xs">
+                                <UsersIcon className="size-10 text-muted-foreground/40 stroke-1" />
+                                <p className="text-sm font-semibold text-foreground">Tidak ada data pengguna</p>
+                            </div>
+                        ) : (
+                            <DataTableMobileList breakpoint="lg">
+                                {users.data.map((userItem) => (
+                                    <DataTableMobileCard key={userItem.id}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-foreground truncate">{userItem.name}</p>
+                                                <p className="text-xs font-mono text-muted-foreground">{userItem.nik}</p>
+                                            </div>
+                                            <StatusBadge status={userItem.is_active ? 'ACTIVE' : 'INACTIVE'} />
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                            <StatusBadge status={userItem.role} />
+                                            <span>{userItem.store ? `${userItem.store.code} — ${userItem.store.name}` : 'Sistem Pusat'}</span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-border/60">
+                                            <Button variant="outline" size="sm" onClick={() => handleOpenEdit(userItem)} className="h-9 text-xs gap-1">
+                                                <Edit2 className="size-3.5" />
+                                                Edit
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={() => handleOpenResetPin(userItem)} className="h-9 text-xs gap-1 text-primary">
+                                                <KeyRound className="size-3.5" />
+                                                Reset PIN
+                                            </Button>
+                                            {currentUser?.id !== userItem.id && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => handleToggleStatus(userItem)}
+                                                    className={`h-9 text-xs gap-1 ${
+                                                        userItem.is_active ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'
+                                                    }`}
+                                                >
+                                                    {userItem.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </DataTableMobileCard>
+                                ))}
+                            </DataTableMobileList>
+                        )}
+                    </div>
+
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
                         <Pagination
                             links={users.links}
                             currentPage={users.current_page}
@@ -378,9 +457,10 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             from={users.from}
                             to={users.to}
                             total={users.total}
+                            className="border-t-0"
                         />
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
             </div>
 
             {/* Modal Dialog: Create User */}
@@ -388,14 +468,14 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">Tambah Pengguna Baru</DialogTitle>
-                        <DialogDescription className="text-xs text-slate-500">
+                        <DialogDescription className="text-xs text-muted-foreground">
                             Masukkan data karyawan untuk didaftarkan ke sistem toko.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitCreate} className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="nik" className="text-xs font-semibold">
-                                NIK (Nomor Induk Karyawan)
+                                NIK
                             </Label>
                             <Input
                                 id="nik"
@@ -405,7 +485,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                 required
                             />
                             {createForm.errors.nik && (
-                                <p className="text-xs text-red-600">{createForm.errors.nik}</p>
+                                <p className="text-xs text-destructive">{createForm.errors.nik}</p>
                             )}
                         </div>
 
@@ -421,13 +501,13 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                 required
                             />
                             {createForm.errors.name && (
-                                <p className="text-xs text-red-600">{createForm.errors.name}</p>
+                                <p className="text-xs text-destructive">{createForm.errors.name}</p>
                             )}
                         </div>
 
                         <div className="space-y-1.5">
                             <Label htmlFor="role" className="text-xs font-semibold">
-                                Peran (Role)
+                                Peran
                             </Label>
                             <Select
                                 value={createForm.data.role}
@@ -441,7 +521,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                     <SelectItem value="ME">ME (Mechanical & Electrical)</SelectItem>
                                     <SelectItem value="CS">CS (Cleaning Service)</SelectItem>
                                     <SelectItem value="BM">BM (Building Maintenance)</SelectItem>
-                                    <SelectItem value="SAC">SAC (Staff Administrative Clerk)</SelectItem>
+                                    <SelectItem value="SAC">SAC (Kasir Utama / Admin Kas)</SelectItem>
                                     {currentUser?.role !== 'SAC' && (
                                         <>
                                             <SelectItem value="SS">SS (Sales Superintendent)</SelectItem>
@@ -449,18 +529,18 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                         </>
                                     )}
                                     {currentUser?.role === 'SYSTEM_ADMIN' && (
-                                        <SelectItem value="SYSTEM_ADMIN">SYSTEM_ADMIN (Administrator)</SelectItem>
+                                        <SelectItem value="SYSTEM_ADMIN">Administrator Sistem</SelectItem>
                                     )}
                                 </SelectContent>
                             </Select>
                             {createForm.errors.role && (
-                                <p className="text-xs text-red-600">{createForm.errors.role}</p>
+                                <p className="text-xs text-destructive">{createForm.errors.role}</p>
                             )}
                         </div>
 
                         <div className="space-y-1.5">
                             <Label htmlFor="phone" className="text-xs font-semibold">
-                                Nomor WhatsApp / HP
+                                No. HP / WhatsApp
                             </Label>
                             <Input
                                 id="phone"
@@ -472,7 +552,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
                         <div className="space-y-1.5">
                             <Label htmlFor="pin" className="text-xs font-semibold">
-                                PIN Awal (Default: 123456)
+                                PIN Awal
                             </Label>
                             <Input
                                 id="pin"
@@ -483,11 +563,11 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             />
                         </div>
 
-                        <DialogFooter className="pt-2">
+                        <DialogFooter className="gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setCreateDialogOpen(false)}>
                                 Batal
                             </Button>
-                            <Button type="submit" disabled={createForm.processing} className="bg-blue-600 hover:bg-blue-700">
+                            <Button type="submit" disabled={createForm.processing}>
                                 {createForm.processing ? 'Menyimpan...' : 'Simpan Pengguna'}
                             </Button>
                         </DialogFooter>
@@ -500,8 +580,8 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold">Edit Data Pengguna</DialogTitle>
-                        <DialogDescription className="text-xs text-slate-500">
-                            Perbarui informasi karyawan: <span className="font-semibold text-slate-800">{selectedUser?.name}</span> ({selectedUser?.nik})
+                        <DialogDescription className="text-xs text-muted-foreground">
+                            Perbarui informasi karyawan: <span className="font-semibold text-foreground">{selectedUser?.name}</span> ({selectedUser?.nik})
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitEdit} className="space-y-4 py-2">
@@ -516,13 +596,13 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                 required
                             />
                             {editForm.errors.name && (
-                                <p className="text-xs text-red-600">{editForm.errors.name}</p>
+                                <p className="text-xs text-destructive">{editForm.errors.name}</p>
                             )}
                         </div>
 
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-role" className="text-xs font-semibold">
-                                Peran (Role)
+                                Peran
                             </Label>
                             <Select
                                 value={editForm.data.role}
@@ -536,7 +616,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                     <SelectItem value="ME">ME (Mechanical & Electrical)</SelectItem>
                                     <SelectItem value="CS">CS (Cleaning Service)</SelectItem>
                                     <SelectItem value="BM">BM (Building Maintenance)</SelectItem>
-                                    <SelectItem value="SAC">SAC (Staff Administrative Clerk)</SelectItem>
+                                    <SelectItem value="SAC">SAC (Kasir Utama / Admin Kas)</SelectItem>
                                     {currentUser?.role !== 'SAC' && (
                                         <>
                                             <SelectItem value="SS">SS (Sales Superintendent)</SelectItem>
@@ -544,7 +624,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                         </>
                                     )}
                                     {currentUser?.role === 'SYSTEM_ADMIN' && (
-                                        <SelectItem value="SYSTEM_ADMIN">SYSTEM_ADMIN (Administrator)</SelectItem>
+                                        <SelectItem value="SYSTEM_ADMIN">Administrator Sistem</SelectItem>
                                     )}
                                 </SelectContent>
                             </Select>
@@ -552,7 +632,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-phone" className="text-xs font-semibold">
-                                Nomor WhatsApp / HP
+                                No. HP / WhatsApp
                             </Label>
                             <Input
                                 id="edit-phone"
@@ -561,11 +641,11 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             />
                         </div>
 
-                        <DialogFooter className="pt-2">
+                        <DialogFooter className="gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setEditDialogOpen(false)}>
                                 Batal
                             </Button>
-                            <Button type="submit" disabled={editForm.processing} className="bg-blue-600 hover:bg-blue-700">
+                            <Button type="submit" disabled={editForm.processing}>
                                 {editForm.processing ? 'Menyimpan...' : 'Perbarui Data'}
                             </Button>
                         </DialogFooter>
@@ -577,37 +657,39 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
             <Dialog open={resetPinDialogOpen} onOpenChange={setResetPinDialogOpen}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle className="text-lg font-bold flex items-center gap-2 text-blue-600">
+                        <DialogTitle className="text-lg font-bold flex items-center gap-2 text-primary">
                             <KeyRound className="w-5 h-5" />
                             Reset PIN Pengguna
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-slate-500">
-                            Atur ulang PIN keamanan untuk: <span className="font-semibold text-slate-800">{selectedUser?.name}</span> ({selectedUser?.nik})
+                        <DialogDescription className="text-xs text-muted-foreground">
+                            Atur ulang PIN keamanan untuk: <span className="font-semibold text-foreground">{selectedUser?.name}</span> ({selectedUser?.nik})
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submitResetPin} className="space-y-4 py-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="reset-pin" className="text-xs font-semibold">
-                                PIN Baru (Default: 123456)
+                                PIN Baru
                             </Label>
                             <Input
                                 id="reset-pin"
                                 value={resetPinForm.data.pin}
                                 onChange={(e) => resetPinForm.setData('pin', e.target.value)}
                                 placeholder="123456"
+                                inputMode="numeric"
+                                maxLength={6}
                                 className="font-mono tracking-widest text-center text-lg h-12"
                                 required
                             />
                             {resetPinForm.errors.pin && (
-                                <p className="text-xs text-red-600">{resetPinForm.errors.pin}</p>
+                                <p className="text-xs text-destructive">{resetPinForm.errors.pin}</p>
                             )}
                         </div>
 
-                        <DialogFooter className="pt-2">
+                        <DialogFooter className="gap-2 pt-2">
                             <Button type="button" variant="outline" onClick={() => setResetPinDialogOpen(false)}>
                                 Batal
                             </Button>
-                            <Button type="submit" disabled={resetPinForm.processing} className="bg-blue-600 hover:bg-blue-700">
+                            <Button type="submit" disabled={resetPinForm.processing}>
                                 {resetPinForm.processing ? 'Memproses...' : 'Reset PIN'}
                             </Button>
                         </DialogFooter>

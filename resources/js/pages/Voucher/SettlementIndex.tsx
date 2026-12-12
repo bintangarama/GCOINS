@@ -34,7 +34,13 @@ import {
     DataTableRow,
     DataTableCell,
     DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
 } from '@/components/shared/DataTable';
+import { Label } from '@/components/ui/label';
+import { QuickFilterTabs } from '@/components/shared/QuickFilterTabs';
+import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
+import { StatusBadge, getSettlementStatusKey } from '@/components/shared/StatusBadge';
 import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
@@ -107,28 +113,30 @@ export default function SettlementIndexPage({
 
             <div className="space-y-6">
                 <PageHeader
-                    title="Riwayat Rekap Pengeluaran Kas Kecil"
+                    title="Riwayat Rekap Kas Kecil"
                     icon={FileText}
-                    description="Arsip dokumen rekapitulasi pengeluaran kas kecil (KKCL) yang telah diselesaikan"
+                    description="Arsip rekap bon kas kecil (KKCL)"
                 >
-                    <div className="flex items-center gap-2">
-                        <a
-                            href={`/admin/import-export/export/settlements?${new URLSearchParams({
-                                ...(search ? { search } : {}),
-                                ...(dateFrom ? { date_from: dateFrom } : {}),
-                                ...(dateTo ? { date_to: dateTo } : {}),
-                            }).toString()}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors shadow-2xs"
-                        >
-                            <Download className="size-3.5 text-blue-600" />
-                            <span>Ekspor Excel</span>
-                        </a>
-                        <Link href="/vouchers/settlement">
-                            <Button variant="outline" size="sm" className="gap-2 shadow-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 shadow-xs">
+                            <a
+                                href={`/admin/import-export/export/settlements?${new URLSearchParams({
+                                    ...(search ? { search } : {}),
+                                    ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+                                    ...(dateFrom ? { date_from: dateFrom } : {}),
+                                    ...(dateTo ? { date_to: dateTo } : {}),
+                                }).toString()}`}
+                            >
+                                <Download className="size-3.5 text-primary" />
+                                <span>Ekspor Excel</span>
+                            </a>
+                        </Button>
+                        <Button asChild variant="outline" size="sm" className="h-9 gap-2 shadow-xs">
+                            <Link href="/vouchers/settlement">
                                 <ArrowLeft className="size-4" />
                                 Kembali ke Penyelesaian
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                     </div>
                 </PageHeader>
 
@@ -171,167 +179,229 @@ export default function SettlementIndexPage({
                     </div>
                 )}
 
-                {/* Filter Toolbar */}
-                <Card className="border shadow-sm">
-                    <CardContent className="p-4 space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5">
-                            {/* Search */}
-                            <div className="sm:col-span-2 relative">
-                                <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
-                                <Input
-                                    placeholder="Cari nomor rekap invoice (misal: 026/KKCL/...)"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    onKeyDown={handleKeyDown}
-                                    className="pl-9 h-9 text-xs"
-                                />
-                            </div>
+                {/* Quick Status Tabs */}
+                <QuickFilterTabs
+                    value={statusFilter}
+                    onChange={(nextVal) => {
+                        setStatusFilter(nextVal);
+                        router.get(
+                            '/vouchers/settlements',
+                            {
+                                search: search || undefined,
+                                status: nextVal !== 'ALL' ? nextVal : undefined,
+                                date_from: dateFrom || undefined,
+                                date_to: dateTo || undefined,
+                                per_page: getActivePerPageParam(),
+                            },
+                            { preserveState: true }
+                        );
+                    }}
+                    options={[
+                        { value: 'ALL', label: 'Semua Rekap' },
+                        { value: 'SUBMITTED', label: 'Menunggu Cair Pusat', count: pendingSummary.count },
+                        { value: 'SETTLED', label: 'Dana Cair & Selesai' },
+                    ]}
+                />
 
-                            {/* Status Filter */}
-                            <div>
-                                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                    <SelectTrigger className="h-9 text-xs">
-                                        <SelectValue placeholder="Semua Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="ALL" className="text-xs font-medium">Semua Status</SelectItem>
-                                        <SelectItem value="SUBMITTED" className="text-xs">Menunggu Cair Pusat</SelectItem>
-                                        <SelectItem value="SETTLED" className="text-xs">Dana Cair (Selesai)</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Date From */}
-                            <div>
+                {/* Responsive Filter Toolbar */}
+                <ResponsiveFilterBar
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    onSearchSubmit={applyFilters}
+                    searchPlaceholder="Cari nomor rekap (026/KKCL/...)"
+                    activeFilterCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0)}
+                    hasAnyFilter={Boolean(search || statusFilter !== 'ALL' || dateFrom || dateTo)}
+                    onApply={applyFilters}
+                    onReset={() => {
+                        setSearch('');
+                        setStatusFilter('ALL');
+                        setDateFrom('');
+                        setDateTo('');
+                        const perPage = getActivePerPageParam();
+                        router.get('/vouchers/settlements', perPage ? { per_page: perPage } : {});
+                    }}
+                    sheetTitle="Filter Riwayat Rekap"
+                    totalLabel={
+                        <span>
+                            Total <strong className="text-foreground num">{settlements.total}</strong> rekap
+                        </span>
+                    }
+                    mobileFilters={
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="settlement-date-from-m" className="text-xs font-semibold text-foreground">
+                                    Dari Tanggal
+                                </Label>
                                 <Input
+                                    id="settlement-date-from-m"
                                     type="date"
                                     value={dateFrom}
                                     onChange={(e) => setDateFrom(e.target.value)}
-                                    className="h-9 text-xs"
-                                    placeholder="Dari tanggal"
+                                    className="h-10 text-sm"
                                 />
                             </div>
-
-                            {/* Date To */}
-                            <div>
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="settlement-date-to-m" className="text-xs font-semibold text-foreground">
+                                    Sampai Tanggal
+                                </Label>
                                 <Input
+                                    id="settlement-date-to-m"
                                     type="date"
                                     value={dateTo}
                                     onChange={(e) => setDateTo(e.target.value)}
-                                    className="h-9 text-xs"
-                                    placeholder="Sampai tanggal"
+                                    className="h-10 text-sm"
                                 />
                             </div>
                         </div>
+                    }
+                    desktopFilters={
+                        <>
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                                <div className="col-span-2 flex flex-col gap-1">
+                                    <Label htmlFor="settlement-search" className="text-xs font-medium text-muted-foreground">
+                                        Cari Nomor Rekap
+                                    </Label>
+                                    <div className="relative">
+                                        <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                                        <Input
+                                            id="settlement-search"
+                                            placeholder="Cari nomor rekap (026/KKCL/...)"
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                            onKeyDown={handleKeyDown}
+                                            className="pl-9 h-9 text-xs"
+                                        />
+                                    </div>
+                                </div>
 
-                        <div className="flex justify-end gap-2 pt-1">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    setSearch('');
-                                    setStatusFilter('ALL');
-                                    setDateFrom('');
-                                    setDateTo('');
-                                    const perPage = getActivePerPageParam();
-                                    router.get('/vouchers/settlements', perPage ? { per_page: perPage } : {});
-                                }}
-                                className="text-xs h-8"
-                            >
-                                Reset Filter
-                            </Button>
-                            <Button size="sm" onClick={applyFilters} className="text-xs h-8 gap-1.5">
-                                <Search className="w-3.5 h-3.5" />
-                                Terapkan Filter
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                                <div className="flex flex-col gap-1">
+                                    <Label htmlFor="settlement-date-from" className="text-xs font-medium text-muted-foreground">
+                                        Dari Tanggal
+                                    </Label>
+                                    <Input
+                                        id="settlement-date-from"
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
 
-                {/* Table */}
-                <Card className="border shadow-sm overflow-hidden">
-                    <DataTable>
-                        <DataTableHead>
-                            <tr>
-                                <DataTableHeaderCell align="center" className="w-12">No</DataTableHeaderCell>
-                                <DataTableHeaderCell>No. Rekap Invoice</DataTableHeaderCell>
-                                <DataTableHeaderCell>Tanggal Dibuat</DataTableHeaderCell>
-                                <DataTableHeaderCell>Penyusun (SAC)</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center">Jumlah Bon</DataTableHeaderCell>
-                                <DataTableHeaderCell align="right">Total Pengeluaran</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center">Status</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center" className="w-40">Aksi</DataTableHeaderCell>
-                            </tr>
-                        </DataTableHead>
-                        <DataTableBody>
-                            {settlements.data.length === 0 ? (
-                                <DataTableEmpty
-                                    colSpan={8}
-                                    icon={<FileText className="w-10 h-10 text-muted-foreground stroke-1" />}
-                                    message="Belum ada riwayat rekap pengeluaran"
-                                    description="Dokumen rekap pengeluaran kas kecil akan otomatis terbentuk saat SAC melakukan penyelesaian voucher."
-                                    action={
-                                        <Link href="/vouchers/settlement">
-                                            <Button size="sm" className="text-xs h-8 gap-2">
-                                                <Layers className="size-4" />
-                                                Buka Halaman Settlement
+                                <div className="flex flex-col gap-1">
+                                    <Label htmlFor="settlement-date-to" className="text-xs font-medium text-muted-foreground">
+                                        Sampai Tanggal
+                                    </Label>
+                                    <Input
+                                        id="settlement-date-to"
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-1">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setSearch('');
+                                        setStatusFilter('ALL');
+                                        setDateFrom('');
+                                        setDateTo('');
+                                        const perPage = getActivePerPageParam();
+                                        router.get('/vouchers/settlements', perPage ? { per_page: perPage } : {});
+                                    }}
+                                    className="text-xs h-9"
+                                >
+                                    Reset Filter
+                                </Button>
+                                <Button size="sm" onClick={applyFilters} className="text-xs h-9 gap-1.5">
+                                    <Search className="size-3.5" />
+                                    Terapkan Filter
+                                </Button>
+                            </div>
+                        </>
+                    }
+                />
+
+                {/* Single-Border Desktop Table (>= lg) & Mobile Cards (< lg) */}
+                <div className="flex flex-col gap-3">
+                    <div className="hidden lg:block">
+                        <DataTable>
+                            <DataTableHead>
+                                <tr>
+                                    <DataTableHeaderCell align="center" className="w-12">No</DataTableHeaderCell>
+                                    <DataTableHeaderCell>No. Rekap</DataTableHeaderCell>
+                                    <DataTableHeaderCell>Tanggal Dibuat</DataTableHeaderCell>
+                                    <DataTableHeaderCell>Penyusun</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center">Jumlah Bon</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="right">Total Pengeluaran</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center">Status</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center" className="w-44">Aksi</DataTableHeaderCell>
+                                </tr>
+                            </DataTableHead>
+                            <DataTableBody>
+                                {settlements.data.length === 0 ? (
+                                    <DataTableEmpty
+                                        colSpan={8}
+                                        icon={<FileText className="size-10 text-muted-foreground stroke-1" />}
+                                        message="Belum ada riwayat rekap pengeluaran"
+                                        description="Dokumen rekap pengeluaran kas kecil terbentuk saat kasir membuat rekap bon."
+                                        action={
+                                            <Button asChild size="sm" className="text-xs h-9 gap-2">
+                                                <Link href="/vouchers/settlement">
+                                                    <Layers className="size-4" />
+                                                    Buka Penyelesaian Bon
+                                                </Link>
                                             </Button>
-                                        </Link>
-                                    }
-                                />
-                            ) : (
-                                settlements.data.map((item, idx) => (
-                                    <DataTableRow key={item.id}>
-                                        <DataTableCell align="center" className="text-muted-foreground">
-                                            {(settlements.current_page - 1) * settlements.per_page + idx + 1}
-                                        </DataTableCell>
-                                        <DataTableCell className="font-mono font-semibold text-primary">
-                                            <Link
-                                                href={`/vouchers/settlements/${item.id}`}
-                                                className="hover:underline"
-                                            >
-                                                {item.settlement_number}
-                                            </Link>
-                                        </DataTableCell>
-                                        <DataTableCell className="text-muted-foreground whitespace-nowrap">
-                                            {item.created_at
-                                                ? new Date(item.created_at).toLocaleDateString('id-ID', {
-                                                      day: '2-digit',
-                                                      month: 'short',
-                                                      year: 'numeric',
-                                                      hour: '2-digit',
-                                                      minute: '2-digit',
-                                                  })
-                                                : '-'}
-                                        </DataTableCell>
-                                        <DataTableCell>
-                                            <div className="font-medium text-foreground">
-                                                {item.settled_by?.name || '-'}
-                                            </div>
-                                            <div className="text-[10px] text-muted-foreground font-mono">
-                                                {item.settled_by?.nik}
-                                            </div>
-                                        </DataTableCell>
-                                        <DataTableCell align="center" mono className="font-semibold">
-                                            {item.vouchers_count ?? item.vouchers?.length ?? 0} Transaksi
-                                        </DataTableCell>
-                                        <DataTableCell align="right" mono className="font-bold text-foreground">
-                                            {formatMoney(item.total_amount_cents)}
-                                        </DataTableCell>
-                                        <DataTableCell align="center" className="whitespace-nowrap">
-                                            {item.status === 'SUBMITTED' ? (
-                                                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 gap-1 font-medium text-[10px]">
-                                                    <Clock className="size-3" />
-                                                    Menunggu Cair
-                                                </Badge>
-                                            ) : (
+                                        }
+                                    />
+                                ) : (
+                                    settlements.data.map((item, idx) => (
+                                        <DataTableRow key={item.id}>
+                                            <DataTableCell align="center" className="text-muted-foreground">
+                                                {(settlements.current_page - 1) * settlements.per_page + idx + 1}
+                                            </DataTableCell>
+                                            <DataTableCell className="font-mono font-semibold text-primary">
+                                                <Link
+                                                    href={`/vouchers/settlements/${item.id}`}
+                                                    className="hover:underline"
+                                                >
+                                                    {item.settlement_number}
+                                                </Link>
+                                            </DataTableCell>
+                                            <DataTableCell className="text-muted-foreground whitespace-nowrap">
+                                                {item.created_at
+                                                    ? new Date(item.created_at).toLocaleDateString('id-ID', {
+                                                          day: '2-digit',
+                                                          month: 'short',
+                                                          year: 'numeric',
+                                                          hour: '2-digit',
+                                                          minute: '2-digit',
+                                                      })
+                                                    : '-'}
+                                            </DataTableCell>
+                                            <DataTableCell>
+                                                <div className="font-medium text-foreground">
+                                                    {item.settled_by?.name || '-'}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground font-mono">
+                                                    {item.settled_by?.nik}
+                                                </div>
+                                            </DataTableCell>
+                                            <DataTableCell align="center" mono className="font-semibold">
+                                                {item.vouchers_count ?? item.vouchers?.length ?? 0} Bon
+                                            </DataTableCell>
+                                            <DataTableCell align="right" mono className="font-bold text-foreground">
+                                                {formatMoney(item.total_amount_cents)}
+                                            </DataTableCell>
+                                            <DataTableCell align="center" className="whitespace-nowrap">
                                                 <div className="flex flex-col items-center gap-0.5">
-                                                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 gap-1 font-medium text-[10px]">
-                                                        <CheckCircle2 className="size-3" />
-                                                        Dana Cair
-                                                    </Badge>
-                                                    {item.reimbursed_at && (
-                                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                                    <StatusBadge status={getSettlementStatusKey(item.status)} />
+                                                    {item.status !== 'SUBMITTED' && item.reimbursed_at && (
+                                                        <span className="text-[11px] text-muted-foreground font-mono">
                                                             {new Date(item.reimbursed_at).toLocaleDateString('id-ID', {
                                                                 day: '2-digit',
                                                                 month: 'short',
@@ -339,65 +409,149 @@ export default function SettlementIndexPage({
                                                         </span>
                                                     )}
                                                 </div>
-                                            )}
-                                        </DataTableCell>
-                                        <DataTableCell align="center" className="whitespace-nowrap">
-                                            <div className="flex items-center justify-center gap-1.5">
+                                            </DataTableCell>
+                                            <DataTableCell align="center" className="whitespace-nowrap">
+                                                <div className="flex items-center justify-center gap-1.5">
+                                                    {canConfirmReimbursement && item.status === 'SUBMITTED' && (
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() => setConfirmTarget(item)}
+                                                            className="h-8 text-xs gap-1 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                            title="Konfirmasi Dana Pengganti Sudah Cair dari Pusat"
+                                                        >
+                                                            <CheckCircle2 className="size-3.5" />
+                                                            Cair
+                                                        </Button>
+                                                    )}
+                                                    <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1 px-2.5">
+                                                        <Link href={`/vouchers/settlements/${item.id}`}>
+                                                            <Eye className="size-3.5" />
+                                                            Lihat
+                                                        </Link>
+                                                    </Button>
+                                                    <Button asChild variant="ghost" size="icon" className="size-8 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                                                        <a
+                                                            href={`/vouchers/settlements/${item.id}/export-excel`}
+                                                            title="Ekspor Excel"
+                                                            aria-label={`Ekspor Excel ${item.settlement_number}`}
+                                                            download
+                                                        >
+                                                            <FileSpreadsheet className="size-4" />
+                                                        </a>
+                                                    </Button>
+                                                    {canCancel && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => setCancelTarget(item)}
+                                                            className="size-8 text-destructive/75 hover:text-destructive hover:bg-destructive/10"
+                                                            title="Batalkan Rekapitulasi"
+                                                            aria-label={`Batalkan ${item.settlement_number}`}
+                                                        >
+                                                            <RotateCcw className="size-4" />
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </DataTableCell>
+                                        </DataTableRow>
+                                    ))
+                                )}
+                            </DataTableBody>
+                        </DataTable>
+                    </div>
+
+                    {/* Mobile & Tablet Cards (< lg) */}
+                    <div className="lg:hidden">
+                        {settlements.data.length === 0 ? (
+                            <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center gap-2 shadow-xs">
+                                <FileText className="size-10 text-muted-foreground stroke-1" />
+                                <p className="text-sm font-semibold text-foreground">Belum ada riwayat rekap pengeluaran</p>
+                                <Button asChild size="sm" className="text-xs h-10 mt-2 gap-1.5">
+                                    <Link href="/vouchers/settlement">
+                                        <Layers className="size-4" />
+                                        Buka Penyelesaian Bon
+                                    </Link>
+                                </Button>
+                            </div>
+                        ) : (
+                            <DataTableMobileList breakpoint="lg">
+                                {settlements.data.map((item) => (
+                                    <DataTableMobileCard key={item.id}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <Link
+                                                href={`/vouchers/settlements/${item.id}`}
+                                                className="font-mono font-semibold text-xs text-primary hover:underline"
+                                            >
+                                                {item.settlement_number}
+                                            </Link>
+                                            <StatusBadge status={getSettlementStatusKey(item.status)} />
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                            <span className="font-medium text-foreground">{item.settled_by?.name || '-'}</span>
+                                            <span>{item.vouchers_count ?? item.vouchers?.length ?? 0} Bon</span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                                            <span className="num font-bold text-sm text-foreground">
+                                                {formatMoney(item.total_amount_cents)}
+                                            </span>
+                                            <div className="flex flex-wrap items-center gap-1.5">
                                                 {canConfirmReimbursement && item.status === 'SUBMITTED' && (
                                                     <Button
                                                         size="sm"
                                                         onClick={() => setConfirmTarget(item)}
-                                                        className="h-7 text-xs gap-1 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                        title="Konfirmasi Dana Pengganti Sudah Cair dari Pusat"
+                                                        className="h-9 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                                                     >
-                                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                                        Cair
+                                                        <CheckCircle2 className="size-3.5" />
+                                                        Konfirmasi Cair
                                                     </Button>
                                                 )}
-                                                <Link href={`/vouchers/settlements/${item.id}`}>
-                                                    <Button variant="outline" size="sm" className="h-7 text-xs gap-1 px-2.5">
-                                                        <Eye className="w-3.5 h-3.5" />
-                                                        Lihat
-                                                    </Button>
-                                                </Link>
-                                                <Button asChild variant="ghost" size="sm" className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                                                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1">
+                                                    <Link href={`/vouchers/settlements/${item.id}`}>
+                                                        <Eye className="size-3.5" />
+                                                        Detail
+                                                    </Link>
+                                                </Button>
+                                                <Button asChild variant="outline" size="icon" className="size-9 text-emerald-600 dark:text-emerald-400">
                                                     <a
                                                         href={`/vouchers/settlements/${item.id}/export-excel`}
-                                                        title="Download Excel Matriks"
+                                                        aria-label={`Ekspor Excel ${item.settlement_number}`}
                                                         download
                                                     >
-                                                        <FileSpreadsheet className="w-4 h-4" />
+                                                        <FileSpreadsheet className="size-4" />
                                                     </a>
                                                 </Button>
                                                 {canCancel && (
                                                     <Button
-                                                        variant="ghost"
-                                                        size="sm"
+                                                        variant="outline"
+                                                        size="icon"
                                                         onClick={() => setCancelTarget(item)}
-                                                        className="h-7 w-7 p-0 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
-                                                        title="Batalkan Rekapitulasi"
+                                                        aria-label={`Batalkan ${item.settlement_number}`}
+                                                        className="size-9 text-destructive"
                                                     >
-                                                        <RotateCcw className="w-3.5 h-3.5" />
+                                                        <RotateCcw className="size-4" />
                                                     </Button>
                                                 )}
                                             </div>
-                                        </DataTableCell>
-                                    </DataTableRow>
-                                ))
-                            )}
-                        </DataTableBody>
-                    </DataTable>
+                                        </div>
+                                    </DataTableMobileCard>
+                                ))}
+                            </DataTableMobileList>
+                        )}
+                    </div>
 
                     {/* Pagination */}
-                    <Pagination
-                        currentPage={settlements.current_page}
-                        lastPage={settlements.last_page}
-                        from={settlements.from}
-                        to={settlements.to}
-                        total={settlements.total}
-                        links={settlements.links}
-                    />
-                </Card>
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
+                        <Pagination
+                            currentPage={settlements.current_page}
+                            lastPage={settlements.last_page}
+                            from={settlements.from}
+                            to={settlements.to}
+                            total={settlements.total}
+                            links={settlements.links}
+                            className="border-t-0"
+                        />
+                    </div>
+                </div>
             </div>
 
             <CancelSettlementDialog

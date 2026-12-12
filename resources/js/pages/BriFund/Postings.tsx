@@ -5,7 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getBriCategoryLabel } from '@/components/shared/StatusBadge';
+import { Badge } from '@/components/ui/badge';
+import { QuickFilterTabs } from '@/components/shared/QuickFilterTabs';
+import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
 import { PageHeader } from '@/components/shared/PageHeader';
 import {
     DataTable,
@@ -141,10 +144,10 @@ export default function BriFundPostings({
         <AppLayout title="Riwayat Mutasi Dana BRI">
             <Head title="Riwayat Mutasi Dana BRI" />
 
-            <div className="flex flex-col gap-6 max-w-7xl">
+            <div className="flex flex-col gap-5 max-w-7xl mx-auto">
                 <PageHeader
                     title="Riwayat Mutasi Dana BRI"
-                    description="Catatan seluruh transaksi dana masuk dan penarikan pada rekening BRI toko"
+                    description="Daftar dana masuk dan keluar rekening BRI"
                     icon={Building2}
                 >
                     <Button asChild variant="outline" size="sm">
@@ -175,142 +178,211 @@ export default function BriFundPostings({
                     </Button>
                 </PageHeader>
 
-                {/* Filter Bar */}
-                <Card className="border-border shadow-sm">
-                    <CardHeader className="pb-3 pt-4 px-4 sm:px-6">
-                        <div className="flex items-center justify-between">
-                            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                                <Filter className="h-4 w-4 text-primary" />
-                                Filter Riwayat Mutasi
-                            </CardTitle>
-                            {(search || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={handleReset}
-                                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                                >
-                                    <X className="h-3.5 w-3.5 mr-1" />
-                                    Reset Filter
-                                </Button>
-                            )}
-                        </div>
-                    </CardHeader>
-                    <CardContent className="px-4 sm:px-6 pb-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-                            {/* Search */}
-                            <div className="lg:col-span-2">
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Pencarian</label>
-                                <div className="relative">
-                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                                    <Input
-                                        placeholder="Cari entitas / keperluan..."
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        onKeyDown={(e) => e.key === 'Enter' && handleFilter()}
-                                        className="pl-8 h-9 text-xs"
-                                    />
-                                </div>
-                            </div>
+                {/* Quick Type Filter Tabs */}
+                <QuickFilterTabs
+                    value={type}
+                    onChange={(val) => {
+                        setType(val);
+                        handleFilter({ type: val !== 'all' ? val : '' });
+                    }}
+                    options={[
+                        { value: 'all', label: 'Semua Mutasi' },
+                        { value: 'INFLOW', label: 'Dana Masuk' },
+                        { value: 'OUTFLOW', label: 'Dana Keluar' },
+                    ]}
+                />
 
-                            {/* Category */}
-                            <div>
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Kategori</label>
-                                <Select
-                                    value={category}
-                                    onValueChange={(val) => {
-                                        setCategory(val);
-                                        handleFilter({ category: val !== 'all' ? val : '' });
-                                    }}
-                                >
-                                    <SelectTrigger className="h-9 text-xs">
+                {/* Responsive Filter Bar */}
+                <ResponsiveFilterBar
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    onSearchSubmit={() => handleFilter()}
+                    searchPlaceholder="Cari rekanan atau keperluan..."
+                    activeFilterCount={
+                        (category !== 'all' ? 1 : 0) +
+                        (status !== 'all' ? 1 : 0) +
+                        (dateFrom ? 1 : 0) +
+                        (dateTo ? 1 : 0)
+                    }
+                    hasAnyFilter={Boolean(
+                        search ||
+                            category !== 'all' ||
+                            entityName !== 'all' ||
+                            type !== 'all' ||
+                            status !== 'all' ||
+                            dateFrom ||
+                            dateTo
+                    )}
+                    onApply={() => handleFilter()}
+                    onReset={handleReset}
+                    sheetTitle="Filter Mutasi BRI"
+                    totalLabel={
+                        <span>
+                            Total <strong className="text-foreground num">{postings.total}</strong> mutasi
+                        </span>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-semibold text-foreground">Kategori</label>
+                                <Select value={category} onValueChange={setCategory}>
+                                    <SelectTrigger className="w-full h-10 text-base">
                                         <SelectValue placeholder="Semua Kategori" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Semua Kategori</SelectItem>
                                         {categories.map((c) => (
-                                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                                            <SelectItem key={c} value={c}>{getBriCategoryLabel(c)}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </div>
 
-                            {/* Type */}
-                            <div>
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Tipe</label>
-                                <Select
-                                    value={type}
-                                    onValueChange={(val) => {
-                                        setType(val);
-                                        handleFilter({ type: val !== 'all' ? val : '' });
-                                    }}
-                                >
-                                    <SelectTrigger className="h-9 text-xs">
-                                        <SelectValue placeholder="Semua Tipe" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">Semua Tipe</SelectItem>
-                                        <SelectItem value="INFLOW">INFLOW (Masuk)</SelectItem>
-                                        <SelectItem value="OUTFLOW">OUTFLOW (Keluar)</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Status */}
-                            <div>
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Status</label>
-                                <Select
-                                    value={status}
-                                    onValueChange={(val) => {
-                                        setStatus(val);
-                                        handleFilter({ status: val !== 'all' ? val : '' });
-                                    }}
-                                >
-                                    <SelectTrigger className="h-9 text-xs">
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-semibold text-foreground">Status</label>
+                                <Select value={status} onValueChange={setStatus}>
+                                    <SelectTrigger className="w-full h-10 text-base">
                                         <SelectValue placeholder="Semua Status" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">Semua Status</SelectItem>
-                                        <SelectItem value="APPROVED">APPROVED</SelectItem>
-                                        <SelectItem value="PENDING_SS">PENDING_SS</SelectItem>
-                                        <SelectItem value="REJECTED">REJECTED</SelectItem>
+                                        <SelectItem value="APPROVED">Disetujui</SelectItem>
+                                        <SelectItem value="PENDING_SS">Menunggu Persetujuan</SelectItem>
+                                        <SelectItem value="REJECTED">Ditolak</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
 
-                            {/* Date From */}
-                            <div>
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Dari Tanggal</label>
-                                <Input
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(e) => {
-                                        setDateFrom(e.target.value);
-                                        handleFilter({ date_from: e.target.value });
-                                    }}
-                                    className="h-9 text-xs"
-                                />
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Dari Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Sampai Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
                             </div>
-
-                            {/* Date To */}
-                            <div>
-                                <label className="text-[11px] font-medium text-muted-foreground block mb-1">Sampai Tanggal</label>
-                                <Input
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(e) => {
-                                        setDateTo(e.target.value);
-                                        handleFilter({ date_to: e.target.value });
-                                    }}
-                                    className="h-9 text-xs"
-                                />
+                        </>
+                    }
+                    desktopFilters={
+                        <>
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                    <Filter className="size-3.5 text-primary" />
+                                    Filter Mutasi
+                                </span>
+                                {(search || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={handleReset}
+                                        className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                    >
+                                        <X className="size-3.5 mr-1" />
+                                        Reset Filter
+                                    </Button>
+                                )}
                             </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                                <div className="col-span-2">
+                                    <label className="text-xs font-medium text-muted-foreground block mb-1">Pencarian</label>
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                                        <Input
+                                            placeholder="Cari rekanan / keperluan..."
+                                            value={search}
+                                            onChange={(e) => setSearch(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleFilter()}
+                                            className="pl-9 h-9 text-xs"
+                                        />
+                                    </div>
+                                </div>
 
-                {/* Postings Table */}
-                <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+                                <div>
+                                    <label className="text-xs font-medium text-muted-foreground block mb-1">Kategori</label>
+                                    <Select
+                                        value={category}
+                                        onValueChange={(val) => {
+                                            setCategory(val);
+                                            handleFilter({ category: val !== 'all' ? val : '' });
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-full h-9 text-xs">
+                                            <SelectValue placeholder="Semua Kategori" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">Semua Kategori</SelectItem>
+                                            {categories.map((c) => (
+                                                <SelectItem key={c} value={c}>{getBriCategoryLabel(c)}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div>
+                                    <label className="text-xs font-medium text-muted-foreground block mb-1">Status</label>
+                                    <Select
+                                        value={status}
+                                        onValueChange={(val) => {
+                                            setStatus(val);
+                                            handleFilter({ status: val !== 'all' ? val : '' });
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-full h-9 text-xs">
+                                            <SelectValue placeholder="Semua Status" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">Semua Status</SelectItem>
+                                            <SelectItem value="APPROVED">Disetujui</SelectItem>
+                                            <SelectItem value="PENDING_SS">Menunggu Persetujuan</SelectItem>
+                                            <SelectItem value="REJECTED">Ditolak</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div>
+                                    <label className="text-xs font-medium text-muted-foreground block mb-1">Dari Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => {
+                                            setDateFrom(e.target.value);
+                                            handleFilter({ date_from: e.target.value });
+                                        }}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="text-xs font-medium text-muted-foreground block mb-1">Sampai Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => {
+                                            setDateTo(e.target.value);
+                                            handleFilter({ date_to: e.target.value });
+                                        }}
+                                        className="h-9 text-xs"
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    }
+                />
+
+                {/* Postings Table — Single-border container */}
+                <div className="flex flex-col gap-3">
                     {/* Desktop View */}
                     <div className="hidden md:block">
                         <DataTable>
@@ -410,18 +482,18 @@ export default function BriFundPostings({
                                             <DataTableCell className="whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     {item.type === 'INFLOW' ? (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                            <ArrowDownLeft className="h-3 w-3" />
-                                                            INFLOW
-                                                        </span>
+                                                        <Badge variant="outline" className="gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                                                            <ArrowDownLeft className="size-3" />
+                                                            Dana Masuk
+                                                        </Badge>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                                            <ArrowUpRight className="h-3 w-3" />
-                                                            OUTFLOW
-                                                        </span>
+                                                        <Badge variant="outline" className="gap-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                                            <ArrowUpRight className="size-3" />
+                                                            Dana Keluar
+                                                        </Badge>
                                                     )}
-                                                    <span className="font-mono text-[10px] text-muted-foreground px-1 py-0.5 rounded bg-muted">
-                                                        {item.category}
+                                                    <span className="text-[11px] font-medium text-muted-foreground px-1.5 py-0.5 rounded bg-muted">
+                                                        {getBriCategoryLabel(item.category)}
                                                     </span>
                                                 </div>
                                             </DataTableCell>
@@ -513,18 +585,18 @@ export default function BriFundPostings({
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-1.5">
                                                 {item.type === 'INFLOW' ? (
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                        <ArrowDownLeft className="h-3 w-3" />
-                                                        INFLOW
-                                                    </span>
+                                                    <Badge variant="outline" className="gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                                                        <ArrowDownLeft className="size-3" />
+                                                        Dana Masuk
+                                                    </Badge>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                                        <ArrowUpRight className="h-3 w-3" />
-                                                        OUTFLOW
-                                                    </span>
+                                                    <Badge variant="outline" className="gap-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                                        <ArrowUpRight className="size-3" />
+                                                        Dana Keluar
+                                                    </Badge>
                                                 )}
-                                                <span className="font-mono text-[10px] text-muted-foreground px-1 py-0.5 rounded bg-muted">
-                                                    {item.category}
+                                                <span className="text-[11px] font-medium text-muted-foreground px-1.5 py-0.5 rounded bg-muted">
+                                                    {getBriCategoryLabel(item.category)}
                                                 </span>
                                             </div>
                                             <StatusBadge status={item.status} />
@@ -567,14 +639,17 @@ export default function BriFundPostings({
                     </div>
 
                     {/* Standardized Responsive Pagination */}
-                    <Pagination
-                        links={postings.links}
-                        currentPage={postings.current_page}
-                        lastPage={postings.last_page}
-                        from={postings.from}
-                        to={postings.to}
-                        total={postings.total}
-                    />
+                    <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+                        <Pagination
+                            links={postings.links}
+                            currentPage={postings.current_page}
+                            lastPage={postings.last_page}
+                            from={postings.from}
+                            to={postings.to}
+                            total={postings.total}
+                            className="border-t-0"
+                        />
+                    </div>
                 </div>
             </div>
 

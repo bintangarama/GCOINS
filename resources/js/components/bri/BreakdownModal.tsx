@@ -74,33 +74,33 @@ export function BreakdownModal({
         <Dialog>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button variant="outline" size="sm" className="gap-2">
-                        <Layers className="h-4 w-4" />
-                        Breakdown Alokasi
+                    <Button variant="outline" size="sm" className="h-9 gap-2">
+                        <Layers className="size-4" />
+                        Rincian Alokasi
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-full max-h-[90vh] flex flex-col p-6 gap-0 overflow-hidden">
+            <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[calc(100%-1.5rem)] max-h-[90vh] flex flex-col p-4 sm:p-6 gap-0 overflow-hidden">
                 <DialogHeader className="pb-4 border-b shrink-0 pr-8">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                <Building2 className="h-5 w-5" />
+                            <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                <Building2 className="size-5" />
                             </div>
                             <div>
-                                <DialogTitle className="text-lg font-bold text-foreground">
-                                    Breakdown Alokasi Dana BRI
+                                <DialogTitle className="text-base sm:text-lg font-bold text-foreground">
+                                    Rincian Alokasi Dana BRI
                                 </DialogTitle>
                                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                                    Rincian saldo berjalan per kategori dan entitas / mitra kerja
+                                    Saldo berjalan per kategori dan rekanan / mitra kerja
                                 </DialogDescription>
                             </div>
                         </div>
-                        <div className="flex flex-col items-start sm:items-end justify-center px-4 py-2 rounded-lg bg-muted/60 border border-border/80 shrink-0">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        <div className="flex flex-col items-start sm:items-end justify-center px-3.5 py-2 rounded-lg bg-muted/60 border border-border/80 shrink-0">
+                            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                                 {selectedCategory === 'ALL' ? 'Total Seluruh Alokasi' : `Total ${selectedCategory}`}
                             </span>
-                            <span className="text-lg font-bold font-mono text-foreground leading-tight">
+                            <span className="text-lg font-bold font-mono num text-foreground leading-tight">
                                 {formatMoney(categoryTotal)}
                             </span>
                         </div>
@@ -162,118 +162,165 @@ export function BreakdownModal({
                     </div>
                 </div>
 
-                {/* Entities Table */}
-                <div className="flex-1 overflow-auto rounded-lg border border-border bg-card shadow-2xs min-h-0">
-                    <DataTable>
-                        <DataTableHead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-border">
-                            <tr>
-                                <DataTableHeaderCell className="w-[26%]">Nama Entitas / Mitra</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center" className="w-[10%]">Kategori</DataTableHeaderCell>
-                                <DataTableHeaderCell align="right" className="w-[14%]">Total Masuk</DataTableHeaderCell>
-                                <DataTableHeaderCell align="right" className="w-[14%]">Total Keluar</DataTableHeaderCell>
-                                <DataTableHeaderCell align="right" className="w-[14%]">Saldo Berjalan</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center" className="w-[22%]">Aksi</DataTableHeaderCell>
-                            </tr>
-                        </DataTableHead>
-                        <DataTableBody>
-                            {filteredEntities.length === 0 ? (
-                                <DataTableEmpty
-                                    colSpan={6}
-                                    message="Tidak ada entitas yang ditemukan"
-                                    description={
-                                        searchQuery
-                                            ? `Tidak ada hasil pencarian untuk "${searchQuery}" pada kategori ${selectedCategory}.`
-                                            : `Belum ada data entitas untuk kategori ${selectedCategory}.`
-                                    }
-                                />
-                            ) : (
-                                filteredEntities.map((item, idx) => (
-                                    <DataTableRow key={idx}>
-                                        <DataTableCell>
-                                            <div>
-                                                <span className="font-semibold text-foreground text-xs block">
-                                                    {item.entity_name}
+                {/* Entities Desktop Table (>= md) & Mobile Card List (< md) */}
+                <div className="flex-1 overflow-y-auto min-h-0">
+                    <div className="hidden md:block">
+                        <DataTable>
+                            <DataTableHead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs border-b border-border">
+                                <tr>
+                                    <DataTableHeaderCell className="w-[26%]">Nama Entitas / Mitra</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center" className="w-[10%]">Kategori</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="right" className="w-[14%]">Total Masuk</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="right" className="w-[14%]">Total Keluar</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="right" className="w-[14%]">Saldo Berjalan</DataTableHeaderCell>
+                                    <DataTableHeaderCell align="center" className="w-[22%]">Aksi</DataTableHeaderCell>
+                                </tr>
+                            </DataTableHead>
+                            <DataTableBody>
+                                {filteredEntities.length === 0 ? (
+                                    <DataTableEmpty
+                                        colSpan={6}
+                                        message="Tidak ada entitas yang ditemukan"
+                                        description={
+                                            searchQuery
+                                                ? `Tidak ada hasil pencarian untuk "${searchQuery}" pada kategori ${selectedCategory}.`
+                                                : `Belum ada data entitas untuk kategori ${selectedCategory}.`
+                                        }
+                                    />
+                                ) : (
+                                    filteredEntities.map((item) => (
+                                        <DataTableRow key={`${item.entity_name}-${item.category}`}>
+                                            <DataTableCell>
+                                                <div>
+                                                    <span className="font-semibold text-foreground text-xs block">
+                                                        {item.entity_name}
+                                                    </span>
+                                                    {item.custom_category_name && (
+                                                        <span className="text-xs text-muted-foreground block">
+                                                            {item.custom_category_name}
+                                                        </span>
+                                                    )}
+                                                    <span className="text-[11px] text-muted-foreground font-mono block">
+                                                        {item.postings_count} mutasi tercatat
+                                                    </span>
+                                                </div>
+                                            </DataTableCell>
+                                            <DataTableCell align="center">
+                                                <Badge variant="outline" className="text-xs">
+                                                    {item.category}
+                                                </Badge>
+                                            </DataTableCell>
+                                            <DataTableCell align="right" mono className="text-emerald-600 dark:text-emerald-400">
+                                                <span className="inline-flex items-center gap-1 font-medium">
+                                                    <ArrowDownLeft className="size-3" />
+                                                    {formatMoney(item.inflow_total_cents)}
                                                 </span>
-                                                {item.custom_category_name && (
-                                                    <span className="text-[11px] text-muted-foreground block">
-                                                        {item.custom_category_name}
+                                            </DataTableCell>
+                                            <DataTableCell align="right" mono className="text-amber-600 dark:text-amber-400">
+                                                <span className="inline-flex items-center gap-1 font-medium">
+                                                    <ArrowUpRight className="size-3" />
+                                                    {formatMoney(item.outflow_total_cents)}
+                                                </span>
+                                            </DataTableCell>
+                                            <DataTableCell align="right" mono>
+                                                <div className="font-bold text-foreground">
+                                                    {formatMoney(item.running_balance_cents)}
+                                                </div>
+                                                {item.pending_outflow_cents > 0 && (
+                                                    <span className="text-[11px] text-amber-600 dark:text-amber-400 font-mono block">
+                                                        Menunggu: {formatMoney(item.pending_outflow_cents)}
                                                     </span>
                                                 )}
-                                                <span className="text-[10px] text-muted-foreground font-mono block">
-                                                    {item.postings_count} mutasi tercatat
-                                                </span>
-                                            </div>
-                                        </DataTableCell>
-                                        <DataTableCell align="center">
-                                            <Badge variant="outline" className="font-mono text-[10px]">
-                                                {item.category}
-                                            </Badge>
-                                        </DataTableCell>
-                                        <DataTableCell align="right" mono className="text-emerald-600 dark:text-emerald-400">
-                                            <span className="inline-flex items-center gap-1 font-medium">
-                                                <ArrowDownLeft className="size-3" />
-                                                {formatMoney(item.inflow_total_cents)}
-                                            </span>
-                                        </DataTableCell>
-                                        <DataTableCell align="right" mono className="text-amber-600 dark:text-amber-400">
-                                            <span className="inline-flex items-center gap-1 font-medium">
-                                                <ArrowUpRight className="size-3" />
-                                                {formatMoney(item.outflow_total_cents)}
-                                            </span>
-                                        </DataTableCell>
-                                        <DataTableCell align="right" mono>
-                                            <div className="font-bold text-foreground">
-                                                {formatMoney(item.running_balance_cents)}
-                                            </div>
-                                            {item.pending_outflow_cents > 0 && (
-                                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono block">
-                                                    Pending: {formatMoney(item.pending_outflow_cents)}
-                                                </span>
-                                            )}
-                                        </DataTableCell>
-                                        <DataTableCell align="center">
-                                            <div className="inline-flex items-center justify-center gap-1">
-                                                <Link
-                                                    href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}
-                                                >
+                                            </DataTableCell>
+                                            <DataTableCell align="center">
+                                                <div className="inline-flex items-center justify-center gap-1">
                                                     <Button
+                                                        asChild
                                                         variant="outline"
                                                         size="sm"
-                                                        className="h-7 px-2 text-[11px] gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
+                                                        className="h-8 px-2 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
                                                     >
-                                                        <ArrowDownLeft className="size-3" />
-                                                        Masuk
+                                                        <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                            <ArrowDownLeft className="size-3" />
+                                                            Masuk
+                                                        </Link>
                                                     </Button>
-                                                </Link>
-                                                {item.running_balance_cents > 0 && (
-                                                    <Link
-                                                        href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}
-                                                    >
+                                                    {item.running_balance_cents > 0 && (
                                                         <Button
+                                                            asChild
                                                             variant="outline"
                                                             size="sm"
-                                                            className="h-7 px-2 text-[11px] gap-1 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+                                                            className="h-8 px-2 text-xs gap-1 border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
                                                         >
-                                                            <ArrowUpRight className="size-3" />
-                                                            Tarik
+                                                            <Link href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                                <ArrowUpRight className="size-3" />
+                                                                Tarik
+                                                            </Link>
                                                         </Button>
-                                                    </Link>
-                                                )}
-                                                <Link
-                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
-                                                >
-                                                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary">
-                                                        Rincian
-                                                        <ChevronRight className="size-3" />
+                                                    )}
+                                                    <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-xs gap-1 text-primary">
+                                                        <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}>
+                                                            Rincian
+                                                            <ChevronRight className="size-3" />
+                                                        </Link>
                                                     </Button>
+                                                </div>
+                                            </DataTableCell>
+                                        </DataTableRow>
+                                    ))
+                                )}
+                            </DataTableBody>
+                        </DataTable>
+                    </div>
+
+                    {/* Mobile Cards (< md) */}
+                    <div className="md:hidden flex flex-col gap-2.5">
+                        {filteredEntities.length === 0 ? (
+                            <div className="rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
+                                Tidak ada entitas yang ditemukan.
+                            </div>
+                        ) : (
+                            filteredEntities.map((item) => (
+                                <div key={`${item.entity_name}-${item.category}`} className="rounded-xl border border-border bg-card p-3.5 flex flex-col gap-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-bold text-foreground truncate">{item.entity_name}</p>
+                                            <p className="text-[11px] text-muted-foreground">{item.postings_count} mutasi tercatat</p>
+                                        </div>
+                                        <Badge variant="outline" className="text-xs shrink-0">{item.category}</Badge>
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                                        <div>
+                                            <span className="text-[11px] text-muted-foreground block">Saldo Berjalan</span>
+                                            <span className="num font-bold text-sm text-foreground">{formatMoney(item.running_balance_cents)}</span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
+                                                <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                    <ArrowDownLeft className="size-3.5" />
+                                                    Masuk
                                                 </Link>
-                                            </div>
-                                        </DataTableCell>
-                                    </DataTableRow>
-                                ))
-                            )}
-                        </DataTableBody>
-                    </DataTable>
+                                            </Button>
+                                            {item.running_balance_cents > 0 && (
+                                                <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1 border-amber-500/30 text-amber-700 dark:text-amber-400">
+                                                    <Link href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                        <ArrowUpRight className="size-3.5" />
+                                                        Tarik
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                            <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1">
+                                                <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}>
+                                                    Rincian
+                                                    <ChevronRight className="size-3.5" />
+                                                </Link>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
                 </div>
 
                 {/* Footer summary */}

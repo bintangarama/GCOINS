@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useForm, router } from '@inertiajs/react';
 import {
     Store as StoreIcon,
@@ -17,6 +17,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { MoneyInput } from '@/components/shared/MoneyInput';
+import { getOpnameTypeLabel } from '@/components/shared/StatusBadge';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatRupiah } from '@/lib/money';
 
@@ -61,24 +70,12 @@ export default function StoreSettings({
     allStores = [],
     kasKecilConfig,
 }: StoreSettingsProps) {
-    const [displayRupiah, setDisplayRupiah] = useState(() => {
-        const initialCents = kasKecilConfig?.imprest_fund_cents || 0;
-        return (initialCents / 100).toLocaleString('id-ID');
-    });
-
     const { data, setData, put, processing, errors, recentlySuccessful } = useForm({
         store_id: store.id,
         name: store.name || '',
         address: store.address || '',
         imprest_fund_cents: kasKecilConfig?.imprest_fund_cents || 0,
     });
-
-    const handleRupiahChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const rawDigits = e.target.value.replace(/\D/g, '');
-        const rupiah = parseInt(rawDigits || '0', 10);
-        setDisplayRupiah(rupiah.toLocaleString('id-ID'));
-        setData('imprest_fund_cents', rupiah * 100);
-    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -93,29 +90,29 @@ export default function StoreSettings({
 
     return (
         <AppLayout title="Pengaturan Toko">
-            <div className="max-w-5xl flex flex-col gap-6">
+            <div className="max-w-5xl mx-auto flex flex-col gap-6">
                 <PageHeader
                     title="Pengaturan Toko"
                     icon={StoreIcon}
-                    description="Konfigurasi data toko cabang, plafon kas kecil (imprest), dan profil operasional"
+                    description="Info toko cabang dan plafon kas kecil"
                 >
                     {allStores.length > 0 && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Label htmlFor="store-select" className="text-xs text-muted-foreground font-medium">
                                 Pilih Toko:
                             </Label>
-                            <select
-                                id="store-select"
-                                value={store.id}
-                                onChange={(e) => handleStoreChange(e.target.value)}
-                                className="text-xs font-semibold bg-background text-foreground border border-input rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-ring"
-                            >
-                                {allStores.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                        {s.code} — {s.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <Select value={store.id} onValueChange={handleStoreChange}>
+                                <SelectTrigger id="store-select" className="w-60 h-9 text-xs font-semibold">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allStores.map((s) => (
+                                        <SelectItem key={s.id} value={s.id} className="text-xs">
+                                            {s.code} — {s.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     )}
                 </PageHeader>
@@ -178,36 +175,30 @@ export default function StoreSettings({
                         </CardContent>
                     </Card>
 
-                    {/* Plafon Kas Kecil (Imprest Fund) */}
+                    {/* Plafon Kas Kecil */}
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-lg flex items-center gap-2 text-foreground">
                                 <Coins className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                                Plafon Kas Kecil (Imprest Fund)
+                                Plafon Kas Kecil
                             </CardTitle>
                             <CardDescription>
-                                Nilai modal kas kecil tetap yang menjadi target rekonsiliasi kas opname toko.
+                                Nilai modal kas kecil tetap untuk acuan cash opname toko.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="max-w-md space-y-1.5">
                                 <Label htmlFor="imprest_fund" className="text-xs font-semibold text-foreground">
-                                    Nominal Plafon Kas Kecil (Rupiah) <span className="text-destructive">*</span>
+                                    Nominal Plafon Kas Kecil <span className="text-destructive">*</span>
                                 </Label>
-                                <div className="relative">
-                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
-                                        Rp
-                                    </span>
-                                    <Input
-                                        id="imprest_fund"
-                                        type="text"
-                                        value={displayRupiah}
-                                        onChange={handleRupiahChange}
-                                        className="pl-11 font-mono text-base font-semibold"
-                                        required
-                                    />
-                                </div>
-                                <p className="text-[11px] text-muted-foreground">
+                                <MoneyInput
+                                    id="imprest_fund"
+                                    value={data.imprest_fund_cents}
+                                    onChange={(cents) => setData('imprest_fund_cents', cents)}
+                                    error={errors.imprest_fund_cents}
+                                    className="font-semibold"
+                                />
+                                <p className="text-xs text-muted-foreground">
                                     Digunakan sebagai acuan modal tetap kas kecil saat rekonsiliasi opname.
                                 </p>
                                 {errors.imprest_fund_cents && (
@@ -239,13 +230,12 @@ export default function StoreSettings({
                             <CardContent>
                                 <div className="divide-y divide-border text-xs">
                                     {store.opname_configs.map((cfg) => (
-                                        <div key={cfg.id} className="py-2.5 flex items-center justify-between">
+                                        <div key={cfg.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                                             <div>
-                                                <span className="font-bold text-foreground">{cfg.opname_type}</span>
-                                                <span className="text-muted-foreground ml-2 font-mono">({cfg.reconciliation_mode})</span>
+                                                <span className="font-bold text-foreground">{getOpnameTypeLabel(cfg.opname_type)}</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <span className="font-mono text-foreground">
+                                                <span className="font-mono num text-foreground">
                                                     Plafon: {formatRupiah(cfg.imprest_fund_cents)}
                                                 </span>
                                                 <Badge variant="outline" className={cfg.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' : 'bg-muted text-muted-foreground'}>
@@ -273,9 +263,9 @@ export default function StoreSettings({
                         <Button
                             type="submit"
                             disabled={processing}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6"
+                            className="h-10 font-semibold px-6"
                         >
-                            <Save className="w-4 h-4 mr-2" />
+                            <Save className="size-4 mr-2" />
                             {processing ? 'Menyimpan...' : 'Simpan Perubahan'}
                         </Button>
                     </div>

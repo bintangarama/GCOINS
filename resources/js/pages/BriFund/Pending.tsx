@@ -14,7 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getBriCategoryLabel, getRoleLabel } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { BriFundPosting } from '@/types/bri';
 import { PageProps } from '@/types/auth';
@@ -83,10 +83,10 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
         <AppLayout title="Antrean Persetujuan Penarikan BRI">
             <Head title="Antrean Persetujuan Penarikan BRI" />
 
-            <div className="flex flex-col gap-6 max-w-7xl">
+            <div className="flex flex-col gap-6 max-w-7xl mx-auto">
                 <PageHeader
                     title="Antrean Persetujuan Penarikan Dana BRI"
-                    description="Daftar pengajuan penarikan dana BRI yang menunggu pemeriksaan Supervisor atau Store Manager"
+                    description="Pengajuan dana keluar BRI menunggu persetujuan"
                     icon={Shield}
                 >
                     <Button asChild variant="outline" size="sm">
@@ -122,11 +122,11 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                         </div>
                         <h3 className="text-base font-semibold text-foreground">Tidak Ada Antrean Persetujuan</h3>
                         <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                            Semua pengajuan pengeluaran dana BRI telah diproses. Antrean baru akan muncul saat petugas mencatat mutasi OUTFLOW.
+                            Semua pengajuan penarikan dana BRI telah diproses. Antrean baru akan muncul saat petugas mencatat pengajuan dana keluar.
                         </p>
                         <div className="mt-4">
                             <Button asChild size="sm" variant="outline">
-                                <Link href="/bri-funds">Kembali ke Overview Saldo</Link>
+                                <Link href="/bri-funds">Kembali ke Ringkasan Saldo</Link>
                             </Button>
                         </div>
                     </Card>
@@ -144,12 +144,12 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                                         {/* Left Details */}
                                         <div className="flex flex-col gap-2 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-semibold gap-1 text-xs">
+                                                <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 font-semibold gap-1 text-xs">
                                                     <ArrowUpRight className="size-3.5" />
-                                                    OUTFLOW
+                                                    Dana Keluar
                                                 </Badge>
-                                                <Badge variant="outline" className="font-mono text-xs">
-                                                    {posting.category}
+                                                <Badge variant="outline" className="text-xs">
+                                                    {getBriCategoryLabel(posting.category)}
                                                 </Badge>
                                                 <StatusBadge status={posting.status} />
                                                 <span className="text-xs text-muted-foreground font-mono">
@@ -179,7 +179,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
 
                                             <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
                                                 <UserIcon className="size-3.5" />
-                                                <span>Diajukan oleh: <strong>{posting.created_by?.name}</strong> ({posting.created_by?.role})</span>
+                                                <span>Diajukan oleh: <strong>{posting.created_by?.name}</strong> ({posting.created_by?.role ? getRoleLabel(posting.created_by.role) : '-'})</span>
                                                 {posting.proof_attachment_url && (
                                                     <button
                                                         type="button"
@@ -194,7 +194,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                                         </div>
 
                                         {/* Financial & Guard Box */}
-                                        <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-4 p-4 rounded-xl bg-muted/40 border border-border/60 min-w-[280px]">
+                                        <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end justify-between gap-4 p-4 rounded-xl bg-muted/40 border border-border/60 w-full lg:w-auto lg:min-w-[260px]">
                                             <div>
                                                 <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
                                                     Nominal Pengeluaran
@@ -225,7 +225,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                                             {isCreator ? (
                                                 <div className="text-right">
                                                     <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs py-1">
-                                                        Dual Control: Anda pembuat pengajuan
+                                                        Pembuat tidak dapat menyetujui sendiri
                                                     </Badge>
                                                     <span className="text-[10px] text-muted-foreground block mt-1">
                                                         Menunggu persetujuan SS/SM lain
@@ -244,7 +244,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                                                         className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
                                                     >
                                                         <CheckCircle2 className="size-4" />
-                                                        Setujui Outflow
+                                                        Setujui Penarikan
                                                     </Button>
 
                                                     <Button
@@ -280,7 +280,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                             Konfirmasi Persetujuan Pengeluaran
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Persetujuan pengeluaran ini akan langsung memotong saldo berjalan sub-ledger entitas dan dicatat dalam audit trail.
+                            Persetujuan penarikan ini akan langsung memotong saldo berjalan rekanan dan tercatat dalam catatan audit.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -337,7 +337,7 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                             Tolak Pengeluaran Dana BRI
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Masukkan alasan penolakan secara jelas. Alasan penolakan bersifat wajib dan akan dicatat dalam audit trail.
+                            Masukkan alasan penolakan secara jelas. Alasan penolakan bersifat wajib dan akan dicatat dalam catatan audit.
                         </DialogDescription>
                     </DialogHeader>
 

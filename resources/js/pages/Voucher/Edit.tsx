@@ -1,10 +1,11 @@
 import React from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertCircle, ArrowLeft, FileText, Pencil, Save, Send } from 'lucide-react';
+import { AlertCircle, ArrowLeft, FileText, Loader2, Pencil, Save, Send } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -92,7 +93,7 @@ export default function EditVoucherPage({
         ? data.receipt_image.type === 'application/pdf' ||
           data.receipt_image.name.toLowerCase().endsWith('.pdf')
             ? 'Berkas Baru (PDF)'
-            : 'Berkas Baru (WebP)'
+            : 'Berkas Baru (Foto)'
         : hasExistingReceipt
           ? voucher.receipt_image_url?.toLowerCase().endsWith('.pdf')
               ? 'Terlampir (PDF)'
@@ -111,19 +112,19 @@ export default function EditVoucherPage({
         >
             <Head title={`Edit Draft ${voucher.voucher_number}`} />
 
-            <div className="max-w-5xl flex flex-col gap-6">
+            <div className="max-w-5xl mx-auto flex flex-col gap-6">
                 <PageHeader
                     title={`Edit Draft ${voucher.voucher_number}`}
-                    description="Perbarui rincian pengeluaran atau lampiran bukti sebelum diajukan ke verifikator"
+                    description="Ubah rincian bon atau lampiran sebelum diajukan"
                     icon={Pencil}
                     backHref={`/vouchers/${voucher.id}`}
                     backLabel="Kembali ke Detail Bon"
                     badge={<StatusBadge status={voucher.status} />}
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Main Form */}
-                    <div className="md:col-span-2 flex flex-col gap-6">
+                    <div className="lg:col-span-2 flex flex-col gap-6">
                         <Card className="border shadow-sm">
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-base flex items-center gap-2">
@@ -172,7 +173,7 @@ export default function EditVoucherPage({
                                         type="date"
                                         value={data.receipt_date}
                                         onChange={(e) => setData('receipt_date', e.target.value)}
-                                        className="text-xs h-9"
+                                        className="h-10 sm:h-9 text-base sm:text-xs"
                                     />
                                     {errors.receipt_date && (
                                         <p className="text-xs text-destructive">{errors.receipt_date}</p>
@@ -188,7 +189,7 @@ export default function EditVoucherPage({
                                         value={data.category}
                                         onValueChange={(val) => setData('category', val)}
                                     >
-                                        <SelectTrigger id="category" className="h-9 text-xs">
+                                        <SelectTrigger id="category" className="w-full h-10 sm:h-9 text-base sm:text-xs">
                                             <SelectValue placeholder="Pilih Kategori" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -196,9 +197,6 @@ export default function EditVoucherPage({
                                                 {normalizedCategories.map((cat) => (
                                                     <SelectItem key={cat.code} value={cat.code} className="text-xs">
                                                         <span className="font-medium">{cat.name}</span>
-                                                        <span className="text-[10px] text-muted-foreground font-mono ml-1.5">
-                                                            ({cat.code})
-                                                        </span>
                                                     </SelectItem>
                                                 ))}
                                             </SelectGroup>
@@ -214,12 +212,13 @@ export default function EditVoucherPage({
                                     <Label htmlFor="purpose" className="text-xs font-semibold">
                                         Keperluan / Deskripsi <span className="text-destructive">*</span>
                                     </Label>
-                                    <Input
+                                    <Textarea
                                         id="purpose"
+                                        rows={3}
                                         placeholder="Contoh: Pembelian tinta printer & kertas struk kasir"
                                         value={data.purpose}
                                         onChange={(e) => setData('purpose', e.target.value)}
-                                        className="text-xs h-9"
+                                        className="text-base sm:text-xs"
                                     />
                                     {errors.purpose && (
                                         <p className="text-xs text-destructive">{errors.purpose}</p>
@@ -229,20 +228,20 @@ export default function EditVoucherPage({
                         </Card>
 
                         {/* Attachments Section */}
-                        <Card className="border shadow-sm">
+                        <Card>
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-base flex items-center gap-2">
                                     <FileText className="size-4 text-primary" />
                                     Lampiran Foto & Bukti
                                 </CardTitle>
                                 <CardDescription className="text-xs">
-                                    Biarkan lampiran saat ini jika tidak berubah, atau ganti dengan foto (WebP &le; 250KB) / PDF (&le; 5MB)
+                                    Biarkan jika tidak berubah, atau ganti dengan foto/PDF (maks. 5 MB)
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="flex flex-col gap-6">
                                 <ImageUploader
-                                    label="Foto / Dokumen Kuitansi Resmi"
-                                    description="Wajib terlampir apabila langsung mengajukan bon ke verifikator (JPG, PNG, WebP, atau PDF)"
+                                    label="Foto / Dokumen Kuitansi"
+                                    description="Wajib untuk pengajuan langsung (foto atau PDF)"
                                     required={true}
                                     allowPdf={true}
                                     initialUrl={voucher.receipt_image_url}
@@ -253,8 +252,8 @@ export default function EditVoucherPage({
                                 <Separator />
 
                                 <ImageUploader
-                                    label="Foto Barang / Dokumentasi Fisik"
-                                    description="Opsional: bukti fisik barang yang dibeli atau dokumen pendukung (Foto / PDF)"
+                                    label="Foto Barang / Lampiran Tambahan"
+                                    description="Opsional — bukti barang atau dokumen pendukung"
                                     allowPdf={true}
                                     initialUrl={voucher.item_photo_url}
                                     error={errors.item_photo}
@@ -266,14 +265,14 @@ export default function EditVoucherPage({
 
                     {/* Summary & Action Sidebar */}
                     <div className="flex flex-col gap-6">
-                        <Card className="border shadow-sm sticky top-6 bg-muted/10">
+                        <Card className="sticky top-20 bg-card">
                             <CardHeader className="pb-3">
                                 <CardTitle className="text-sm font-semibold">Ringkasan Perubahan</CardTitle>
                             </CardHeader>
                             <CardContent className="flex flex-col gap-4">
-                                <div className="flex flex-col gap-2 pb-3 border-b">
+                                <div className="flex flex-col gap-2 pb-3 border-b border-border">
                                     <div className="flex justify-between text-xs">
-                                        <span className="text-muted-foreground">No. Voucher</span>
+                                        <span className="text-muted-foreground">No. Bon</span>
                                         <span className="font-mono font-semibold text-foreground">
                                             {voucher.voucher_number}
                                         </span>
@@ -293,8 +292,8 @@ export default function EditVoucherPage({
                                         <span
                                             className={
                                                 hasEffectiveReceipt
-                                                    ? 'text-emerald-600 font-medium'
-                                                    : 'text-amber-600'
+                                                    ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                                                    : 'text-amber-600 dark:text-amber-400'
                                             }
                                         >
                                             {receiptSummaryLabel}
@@ -306,13 +305,13 @@ export default function EditVoucherPage({
                                     <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
                                         Total Pengeluaran
                                     </span>
-                                    <div className="text-2xl font-bold font-mono text-primary">
+                                    <div className="text-2xl font-bold num text-primary">
                                         {formatMoney(data.amount_cents)}
                                     </div>
                                 </div>
 
                                 {!hasEffectiveReceipt && (
-                                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-md p-3 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
                                         <AlertCircle className="size-4 shrink-0 mt-0.5" />
                                         <span>
                                             Lampirkan foto/PDF kuitansi terlebih dahulu untuk mengaktifkan tombol <b>Simpan &amp; Ajukan</b>. Anda tetap dapat menyimpan perubahan sebagai draft tanpa bukti struk.
@@ -327,8 +326,8 @@ export default function EditVoucherPage({
                                         onClick={() => handleSubmit(true)}
                                         className="w-full gap-2 text-xs font-semibold h-10"
                                     >
-                                        <Send className="size-4" />
-                                        Simpan &amp; Ajukan Sekarang
+                                        {processing ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                                        {processing ? 'Menyimpan...' : 'Simpan & Ajukan Sekarang'}
                                     </Button>
 
                                     <Button
@@ -336,7 +335,7 @@ export default function EditVoucherPage({
                                         variant="outline"
                                         disabled={processing || data.amount_cents <= 0}
                                         onClick={() => handleSubmit(false)}
-                                        className="w-full gap-2 text-xs h-9"
+                                        className="w-full gap-2 text-xs h-10 sm:h-9"
                                     >
                                         <Save className="size-3.5" />
                                         Simpan Perubahan Draft
@@ -346,7 +345,7 @@ export default function EditVoucherPage({
                                         asChild
                                         type="button"
                                         variant="ghost"
-                                        className="w-full gap-1.5 text-xs h-8 text-muted-foreground"
+                                        className="w-full gap-1.5 text-xs h-9 text-muted-foreground"
                                     >
                                         <Link href={`/vouchers/${voucher.id}`}>
                                             <ArrowLeft className="size-3.5" />

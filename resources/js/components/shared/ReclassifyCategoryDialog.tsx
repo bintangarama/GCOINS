@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Tags } from 'lucide-react';
+import { AlertCircle, Loader2, Tags } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,16 +50,21 @@ export function ReclassifyCategoryDialog({
         });
     }
 
+    const currentCategoryName =
+        normalizedCategories.find((c) => c.code === voucher?.category)?.name ?? voucher?.category;
+
     const [selectedCategory, setSelectedCategory] = useState<string>(
         voucher?.category || normalizedCategories[0]?.code || ''
     );
     const [reason, setReason] = useState<string>('');
+    const [errorMsg, setErrorMsg] = useState<string>('');
     const [isSaving, setIsSaving] = useState<boolean>(false);
 
     useEffect(() => {
         if (voucher && open) {
             setSelectedCategory(voucher.category);
             setReason('');
+            setErrorMsg('');
         }
     }, [voucher, open]);
 
@@ -68,6 +73,7 @@ export function ReclassifyCategoryDialog({
             return;
         }
 
+        setErrorMsg('');
         setIsSaving(true);
         router.put(
             `/vouchers/${voucher.id}/category`,
@@ -80,33 +86,40 @@ export function ReclassifyCategoryDialog({
                 onSuccess: () => {
                     onOpenChange(false);
                 },
+                onError: (errors) => {
+                    setErrorMsg(
+                        errors.category ||
+                            errors.reason ||
+                            'Gagal mengubah kategori bon. Silakan coba lagi.'
+                    );
+                },
                 onFinish: () => setIsSaving(false),
             }
         );
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={(nextOpen) => !isSaving && onOpenChange(nextOpen)}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle className="text-base flex items-center gap-2">
                         <Tags className="size-4 text-primary" />
-                        Reklasifikasi Kategori Bon
+                        Ubah Kategori Bon
                     </DialogTitle>
                     <DialogDescription className="text-xs">
-                        Ubah pos kategori biaya untuk voucher{' '}
+                        Ubah pos kategori biaya untuk bon{' '}
                         <span className="font-mono font-semibold text-foreground">
                             {voucher?.voucher_number}
                         </span>{' '}
-                        tanpa mengubah nominal uang maupun status persetujuan. Perubahan akan tercatat pada Audit Log.
+                        tanpa mengubah nominal maupun status persetujuan. Perubahan tercatat otomatis pada riwayat aktivitas.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="flex flex-col gap-4 py-2">
-                    <div className="flex items-center justify-between text-xs bg-muted/40 border rounded-lg px-3 py-2">
+                    <div className="flex items-center justify-between gap-2 text-xs bg-muted/50 border rounded-lg px-3 py-2.5">
                         <span className="text-muted-foreground">Kategori Saat Ini</span>
-                        <Badge variant="secondary" className="font-mono text-xs">
-                            {voucher?.category}
+                        <Badge variant="secondary" className="text-xs font-medium">
+                            {currentCategoryName}
                         </Badge>
                     </div>
 
@@ -114,8 +127,8 @@ export function ReclassifyCategoryDialog({
                         <Label htmlFor="reclassify-category" className="text-xs font-semibold">
                             Kategori Baru <span className="text-destructive">*</span>
                         </Label>
-                        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                            <SelectTrigger id="reclassify-category" className="h-9 text-xs">
+                        <Select value={selectedCategory} onValueChange={setSelectedCategory} disabled={isSaving}>
+                            <SelectTrigger id="reclassify-category" className="h-10 sm:h-9 text-base sm:text-xs">
                                 <SelectValue placeholder="Pilih kategori pengeluaran" />
                             </SelectTrigger>
                             <SelectContent>
@@ -123,9 +136,6 @@ export function ReclassifyCategoryDialog({
                                     {normalizedCategories.map((cat) => (
                                         <SelectItem key={cat.code} value={cat.code} className="text-xs">
                                             <span className="font-medium">{cat.name}</span>
-                                            <span className="text-[10px] text-muted-foreground font-mono ml-1.5">
-                                                ({cat.code})
-                                            </span>
                                         </SelectItem>
                                     ))}
                                 </SelectGroup>
@@ -139,23 +149,31 @@ export function ReclassifyCategoryDialog({
                         </Label>
                         <Input
                             id="reclassify-reason"
-                            placeholder="Contoh: Koreksi pos biaya sebelum rekap KKCL"
+                            placeholder="Contoh: Koreksi pos biaya sebelum rekap kas kecil"
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             maxLength={255}
-                            className="h-9 text-xs"
+                            disabled={isSaving}
+                            className="h-10 sm:h-9 text-base sm:text-xs"
                         />
                     </div>
+
+                    {errorMsg && (
+                        <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                            <AlertCircle className="size-3.5 shrink-0" />
+                            {errorMsg}
+                        </p>
+                    )}
                 </div>
 
-                <DialogFooter className="gap-2 sm:gap-0">
+                <DialogFooter>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         disabled={isSaving}
                         onClick={() => onOpenChange(false)}
-                        className="text-xs"
+                        className="h-10 sm:h-9 text-xs"
                     >
                         Batal
                     </Button>
@@ -168,9 +186,10 @@ export function ReclassifyCategoryDialog({
                             selectedCategory === voucher?.category
                         }
                         onClick={handleSave}
-                        className="text-xs"
+                        className="h-10 sm:h-9 text-xs gap-1.5"
                     >
-                        Simpan Kategori Baru
+                        {isSaving && <Loader2 className="size-3.5 animate-spin" />}
+                        {isSaving ? 'Menyimpan...' : 'Simpan Kategori Baru'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

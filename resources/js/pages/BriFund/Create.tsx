@@ -42,10 +42,10 @@ interface BriFundCreateProps {
 
 const CATEGORY_LABELS: Record<BriPostingCategory, string> = {
     B2B: 'B2B — Transaksi Sekolah / Korporasi',
-    EVENT: 'EVENT — Pameran / Bazaar Mall',
-    AKSEL: 'AKSEL — Penjualan Mobile / Kanvasing',
-    ANONYMOUS: 'ANONYMOUS — Dana Titipan Belum Teridentifikasi',
-    CUSTOM: 'CUSTOM — Kategori Khusus / Ad-Hoc',
+    EVENT: 'Event — Pameran / Bazaar Mall',
+    AKSEL: 'Aksel — Penjualan Mobile / Kanvasing',
+    ANONYMOUS: 'Dana Titipan — Belum Teridentifikasi',
+    CUSTOM: 'Lainnya — Kategori Khusus',
 };
 
 export default function BriFundCreate({ categories, entities, initialData }: BriFundCreateProps) {
@@ -250,10 +250,10 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
         <AppLayout title="Catat Mutasi Dana BRI">
             <Head title="Catat Mutasi Dana BRI" />
 
-            <div className="max-w-4xl flex flex-col gap-6">
+            <div className="max-w-4xl mx-auto flex flex-col gap-6">
                 <PageHeader
                     title="Catat Mutasi Dana BRI"
-                    description="Catat transaksi dana masuk atau penarikan dana alokasi pada rekening BRI toko"
+                    description="Catat dana masuk atau dana keluar rekening BRI"
                     icon={Building2}
                     backHref="/bri-funds"
                 />
@@ -272,7 +272,7 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                 }`}
                             >
                                 <ArrowDownLeft className="h-4 w-4" />
-                                <span>Pemasukan (INFLOW)</span>
+                                <span>Dana Masuk</span>
                             </button>
 
                             <button
@@ -285,7 +285,7 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                 }`}
                             >
                                 <ArrowUpRight className="h-4 w-4" />
-                                <span>Pengeluaran (OUTFLOW)</span>
+                                <span>Dana Keluar</span>
                             </button>
                         </div>
 
@@ -294,14 +294,14 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                 <div className="flex items-start gap-2 text-emerald-700 dark:text-emerald-300">
                                     <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
                                     <span>
-                                        <strong>INFLOW:</strong> Dana masuk langsung berstatus <strong>APPROVED</strong>. Pilih rekanan terdaftar untuk otomatis mengunci kategori, atau ketik nama baru untuk membuat sub-ledger rekanan baru.
+                                        <strong>Dana Masuk:</strong> Pencatatan dana masuk langsung tercatat dan menambah saldo rekanan. Pilih rekanan terdaftar untuk mengisi kategori otomatis, atau ketik nama baru untuk menambahkan rekanan.
                                     </span>
                                 </div>
                             ) : (
                                 <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200">
                                     <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                                     <span>
-                                        <strong>OUTFLOW:</strong> Pilih rekanan dengan saldo aktif. Kategori dan sub-kategori akan terisi otomatis tanpa perlu input ulang (tunduk pada <strong>Zero-Deficit Guard</strong>).
+                                        <strong>Dana Keluar:</strong> Pilih rekanan yang memiliki saldo aktif. Kategori terisi otomatis dan nominal penarikan dibatasi maksimal sebesar saldo tersedia.
                                     </span>
                                 </div>
                             )}
@@ -347,13 +347,14 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                         }}
                                         className="pl-9 pr-16 text-xs"
                                     />
-                                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                                         {data.entity_name && (
                                             <button
                                                 type="button"
                                                 onClick={handleClearEntity}
-                                                className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors"
+                                                className="size-7 inline-flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors"
                                                 title="Ganti / Hapus Entitas"
+                                                aria-label="Hapus entitas terpilih"
                                             >
                                                 <X className="h-3.5 w-3.5" />
                                             </button>
@@ -361,8 +362,9 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                         <button
                                             type="button"
                                             onClick={() => setIsDropdownOpen((prev) => !prev)}
-                                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors"
+                                            className="size-7 inline-flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition-colors"
                                             title="Buka Daftar Rekanan"
+                                            aria-label="Buka daftar rekanan"
                                         >
                                             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
                                         </button>
@@ -470,7 +472,7 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                     <p className="text-xs text-destructive flex items-center gap-1.5 pt-1">
                                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                                         <span>
-                                            Entitas belum terdaftar atau tidak memiliki saldo aktif. Pilih rekanan dari daftar di atas untuk melakukan penarikan (OUTFLOW).
+                                            Entitas belum terdaftar atau tidak memiliki saldo aktif. Pilih rekanan dari daftar di atas untuk mencatat penarikan dana.
                                         </span>
                                     </p>
                                 )}
@@ -614,8 +616,8 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                             >
                                                 <Wallet className="h-3.5 w-3.5" />
                                                 {data.amount_cents === entityRunningBalance
-                                                    ? 'Seluruh Saldo Dipilih (100%)'
-                                                    : `Tarik Semua Saldo (${formatMoney(entityRunningBalance)})`}
+                                                    ? 'Seluruh Saldo Dipilih'
+                                                    : `Tarik Semua (${formatMoney(entityRunningBalance)})`}
                                             </Button>
                                         )}
                                     </div>
@@ -624,8 +626,8 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                                         <div className="mt-2.5 flex items-start gap-2 pt-2 border-t border-destructive/20 text-destructive font-medium">
                                             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                                             <span>
-                                                <strong>Zero-Deficit Guard Aktif:</strong> Pengeluaran sebesar{' '}
-                                                {formatMoney(data.amount_cents)} melebihi saldo berjalan entitas (
+                                                <strong>Saldo Tidak Mencukupi:</strong> Nominal penarikan sebesar{' '}
+                                                {formatMoney(data.amount_cents)} melebihi saldo berjalan rekanan (
                                                 {formatMoney(entityRunningBalance)}). Transaksi tidak dapat diproses.
                                             </span>
                                         </div>
@@ -670,8 +672,8 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
                             {/* Proof Attachment */}
                             <div className="space-y-1.5 pt-2">
                                 <ImageUploader
-                                    label="Foto / Bukti Transfer Mutasi Bank"
-                                    description="Unggah bukti mutasi/slip transfer (otomatis dikompres ke WebP)"
+                                    label="Bukti Transfer / Mutasi Bank"
+                                    description="Foto slip transfer atau mutasi (maks. 5 MB)"
                                     onChange={(file) => setData('proof_attachment', file)}
                                     error={errors.proof_attachment}
                                 />
@@ -681,11 +683,9 @@ export default function BriFundCreate({ categories, entities, initialData }: Bri
 
                     {/* Submit Bar */}
                     <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-                        <Link href="/bri-funds">
-                            <Button variant="outline" type="button">
-                                Batal
-                            </Button>
-                        </Link>
+                        <Button asChild variant="outline">
+                            <Link href="/bri-funds">Batal</Link>
+                        </Button>
                         <Button
                             type="button"
                             variant="outline"

@@ -38,17 +38,17 @@ const TYPE_CONFIGS: {
 }[] = [
     {
         type: 'KAS_KECIL',
-        title: 'Kas Kecil (Imprest)',
-        description: 'Three Pockets: Safe + Bon + BRI',
+        title: 'Kas Kecil',
+        description: 'Kas Fisik + Bon Gantung + BRI',
         icon: Wallet,
-        accentColor: 'text-blue-600 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800',
+        accentColor: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800',
     },
     {
         type: 'KAS_BESAR',
-        title: 'Kas Besar (Turnover)',
+        title: 'Kas Besar',
         description: 'Arus Kas: Z-Report & Setor Bank',
         icon: Landmark,
-        accentColor: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800',
+        accentColor: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800',
     },
     {
         type: 'ACTIVE_SELLING',
@@ -89,7 +89,7 @@ export function DailyClosingSwitcher({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Penutupan Kas Harian (5 Item Cash Count)
+                        Penutupan Kas Harian (5 Sesi Opname)
                     </h2>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">

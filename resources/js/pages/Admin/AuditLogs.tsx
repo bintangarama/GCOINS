@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
 import {
     DataTable,
     DataTableHead,
@@ -23,7 +24,16 @@ import {
     DataTableRow,
     DataTableCell,
     DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
 } from '@/components/shared/DataTable';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Pagination } from '@/components/shared/Pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -128,8 +138,7 @@ export default function AuditLogs({
         );
     };
 
-    const handleFilterSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
+    const applyFilters = () => {
         const perPage = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('per_page') || undefined : undefined;
         router.get(
             '/admin/audit-logs',
@@ -145,6 +154,11 @@ export default function AuditLogs({
             },
             { preserveState: true }
         );
+    };
+
+    const handleFilterSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        applyFilters();
     };
 
     const handleReset = () => {
@@ -209,9 +223,9 @@ export default function AuditLogs({
         <AppLayout title="Log Aktivitas">
             <div className="space-y-6">
                 <PageHeader
-                    title="Log Aktivitas & Audit"
+                    title="Log Aktivitas"
                     icon={ShieldCheck}
-                    description="Riwayat lengkap perubahan data, persetujuan, dan transaksi operasional toko"
+                    description="Riwayat aktivitas dan perubahan data toko"
                 >
                     <Button
                         onClick={handleExport}
@@ -223,12 +237,94 @@ export default function AuditLogs({
                     </Button>
                 </PageHeader>
 
-                {/* Filters Card */}
-                <Card>
-                    <CardContent className="p-4 sm:p-5">
-                        <form onSubmit={handleFilterSubmit} className="space-y-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                                {/* Search */}
+                {/* Responsive Filter Bar */}
+                <ResponsiveFilterBar
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    onSearchSubmit={applyFilters}
+                    searchPlaceholder="Cari nama, NIK, atau ID..."
+                    activeFilterCount={
+                        (entityName ? 1 : 0) +
+                        (action ? 1 : 0) +
+                        (dateFrom ? 1 : 0) +
+                        (dateTo ? 1 : 0)
+                    }
+                    hasAnyFilter={Boolean(search || entityName || action || dateFrom || dateTo)}
+                    onApply={applyFilters}
+                    onReset={handleReset}
+                    sheetTitle="Filter Log Aktivitas"
+                    totalLabel={
+                        <span>
+                            Total <strong className="text-foreground num">{logs.total}</strong> catatan
+                        </span>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="flex flex-col gap-1.5">
+                                <Label className="text-xs font-semibold text-foreground">Modul</Label>
+                                <Select
+                                    value={entityName || 'ALL'}
+                                    onValueChange={(val) => setEntityName(val === 'ALL' ? '' : val)}
+                                >
+                                    <SelectTrigger className="w-full h-10 text-base">
+                                        <SelectValue placeholder="Semua Modul" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">Semua Modul</SelectItem>
+                                        {availableEntities.map((ent) => (
+                                            <SelectItem key={ent} value={ent}>
+                                                {ent}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <Label className="text-xs font-semibold text-foreground">Tindakan</Label>
+                                <Select
+                                    value={action || 'ALL'}
+                                    onValueChange={(val) => setAction(val === 'ALL' ? '' : val)}
+                                >
+                                    <SelectTrigger className="w-full h-10 text-base">
+                                        <SelectValue placeholder="Semua Tindakan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">Semua Tindakan</SelectItem>
+                                        {availableActions.map((act) => (
+                                            <SelectItem key={act} value={act}>
+                                                {act}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label className="text-xs font-semibold text-foreground">Dari Tanggal</Label>
+                                    <Input
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label className="text-xs font-semibold text-foreground">Sampai Tanggal</Label>
+                                    <Input
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    }
+                    desktopFilters={
+                        <form onSubmit={handleFilterSubmit} className="space-y-3">
+                            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                                 <div className="space-y-1">
                                     <Label className="text-xs font-semibold text-foreground">Pencarian</Label>
                                     <div className="relative">
@@ -236,65 +332,69 @@ export default function AuditLogs({
                                         <Input
                                             value={search}
                                             onChange={(e) => setSearch(e.target.value)}
-                                            placeholder="Nama / NIK / ID Entitas..."
-                                            className="pl-9 text-xs"
+                                            placeholder="Nama / NIK / ID..."
+                                            className="pl-9 h-9 text-xs"
                                         />
                                     </div>
                                 </div>
 
-                                {/* Entity */}
-                                <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-foreground">Entitas / Modul</Label>
-                                    <select
-                                        value={entityName}
-                                        onChange={(e) => setEntityName(e.target.value)}
-                                        className="w-full text-xs bg-background text-foreground border border-input rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                                <div className="flex flex-col gap-1">
+                                    <Label className="text-xs font-semibold text-foreground">Modul</Label>
+                                    <Select
+                                        value={entityName || 'ALL'}
+                                        onValueChange={(val) => setEntityName(val === 'ALL' ? '' : val)}
                                     >
-                                        <option value="">Semua Modul</option>
-                                        {availableEntities.map((ent) => (
-                                            <option key={ent} value={ent}>
-                                                {ent}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        <SelectTrigger className="w-full h-9 text-xs">
+                                            <SelectValue placeholder="Semua Modul" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Modul</SelectItem>
+                                            {availableEntities.map((ent) => (
+                                                <SelectItem key={ent} value={ent}>
+                                                    {ent}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
 
-                                {/* Action */}
-                                <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-foreground">Tindakan (Action)</Label>
-                                    <select
-                                        value={action}
-                                        onChange={(e) => setAction(e.target.value)}
-                                        className="w-full text-xs bg-background text-foreground border border-input rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                                <div className="flex flex-col gap-1">
+                                    <Label className="text-xs font-semibold text-foreground">Tindakan</Label>
+                                    <Select
+                                        value={action || 'ALL'}
+                                        onValueChange={(val) => setAction(val === 'ALL' ? '' : val)}
                                     >
-                                        <option value="">Semua Tindakan</option>
-                                        {availableActions.map((act) => (
-                                            <option key={act} value={act}>
-                                                {act}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        <SelectTrigger className="w-full h-9 text-xs">
+                                            <SelectValue placeholder="Semua Tindakan" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Tindakan</SelectItem>
+                                            {availableActions.map((act) => (
+                                                <SelectItem key={act} value={act}>
+                                                    {act}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
 
-                                {/* Date From */}
-                                <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-slate-700">Dari Tanggal</Label>
+                                <div className="flex flex-col gap-1">
+                                    <Label className="text-xs font-semibold text-foreground">Dari Tanggal</Label>
                                     <Input
                                         type="date"
                                         value={dateFrom}
                                         onChange={(e) => setDateFrom(e.target.value)}
-                                        className="text-xs"
+                                        className="h-9 text-xs"
                                     />
                                 </div>
 
-                                {/* Date To */}
-                                <div className="space-y-1">
-                                    <Label className="text-xs font-semibold text-slate-700">Sampai Tanggal</Label>
+                                <div className="flex flex-col gap-1">
+                                    <Label className="text-xs font-semibold text-foreground">Sampai Tanggal</Label>
                                     <Input
                                         type="date"
                                         value={dateTo}
                                         onChange={(e) => setDateTo(e.target.value)}
-                                        className="text-xs"
+                                        className="h-9 text-xs"
                                     />
                                 </div>
                             </div>
@@ -320,12 +420,13 @@ export default function AuditLogs({
                                 </Button>
                             </div>
                         </form>
-                    </CardContent>
-                </Card>
+                    }
+                />
 
-                {/* Logs Table */}
-                <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
-                    <DataTable>
+                {/* Logs Table (>= lg) & Mobile Cards (< lg) */}
+                <div className="flex flex-col gap-3">
+                    <div className="hidden lg:block">
+                        <DataTable>
                         <DataTableHead>
                             <tr>
                                 <DataTableHeaderCell
@@ -445,16 +546,54 @@ export default function AuditLogs({
                             )}
                         </DataTableBody>
                     </DataTable>
+                    </div>
+
+                    {/* Mobile & Tablet Cards (< lg) */}
+                    <div className="lg:hidden">
+                        {logs.data.length === 0 ? (
+                            <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-xs">
+                                Tidak ada log aktivitas yang cocok dengan filter.
+                            </div>
+                        ) : (
+                            <DataTableMobileList breakpoint="lg">
+                                {logs.data.map((log) => (
+                                    <DataTableMobileCard key={log.id}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <Badge variant="outline" className={`font-mono text-[11px] px-2 py-0.5 ${getActionBadgeColor(log.action)}`}>
+                                                {log.action}
+                                            </Badge>
+                                            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                                                {formatDateTime(log.created_at)}
+                                            </span>
+                                        </div>
+                                        <div className="text-xs">
+                                            <p className="font-semibold text-foreground">{log.performed_by?.name || 'Sistem'}</p>
+                                            <p className="text-muted-foreground font-mono truncate">{log.entity_name} · {log.entity_id}</p>
+                                        </div>
+                                        <div className="flex items-center justify-end pt-1 border-t border-border/60">
+                                            <Button variant="outline" size="sm" onClick={() => handleOpenDetail(log)} className="h-9 text-xs gap-1.5 text-primary">
+                                                <Eye className="size-3.5" />
+                                                Lihat Snapshot
+                                            </Button>
+                                        </div>
+                                    </DataTableMobileCard>
+                                ))}
+                            </DataTableMobileList>
+                        )}
+                    </div>
 
                     {/* Standardized Responsive Pagination */}
-                    <Pagination
-                        links={logs.links}
-                        currentPage={logs.current_page}
-                        lastPage={logs.last_page}
-                        from={logs.from}
-                        to={logs.to}
-                        total={logs.total}
-                    />
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
+                        <Pagination
+                            links={logs.links}
+                            currentPage={logs.current_page}
+                            lastPage={logs.last_page}
+                            from={logs.from}
+                            to={logs.to}
+                            total={logs.total}
+                            className="border-t-0"
+                        />
+                    </div>
                 </div>
 
                 {/* Detail Snapshot Modal */}

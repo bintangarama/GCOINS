@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getCategoryLabel } from '@/components/shared/StatusBadge';
 import {
     DataTable,
     DataTableHead,
@@ -25,6 +25,9 @@ import {
     DataTableRow,
     DataTableCell,
     DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
+    DataTableBulkBar,
 } from '@/components/shared/DataTable';
 import { formatMoney } from '@/lib/money';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -88,24 +91,24 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
         <AppLayout title="Penyelesaian Bon Kas Kecil">
             <Head title="Penyelesaian Bon Kas Kecil" />
 
-            <div className="space-y-6">
+            <div className={selectedIds.length > 0 ? 'flex flex-col gap-5 pb-24' : 'flex flex-col gap-5'}>
                 <PageHeader
                     title="Penyelesaian Bon Kas Kecil"
                     icon={Layers}
-                    description="Pilih bon yang sudah dicairkan untuk dibukukan ke dokumen rekap kas kecil (KKCL)"
+                    description="Pilih bon cair untuk dibuatkan rekap KKCL"
                 >
-                    <div className="flex items-center gap-2">
-                        <Link href="/vouchers/settlements">
-                            <Button variant="outline" size="sm" className="gap-2 shadow-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="outline" size="sm" className="gap-2 h-9 shadow-xs">
+                            <Link href="/vouchers/settlements">
                                 <History className="size-4" />
                                 Riwayat Rekap
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                         <Button
                             size="sm"
                             disabled={selectedIds.length === 0 || isSubmitting}
                             onClick={handleBatchSettle}
-                            className="gap-2 shadow-xs"
+                            className="gap-2 h-9 shadow-xs"
                         >
                             <CheckCircle2 className="size-4" />
                             Rekap Terpilih ({selectedIds.length})
@@ -152,9 +155,9 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                         </div>
                     </Card>
 
-                    <Card className="border shadow-sm p-4 flex items-center gap-3 bg-muted/20">
-                        <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center shrink-0">
-                            <DollarSign className="w-5 h-5" />
+                    <Card className="p-4 flex items-center gap-3 bg-card">
+                        <div className="size-10 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <DollarSign className="size-5" />
                         </div>
                         <div>
                             <span className="text-[11px] text-muted-foreground">Total Nilai Bon Gantung</span>
@@ -179,8 +182,8 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                     </Card>
                 </div>
 
-                {/* Table */}
-                <Card className="border shadow-sm overflow-hidden">
+                {/* Single-Border Desktop Table (>= lg) & Mobile Cards (< lg) */}
+                <div className="hidden lg:block">
                     <DataTable>
                         <DataTableHead>
                             <tr>
@@ -213,35 +216,32 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                             {vouchers.length === 0 ? (
                                 <DataTableEmpty
                                     colSpan={9}
-                                    icon={<CheckCircle2 className="w-10 h-10 text-muted-foreground stroke-1" />}
-                                    message="Tidak ada voucher yang perlu diselesaikan"
-                                    description="Semua voucher kas kecil berstatus DISBURSED telah selesai diselesaikan (settled)."
+                                    icon={<CheckCircle2 className="size-10 text-muted-foreground stroke-1" />}
+                                    message="Tidak ada bon yang perlu direkap"
+                                    description="Semua bon kas kecil yang sudah dicairkan telah masuk ke dokumen rekap."
                                     action={
-                                        <Link href="/vouchers">
-                                            <Button variant="outline" size="sm" className="text-xs h-8">
-                                                Kembali ke Daftar Voucher
-                                            </Button>
-                                        </Link>
+                                        <Button asChild variant="outline" size="sm" className="text-xs h-9">
+                                            <Link href="/vouchers">Kembali ke Daftar Bon</Link>
+                                        </Button>
                                     }
                                 />
                             ) : (
                                 vouchers.map((v) => {
                                     const isSelected = selectedIds.includes(v.id);
+                                    const catLabel = getCategoryLabel(v.category, categories);
 
                                     return (
                                         <DataTableRow
                                             key={v.id}
+                                            selected={isSelected}
                                             onClick={() => toggleSelect(v.id)}
-                                            className={
-                                                isSelected ? 'bg-primary/5 dark:bg-primary/10' : undefined
-                                            }
                                         >
                                             <DataTableCell align="center" onClick={(e: React.MouseEvent) => e?.stopPropagation()}>
                                                 <div className="flex items-center justify-center">
                                                     <Checkbox
                                                         checked={isSelected}
                                                         onCheckedChange={() => toggleSelect(v.id)}
-                                                        aria-label={`Pilih voucher ${v.voucher_number}`}
+                                                        aria-label={`Pilih bon ${v.voucher_number}`}
                                                     />
                                                 </div>
                                             </DataTableCell>
@@ -259,7 +259,7 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                                             </DataTableCell>
                                             <DataTableCell>
                                                 <div className="font-medium text-foreground">{v.requester?.name}</div>
-                                                <div className="text-[10px] text-muted-foreground font-mono">
+                                                <div className="text-xs text-muted-foreground font-mono">
                                                     {v.requester?.nik}
                                                 </div>
                                             </DataTableCell>
@@ -268,15 +268,15 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                                                     <button
                                                         type="button"
                                                         onClick={() => setReclassifyTarget(v)}
-                                                        className="inline-flex items-center gap-1.5 font-mono text-[11px] bg-muted hover:bg-primary/10 hover:text-primary px-2 py-0.5 rounded transition-colors cursor-pointer"
-                                                        title="Klik untuk koreksi kategori biaya sebelum settlement"
+                                                        className="inline-flex items-center gap-1.5 text-xs bg-muted hover:bg-primary/10 hover:text-primary px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                                                        title="Klik untuk koreksi kategori biaya sebelum rekap"
                                                     >
-                                                        <span>{v.category}</span>
-                                                        <Pencil className="size-2.5 opacity-70" />
+                                                        <span>{catLabel}</span>
+                                                        <Pencil className="size-3 opacity-70" />
                                                     </button>
                                                 ) : (
-                                                    <span className="font-mono text-[11px] bg-muted px-2 py-0.5 rounded">
-                                                        {v.category}
+                                                    <span className="text-xs bg-muted px-2.5 py-1 rounded-md">
+                                                        {catLabel}
                                                     </span>
                                                 )}
                                             </DataTableCell>
@@ -290,11 +290,11 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                                                 <StatusBadge status={v.status} />
                                             </DataTableCell>
                                             <DataTableCell align="center" className="whitespace-nowrap" onClick={(e: React.MouseEvent) => e?.stopPropagation()}>
-                                                <Link href={`/vouchers/${v.id}`}>
-                                                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                                        <Eye className="w-3.5 h-3.5 text-muted-foreground" />
-                                                    </Button>
-                                                </Link>
+                                                <Button asChild variant="ghost" size="icon" className="size-8" title="Lihat Detail Bon">
+                                                    <Link href={`/vouchers/${v.id}`} aria-label={`Lihat detail ${v.voucher_number}`}>
+                                                        <Eye className="size-4 text-muted-foreground" />
+                                                    </Link>
+                                                </Button>
                                             </DataTableCell>
                                         </DataTableRow>
                                     );
@@ -302,16 +302,105 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
                             )}
                         </DataTableBody>
                     </DataTable>
-                </Card>
+                </div>
+
+                {/* Mobile & Tablet Card List (< lg) */}
+                <div className="lg:hidden flex flex-col gap-2">
+                    {vouchers.length > 0 && (
+                        <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                            <label className="inline-flex items-center gap-2 cursor-pointer py-1">
+                                <Checkbox
+                                    checked={vouchers.length > 0 && selectedIds.length === vouchers.length}
+                                    onCheckedChange={toggleSelectAll}
+                                    aria-label="Pilih semua bon"
+                                />
+                                <span>Pilih semua ({vouchers.length} bon)</span>
+                            </label>
+                            <span>Ketuk kartu untuk memilih</span>
+                        </div>
+                    )}
+                    {vouchers.length === 0 ? (
+                        <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center gap-2 shadow-xs">
+                            <CheckCircle2 className="size-10 text-muted-foreground stroke-1" />
+                            <p className="text-sm font-semibold text-foreground">Tidak ada bon yang perlu direkap</p>
+                            <p className="text-xs text-muted-foreground">Semua bon yang sudah dicairkan telah direkap.</p>
+                            <Button asChild variant="outline" size="sm" className="text-xs h-10 mt-2">
+                                <Link href="/vouchers">Kembali ke Daftar Bon</Link>
+                            </Button>
+                        </div>
+                    ) : (
+                        <DataTableMobileList breakpoint="lg">
+                            {vouchers.map((v) => {
+                                const isSelected = selectedIds.includes(v.id);
+                                const catLabel = getCategoryLabel(v.category, categories);
+                                return (
+                                    <DataTableMobileCard key={v.id} selected={isSelected} onClick={() => toggleSelect(v.id)}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                                <Checkbox
+                                                    checked={isSelected}
+                                                    onCheckedChange={() => toggleSelect(v.id)}
+                                                    aria-label={`Pilih bon ${v.voucher_number}`}
+                                                />
+                                                <span className="font-mono font-semibold text-xs text-primary">{v.voucher_number}</span>
+                                            </div>
+                                            <StatusBadge status={v.status} />
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                            <span className="font-medium text-foreground">{v.requester?.name}</span>
+                                            <span>{catLabel}</span>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground line-clamp-2">{v.purpose}</p>
+                                        <div className="flex items-center justify-between pt-2 border-t border-border/60" onClick={(e) => e.stopPropagation()}>
+                                            <span className="num font-bold text-sm text-foreground">{formatMoney(v.amount_cents)}</span>
+                                            <div className="flex items-center gap-1.5">
+                                                {canReclassify && (
+                                                    <Button variant="outline" size="sm" className="h-9 text-xs gap-1" onClick={() => setReclassifyTarget(v)}>
+                                                        <Pencil className="size-3.5" />
+                                                        Kategori
+                                                    </Button>
+                                                )}
+                                                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1">
+                                                    <Link href={`/vouchers/${v.id}`}>
+                                                        <Eye className="size-3.5" />
+                                                        Detail
+                                                    </Link>
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </DataTableMobileCard>
+                                );
+                            })}
+                        </DataTableMobileList>
+                    )}
+                </div>
+
+                {/* Floating Bulk Bar for quick recap without scrolling back to top */}
+                <DataTableBulkBar
+                    selectedCount={selectedIds.length}
+                    totalAmountCents={selectedTotalCents}
+                    onClearSelection={() => setSelectedIds([])}
+                >
+                    <Button
+                        size="sm"
+                        disabled={isSubmitting}
+                        onClick={handleBatchSettle}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5"
+                    >
+                        <CheckCircle2 className="size-3.5" />
+                        Buat Rekap ({selectedIds.length} Bon)
+                    </Button>
+                </DataTableBulkBar>
             </div>
 
             <ConfirmDialog
                 open={showSettleConfirm}
                 onOpenChange={setShowSettleConfirm}
-                title="Penyelesaian Voucher Kas Kecil?"
-                description={`Anda akan menyelesaikan ${selectedIds.length} voucher terpilih dengan total nominal ${formatMoney(selectedTotalCents)}.`}
-                riskNote="Voucher yang diselesaikan akan berstatus SETTLED dan keluar dari perhitungan K_bon rekonsiliasi kas kecil."
-                confirmText="Selesaikan Voucher"
+                variant="positive"
+                title="Buat Rekap Pengeluaran Kas Kecil?"
+                description={`Anda akan membukukan ${selectedIds.length} bon terpilih dengan total nominal ${formatMoney(selectedTotalCents)} ke dokumen rekap kas kecil baru.`}
+                riskNote="Rekap dibuat dengan status Menunggu Cair Pusat. Nilai bon tetap masuk perhitungan bon gantung pada Cash Opname sampai dana pengganti dari pusat dikonfirmasi cair."
+                confirmText="Ya, Buat Rekap"
                 isLoading={isSubmitting}
                 onConfirm={confirmBatchSettle}
             />

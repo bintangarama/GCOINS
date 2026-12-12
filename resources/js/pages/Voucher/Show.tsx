@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowLeft,
     CheckCircle,
     XCircle,
     Banknote,
@@ -16,9 +15,9 @@ import {
     Pencil,
     Undo2,
     Tags,
-    User as UserIcon,
     CopyPlus,
     ArrowRight,
+    Loader2,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -33,11 +32,12 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { Textarea } from '@/components/ui/textarea';
+import { StatusBadge, getRoleLabel } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ReclassifyCategoryDialog } from '@/components/shared/ReclassifyCategoryDialog';
+import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
 import { formatMoney } from '@/lib/money';
 import { PageProps } from '@/types/auth';
 import { PettyCashCategoryItem, PettyCashVoucher } from '@/types/voucher';
@@ -92,7 +92,67 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showRecallConfirm, setShowRecallConfirm] = useState(false);
     const [showReissueConfirm, setShowReissueConfirm] = useState(false);
+    const [showApproveConfirm, setShowApproveConfirm] = useState(false);
+    const [showDisburseConfirm, setShowDisburseConfirm] = useState(false);
+    const [showRefundConfirm, setShowRefundConfirm] = useState(false);
     const [reclassifyDialogOpen, setReclassifyDialogOpen] = useState(false);
+
+    const voucherSteps = [
+        { key: 'SUBMITTED', label: 'Diajukan', shortLabel: 'Ajukan' },
+        { key: 'APPROVED_SS', label: 'Disetujui', shortLabel: 'Setuju' },
+        { key: 'DISBURSED', label: 'Dicairkan', shortLabel: 'Cair' },
+        { key: 'SETTLED', label: 'Direkap Pusat', shortLabel: 'Rekap' },
+    ];
+
+    const stepIndexByStatus: Record<string, number> = {
+        DRAFT: 0,
+        SUBMITTED: 0,
+        APPROVED_SS: 1,
+        DISBURSED: 2,
+        SETTLED: 3,
+    };
+
+    const stepperTerminal =
+        voucher.status === 'REJECTED'
+            ? {
+                  tone: 'danger' as const,
+                  label: 'Pengajuan Bon Ditolak',
+                  description: voucher.rejection_reason || 'Bon ditolak oleh pemeriksa. Anda dapat membuat pengajuan baru dengan bukti lengkap.',
+              }
+            : voucher.status === 'REJECTED_REFUND_PENDING'
+              ? {
+                    tone: 'warning' as const,
+                    label: 'Pencairan Dibatalkan — Menunggu Pengembalian Uang Fisik',
+                    description: 'Pemohon wajib mengembalikan uang tunai ke Kasir Utama (SAC) agar bon dapat diselesaikan.',
+                }
+              : voucher.status === 'REFUNDED'
+                ? {
+                      tone: 'neutral' as const,
+                      label: 'Dana Tunai Telah Dikembalikan ke Kasir',
+                      description: 'Transaksi dibatalkan dan kas fisik telah dikembalikan. Gunakan Ajukan Ulang jika ingin membuat bon pengganti.',
+                  }
+                : null;
+
+    const formatAuditLabel = (action: string): string => {
+        const labels: Record<string, string> = {
+            CREATE_VOUCHER: 'Bon dibuat',
+            UPDATE_VOUCHER: 'Draft diperbarui',
+            SUBMIT_VOUCHER: 'Bon diajukan',
+            RECALL_VOUCHER: 'Ditarik kembali ke draft',
+            RECLASSIFY_CATEGORY: 'Kategori diubah',
+            APPROVE_VOUCHER: 'Bon disetujui',
+            BULK_APPROVE_VOUCHER: 'Disetujui massal',
+            REJECT_VOUCHER: 'Bon ditolak',
+            DISBURSE_VOUCHER: 'Dana tunai dicairkan',
+            CANCEL_VOUCHER: 'Pencairan dibatalkan',
+            CONFIRM_REFUND: 'Pengembalian dana dikonfirmasi',
+            SETTLE_VOUCHER: 'Selesai direkap & cair pusat',
+            UNSETTLE_VOUCHER: 'Dilepas dari rekap',
+            REISSUE_VOUCHER: 'Diterbitkan ulang',
+            REISSUED_TO_NEW_VOUCHER: 'Digantikan bon baru',
+        };
+        return labels[action] ?? action.replaceAll('_', ' ').toLowerCase();
+    };
 
     const isSacOrSm = Boolean(currentUser && ['SAC', 'SM'].includes(currentUser.role));
     const willSubmitOnReissue = isSacOrSm && Boolean(voucher.receipt_image_url);
@@ -109,16 +169,16 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
 
     return (
         <AppLayout
-            title={`Voucher ${voucher.voucher_number}`}
+            title={`Bon ${voucher.voucher_number}`}
             breadcrumbs={[
                 { title: 'Dashboard', href: '/dashboard' },
                 { title: 'Bon Kas Kecil', href: '/vouchers' },
                 { title: voucher.voucher_number, href: `/vouchers/${voucher.id}` },
             ]}
         >
-            <Head title={`Voucher ${voucher.voucher_number}`} />
+            <Head title={`Bon ${voucher.voucher_number}`} />
 
-            <div className="max-w-5xl flex flex-col gap-6">
+            <div className="max-w-5xl mx-auto flex flex-col gap-5">
                 <PageHeader
                     title={voucher.voucher_number}
                     description={`Dibuat pada ${new Date(voucher.created_at).toLocaleDateString('id-ID', {
@@ -138,10 +198,10 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 asChild
                                 variant="outline"
                                 size="sm"
-                                className="text-xs h-8 gap-1.5"
+                                className="text-xs h-9 gap-1.5"
                             >
                                 <Link href={`/vouchers/${voucher.id}/edit`}>
-                                    <Pencil className="w-3.5 h-3.5" />
+                                    <Pencil className="size-3.5" />
                                     Edit Draft
                                 </Link>
                             </Button>
@@ -152,9 +212,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 variant="destructive"
                                 size="sm"
                                 onClick={handleDelete}
-                                className="text-xs h-8 gap-1.5"
+                                className="text-xs h-9 gap-1.5"
                             >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="size-3.5" />
                                 Hapus Draft
                             </Button>
                         )}
@@ -164,9 +224,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 size="sm"
                                 disabled={isSubmitting}
                                 onClick={() => handleAction('submit')}
-                                className="text-xs h-8 gap-1.5"
+                                className="text-xs h-9 gap-1.5"
                             >
-                                <Send className="w-3.5 h-3.5" />
+                                {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
                                 Ajukan Bon
                             </Button>
                         )}
@@ -177,7 +237,7 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 size="sm"
                                 disabled={isSubmitting}
                                 onClick={() => setShowRecallConfirm(true)}
-                                className="text-xs h-8 gap-1.5"
+                                className="text-xs h-9 gap-1.5"
                             >
                                 <Undo2 className="size-3.5" />
                                 Tarik ke Draft
@@ -190,7 +250,7 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 size="sm"
                                 disabled={isSubmitting}
                                 onClick={() => setReclassifyDialogOpen(true)}
-                                className="text-xs h-8 gap-1.5"
+                                className="text-xs h-9 gap-1.5"
                             >
                                 <Tags className="size-3.5" />
                                 Ubah Kategori
@@ -201,10 +261,10 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                             <Button
                                 size="sm"
                                 disabled={isSubmitting}
-                                onClick={() => handleAction('approve')}
-                                className="text-xs h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                onClick={() => setShowApproveConfirm(true)}
+                                className="text-xs h-9 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
                             >
-                                <CheckCircle className="w-3.5 h-3.5" />
+                                <CheckCircle className="size-3.5" />
                                 Setujui Bon
                             </Button>
                         )}
@@ -214,9 +274,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setRejectDialogOpen(true)}
-                                className="text-xs h-8 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+                                className="text-xs h-9 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
                             >
-                                <XCircle className="w-3.5 h-3.5" />
+                                <XCircle className="size-3.5" />
                                 Tolak Bon
                             </Button>
                         )}
@@ -225,10 +285,10 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                             <Button
                                 size="sm"
                                 disabled={isSubmitting}
-                                onClick={() => handleAction('disburse')}
-                                className="text-xs h-8 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
+                                onClick={() => setShowDisburseConfirm(true)}
+                                className="text-xs h-9 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
                             >
-                                <Banknote className="w-3.5 h-3.5" />
+                                <Banknote className="size-3.5" />
                                 Cairkan Tunai
                             </Button>
                         )}
@@ -238,9 +298,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setCancelDialogOpen(true)}
-                                className="text-xs h-8 gap-1.5 text-orange-600 border-orange-300 hover:bg-orange-50"
+                                className="text-xs h-9 gap-1.5 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800 hover:bg-orange-50 dark:hover:bg-orange-950/40"
                             >
-                                <RotateCcw className="w-3.5 h-3.5" />
+                                <RotateCcw className="size-3.5" />
                                 Batalkan Pencairan
                             </Button>
                         )}
@@ -249,10 +309,10 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                             <Button
                                 size="sm"
                                 disabled={isSubmitting}
-                                onClick={() => handleAction('refund')}
-                                className="text-xs h-8 gap-1.5 bg-slate-700 hover:bg-slate-800 text-white"
+                                onClick={() => setShowRefundConfirm(true)}
+                                className="text-xs h-9 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground"
                             >
-                                <CheckCircle className="w-3.5 h-3.5" />
+                                <CheckCircle className="size-3.5" />
                                 Konfirmasi Pengembalian Kas
                             </Button>
                         )}
@@ -262,20 +322,35 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 size="sm"
                                 disabled={isSubmitting}
                                 onClick={() => setShowReissueConfirm(true)}
-                                className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                                className="text-xs h-9 gap-1.5"
                             >
-                                <CopyPlus className="w-3.5 h-3.5" />
+                                <CopyPlus className="size-3.5" />
                                 Ajukan Ulang
                             </Button>
                         )}
                     </div>
                 </PageHeader>
 
+                {/* Guided Workflow Visual Stepper */}
+                <WorkflowStepper
+                    steps={voucherSteps}
+                    currentStepIndex={stepIndexByStatus[voucher.status] ?? 0}
+                    title="Tahapan Proses Bon Kas Kecil"
+                    statusNote={
+                        voucher.status === 'DRAFT'
+                            ? 'Belum diajukan (Draft)'
+                            : voucher.status === 'DISBURSED' && voucher.settlement
+                              ? 'Dalam Rekap · Menunggu Cair Pusat'
+                              : undefined
+                    }
+                    terminalState={stepperTerminal}
+                />
+
                 {/* Lineage Banner: Bound to a pending KKCL Settlement Recap */}
                 {voucher.status === 'DISBURSED' && voucher.settlement && (
-                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5">
-                            <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                            <Clock className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                             <div>
                                 <span className="font-semibold">Dalam Rekap (Menunggu Cair Pusat): </span>
                                 Bon ini sudah tergabung dalam dokumen rekap{' '}
@@ -288,7 +363,7 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 dan menunggu konfirmasi pencairan dana dari pusat. Kategori dan pembatalan bon terkunci selama masih terikat rekap.
                             </div>
                         </div>
-                        <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1 shrink-0 border-amber-300 dark:border-amber-700">
+                        <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1 shrink-0 self-start sm:self-center border-amber-300 dark:border-amber-700">
                             <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
                                 Buka Rekap
                                 <ArrowRight className="size-3" />
@@ -299,9 +374,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
 
                 {/* Lineage Banner: Already reissued to a new voucher */}
                 {voucher.active_reissue && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3.5 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-3">
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl p-3.5 text-xs text-blue-800 dark:text-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5">
-                            <CopyPlus className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                            <CopyPlus className="size-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
                             <div>
                                 <span className="font-semibold">Sudah Diajukan Ulang: </span>
                                 Bon ini telah diterbitkan ulang dengan nomor baru{' '}
@@ -314,7 +389,7 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 .
                             </div>
                         </div>
-                        <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1 shrink-0 border-blue-300 dark:border-blue-700">
+                        <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1 shrink-0 self-start sm:self-center border-blue-300 dark:border-blue-700">
                             <Link href={`/vouchers/${voucher.active_reissue.id}`}>
                                 Lihat Bon Baru
                                 <ArrowRight className="size-3" />
@@ -458,22 +533,31 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                         ) : (
                                             <Dialog>
                                                 <DialogTrigger asChild>
-                                                    <div className="relative group cursor-pointer border rounded-lg overflow-hidden bg-muted/20 aspect-video flex items-center justify-center">
+                                                    <button
+                                                        type="button"
+                                                        className="relative group w-full cursor-pointer border rounded-lg overflow-hidden bg-muted/20 aspect-video flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        aria-label="Perbesar foto kuitansi"
+                                                    >
                                                         <img
                                                             src={voucher.receipt_image_url}
-                                                            alt="Receipt"
+                                                            alt="Foto kuitansi"
                                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                                                         />
-                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
-                                                            <ZoomIn className="w-4 h-4" />
+                                                        <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
+                                                            <ZoomIn className="size-4" />
                                                             Perbesar
-                                                        </div>
-                                                    </div>
+                                                        </span>
+                                                    </button>
                                                 </DialogTrigger>
-                                                <DialogContent className="max-w-3xl p-2 bg-background/95">
+                                                <DialogContent className="max-w-3xl p-3 bg-background/95">
+                                                    <DialogHeader>
+                                                        <DialogTitle className="text-sm font-semibold">
+                                                            Bukti Struk / Kuitansi — {voucher.voucher_number}
+                                                        </DialogTitle>
+                                                    </DialogHeader>
                                                     <img
                                                         src={voucher.receipt_image_url}
-                                                        alt="Enlarged Receipt"
+                                                        alt="Foto kuitansi diperbesar"
                                                         className="w-full max-h-[80vh] object-contain rounded-md"
                                                     />
                                                 </DialogContent>
@@ -505,22 +589,31 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                         ) : (
                                             <Dialog>
                                                 <DialogTrigger asChild>
-                                                    <div className="relative group cursor-pointer border rounded-lg overflow-hidden bg-muted/20 aspect-video flex items-center justify-center">
+                                                    <button
+                                                        type="button"
+                                                        className="relative group w-full cursor-pointer border rounded-lg overflow-hidden bg-muted/20 aspect-video flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        aria-label="Perbesar foto barang"
+                                                    >
                                                         <img
                                                             src={voucher.item_photo_url}
-                                                            alt="Item"
+                                                            alt="Foto barang"
                                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                                                         />
-                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
-                                                            <ZoomIn className="w-4 h-4" />
+                                                        <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-medium">
+                                                            <ZoomIn className="size-4" />
                                                             Perbesar
-                                                        </div>
-                                                    </div>
+                                                        </span>
+                                                    </button>
                                                 </DialogTrigger>
-                                                <DialogContent className="max-w-3xl p-2 bg-background/95">
+                                                <DialogContent className="max-w-3xl p-3 bg-background/95">
+                                                    <DialogHeader>
+                                                        <DialogTitle className="text-sm font-semibold">
+                                                            Foto Barang / Pengiriman — {voucher.voucher_number}
+                                                        </DialogTitle>
+                                                    </DialogHeader>
                                                     <img
                                                         src={voucher.item_photo_url}
-                                                        alt="Enlarged Item"
+                                                        alt="Foto barang diperbesar"
                                                         className="w-full max-h-[80vh] object-contain rounded-md"
                                                     />
                                                 </DialogContent>
@@ -550,12 +643,12 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                 <div className="relative border-l border-border pl-4 space-y-4 text-xs">
                                     {/* Created */}
                                     <div className="relative">
-                                        <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-primary" />
-                                        <p className="font-semibold text-foreground">Voucher Dibuat</p>
-                                        <p className="text-muted-foreground text-[11px]">
-                                            Oleh {voucher.requester?.name} ({voucher.requester?.role})
+                                        <div className="absolute -left-[21px] top-0.5 size-2.5 rounded-full bg-primary" />
+                                        <p className="font-semibold text-foreground">Bon Dibuat</p>
+                                        <p className="text-muted-foreground text-xs">
+                                            Oleh {voucher.requester?.name} · {getRoleLabel(voucher.requester?.role)}
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-[11px] text-muted-foreground">
                                             {new Date(voucher.created_at).toLocaleString('id-ID')}
                                         </p>
                                     </div>
@@ -563,12 +656,12 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                     {/* Approved */}
                                     {voucher.approved_at && (
                                         <div className="relative">
-                                            <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                                            <div className="absolute -left-[21px] top-0.5 size-2.5 rounded-full bg-amber-500" />
                                             <p className="font-semibold text-foreground">Disetujui</p>
-                                            <p className="text-muted-foreground text-[11px]">
-                                                Oleh {voucher.approved_by?.name} ({voucher.approved_by?.role})
+                                            <p className="text-muted-foreground text-xs">
+                                                Oleh {voucher.approved_by?.name} · {getRoleLabel(voucher.approved_by?.role)}
                                             </p>
-                                            <p className="text-[10px] text-muted-foreground">
+                                            <p className="text-[11px] text-muted-foreground">
                                                 {new Date(voucher.approved_at).toLocaleString('id-ID')}
                                             </p>
                                         </div>
@@ -577,12 +670,12 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                     {/* Disbursed */}
                                     {voucher.disbursed_at && (
                                         <div className="relative">
-                                            <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-purple-500" />
-                                            <p className="font-semibold text-foreground">Kas Dicairkan (K_bon)</p>
-                                            <p className="text-muted-foreground text-[11px]">
-                                                Oleh {voucher.disbursed_by?.name} (SAC)
+                                            <div className="absolute -left-[21px] top-0.5 size-2.5 rounded-full bg-indigo-500" />
+                                            <p className="font-semibold text-foreground">Dana Tunai Dicairkan</p>
+                                            <p className="text-muted-foreground text-xs">
+                                                Oleh {voucher.disbursed_by?.name} · Kasir Utama (SAC)
                                             </p>
-                                            <p className="text-[10px] text-muted-foreground">
+                                            <p className="text-[11px] text-muted-foreground">
                                                 {new Date(voucher.disbursed_at).toLocaleString('id-ID')}
                                             </p>
                                         </div>
@@ -591,9 +684,9 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                     {/* Settled */}
                                     {voucher.settled_at && (
                                         <div className="relative">
-                                            <div className="absolute -left-[21px] top-0.5 w-2.5 h-2.5 rounded-full bg-green-600" />
-                                            <p className="font-semibold text-foreground">Selesai (Settled)</p>
-                                            <p className="text-[10px] text-muted-foreground">
+                                            <div className="absolute -left-[21px] top-0.5 size-2.5 rounded-full bg-emerald-600" />
+                                            <p className="font-semibold text-foreground">Selesai Direkap &amp; Cair Pusat</p>
+                                            <p className="text-[11px] text-muted-foreground">
                                                 {new Date(voucher.settled_at).toLocaleString('id-ID')}
                                             </p>
                                         </div>
@@ -604,23 +697,25 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
 
                         {/* Audit Logs list */}
                         {voucher.audit_logs && voucher.audit_logs.length > 0 && (
-                            <Card className="border shadow-sm">
-                                <CardHeader className="pb-2 border-b">
+                            <Card>
+                                <CardHeader className="pb-2 border-b border-border">
                                     <CardTitle className="text-xs font-semibold text-muted-foreground uppercase">
-                                        Audit Trail ({voucher.audit_logs.length})
+                                        Riwayat Aktivitas ({voucher.audit_logs.length})
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent className="p-3 divide-y divide-border text-[11px]">
+                                <CardContent className="p-3.5 divide-y divide-border text-xs">
                                     {voucher.audit_logs.map((log) => (
-                                        <div key={log.id} className="py-2 first:pt-0 last:pb-0 space-y-0.5">
-                                            <div className="flex justify-between items-center font-mono font-medium">
-                                                <span>{log.action}</span>
-                                                <span className="text-[10px] text-muted-foreground">
-                                                    {log.performed_by?.name || 'User'}
+                                        <div key={log.id} className="py-2 first:pt-0 last:pb-0 flex flex-col gap-0.5">
+                                            <div className="flex justify-between items-center gap-2 font-medium">
+                                                <span className="text-foreground">{formatAuditLabel(log.action)}</span>
+                                                <span className="text-[11px] text-muted-foreground shrink-0">
+                                                    {log.performed_by?.name || 'Sistem'}
                                                 </span>
                                             </div>
-                                            {log.ip_address && (
-                                                <p className="text-[10px] text-muted-foreground">IP: {log.ip_address}</p>
+                                            {log.created_at && (
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    {new Date(log.created_at).toLocaleString('id-ID')}
+                                                </p>
                                             )}
                                         </div>
                                     ))}
@@ -632,32 +727,35 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
             </div>
 
             {/* Reject Modal */}
-            <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
-                <DialogContent>
+            <Dialog open={rejectDialogOpen} onOpenChange={(open) => !isSubmitting && setRejectDialogOpen(open)}>
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="text-base text-destructive">Tolak Pengajuan Voucher</DialogTitle>
+                        <DialogTitle className="text-base text-destructive">Tolak Pengajuan Bon</DialogTitle>
                         <DialogDescription className="text-xs">
-                            Masukkan alasan penolakan secara jelas. Alasan ini akan tercatat dalam audit log dan disampaikan ke pemohon.
+                            Masukkan alasan penolakan secara jelas agar tercatat pada riwayat dan dapat diperbaiki oleh pemohon.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2 py-2">
+                    <div className="flex flex-col gap-2 py-2">
                         <Label htmlFor="reason" className="text-xs font-semibold">
                             Alasan Penolakan <span className="text-destructive">*</span>
                         </Label>
-                        <Input
+                        <Textarea
                             id="reason"
+                            rows={3}
                             placeholder="Contoh: Kuitansi tidak ada stempel toko atau nominal buram"
                             value={rejectionReason}
                             onChange={(e) => setRejectionReason(e.target.value)}
-                            className="text-xs"
+                            disabled={isSubmitting}
+                            className="text-base sm:text-xs"
                         />
                     </div>
                     <DialogFooter>
                         <Button
                             variant="outline"
                             size="sm"
+                            disabled={isSubmitting}
                             onClick={() => setRejectDialogOpen(false)}
-                            className="text-xs"
+                            className="h-10 sm:h-9 text-xs"
                         >
                             Batal
                         </Button>
@@ -670,43 +768,47 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                     setRejectDialogOpen(false)
                                 )
                             }
-                            className="text-xs"
+                            className="h-10 sm:h-9 text-xs gap-1.5"
                         >
-                            Konfirmasi Tolak
+                            {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
+                            {isSubmitting ? 'Memproses...' : 'Konfirmasi Tolak'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             {/* Cancel Modal */}
-            <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-                <DialogContent>
+            <Dialog open={cancelDialogOpen} onOpenChange={(open) => !isSubmitting && setCancelDialogOpen(open)}>
+                <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="text-base text-orange-600">
-                            Batalkan Voucher Setelah Pencairan
+                        <DialogTitle className="text-base text-orange-700 dark:text-orange-400">
+                            Batalkan Bon Setelah Pencairan
                         </DialogTitle>
                         <DialogDescription className="text-xs">
                             Pembatalan ini menandai bahwa uang kas kecil telah dikeluarkan tetapi transaksi dibatalkan. Staf pemohon wajib mengembalikan uang fisik ke kasir.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2 py-2">
+                    <div className="flex flex-col gap-2 py-2">
                         <Label htmlFor="cancelReason" className="text-xs font-semibold">
                             Alasan Pembatalan <span className="text-destructive">*</span>
                         </Label>
-                        <Input
+                        <Textarea
                             id="cancelReason"
+                            rows={3}
                             placeholder="Contoh: Barang diretur ke toko atau pesanan dibatalkan"
                             value={cancellationReason}
                             onChange={(e) => setCancellationReason(e.target.value)}
-                            className="text-xs"
+                            disabled={isSubmitting}
+                            className="text-base sm:text-xs"
                         />
                     </div>
                     <DialogFooter>
                         <Button
                             variant="outline"
                             size="sm"
+                            disabled={isSubmitting}
                             onClick={() => setCancelDialogOpen(false)}
-                            className="text-xs"
+                            className="h-10 sm:h-9 text-xs"
                         >
                             Kembali
                         </Button>
@@ -718,20 +820,54 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                                     setCancelDialogOpen(false)
                                 )
                             }
-                            className="text-xs bg-orange-600 hover:bg-orange-700 text-white"
+                            className="h-10 sm:h-9 text-xs gap-1.5 bg-orange-600 hover:bg-orange-700 text-white"
                         >
-                            Batalkan & Tagih Refund
+                            {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
+                            {isSubmitting ? 'Memproses...' : 'Batalkan & Tagih Pengembalian'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             <ConfirmDialog
+                open={showApproveConfirm}
+                onOpenChange={setShowApproveConfirm}
+                variant="positive"
+                title="Setujui Pengajuan Bon?"
+                description={`Setujui bon ${voucher.voucher_number} sebesar ${formatMoney(voucher.amount_cents)} agar siap dicairkan oleh Kasir Utama?`}
+                confirmText="Ya, Setujui Bon"
+                isLoading={isSubmitting}
+                onConfirm={() => handleAction('approve', undefined, () => setShowApproveConfirm(false))}
+            />
+
+            <ConfirmDialog
+                open={showDisburseConfirm}
+                onOpenChange={setShowDisburseConfirm}
+                variant="positive"
+                title="Cairkan Dana Tunai?"
+                description={`Konfirmasi bahwa dana tunai sebesar ${formatMoney(voucher.amount_cents)} untuk bon ${voucher.voucher_number} telah diserahkan kepada pemohon.`}
+                confirmText="Ya, Cairkan Tunai"
+                isLoading={isSubmitting}
+                onConfirm={() => handleAction('disburse', undefined, () => setShowDisburseConfirm(false))}
+            />
+
+            <ConfirmDialog
+                open={showRefundConfirm}
+                onOpenChange={setShowRefundConfirm}
+                variant="positive"
+                title="Konfirmasi Pengembalian Kas?"
+                description={`Konfirmasi bahwa uang tunai sebesar ${formatMoney(voucher.amount_cents)} dari pembatalan bon ${voucher.voucher_number} sudah diterima kembali di brankas kasir.`}
+                confirmText="Ya, Dana Sudah Kembali"
+                isLoading={isSubmitting}
+                onConfirm={() => handleAction('refund', undefined, () => setShowRefundConfirm(false))}
+            />
+
+            <ConfirmDialog
                 open={showDeleteConfirm}
                 onOpenChange={setShowDeleteConfirm}
                 title="Hapus Draft Bon?"
                 description={`Apakah Anda yakin ingin menghapus pengajuan bon kas kecil nomor ${voucher.voucher_number}?`}
-                riskNote="Draft voucher yang dihapus tidak dapat dipulihkan kembali."
+                riskNote="Draft bon yang dihapus tidak dapat dipulihkan kembali."
                 confirmText="Hapus Draft"
                 variant="destructive"
                 onConfirm={confirmDelete}

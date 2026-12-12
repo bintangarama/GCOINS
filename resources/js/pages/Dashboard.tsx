@@ -26,7 +26,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getRoleLabel } from '@/components/shared/StatusBadge';
 import { isRequesterRole, PageProps, REQUESTER_ROLES, Role } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -137,11 +137,64 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
     const getActivityIcon = (entityName: string) => {
         const name = entityName.toUpperCase();
-        if (name.includes('VOUCHER')) return <Receipt className="w-3.5 h-3.5 text-blue-600" />;
-        if (name.includes('OPNAME') || name.includes('SESSION')) return <Coins className="w-3.5 h-3.5 text-emerald-600" />;
-        if (name.includes('BRI')) return <Building2 className="w-3.5 h-3.5 text-amber-600" />;
-        if (name.includes('USER')) return <Users className="w-3.5 h-3.5 text-purple-600" />;
-        return <Activity className="w-3.5 h-3.5 text-slate-500" />;
+        if (name.includes('VOUCHER') || name.includes('SETTLEMENT')) {
+            return <Receipt className="size-3.5 text-primary" />;
+        }
+        if (name.includes('OPNAME') || name.includes('SESSION')) {
+            return <Coins className="size-3.5 text-emerald-600 dark:text-emerald-400" />;
+        }
+        if (name.includes('BRI')) {
+            return <Building2 className="size-3.5 text-amber-600 dark:text-amber-400" />;
+        }
+        if (name.includes('USER')) {
+            return <Users className="size-3.5 text-indigo-600 dark:text-indigo-400" />;
+        }
+        return <Activity className="size-3.5 text-muted-foreground" />;
+    };
+
+    const formatActivityAction = (action: string): string => {
+        const labels: Record<string, string> = {
+            CREATE_VOUCHER: 'Membuat bon baru',
+            UPDATE_VOUCHER: 'Memperbarui draft bon',
+            SUBMIT_VOUCHER: 'Mengajukan bon kas kecil',
+            APPROVE_VOUCHER: 'Menyetujui bon kas kecil',
+            BULK_APPROVE_VOUCHER: 'Menyetujui bon secara massal',
+            REJECT_VOUCHER: 'Menolak pengajuan bon',
+            DISBURSE_VOUCHER: 'Mencairkan dana bon tunai',
+            CANCEL_VOUCHER: 'Membatalkan pencairan bon',
+            CONFIRM_REFUND: 'Mengonfirmasi pengembalian dana',
+            SETTLE_VOUCHER: 'Menyelesaikan rekap bon',
+            UNSETTLE_VOUCHER: 'Melepas bon dari rekap',
+            RECLASSIFY_CATEGORY: 'Mengubah kategori bon',
+            RECALL_VOUCHER: 'Menarik bon kembali ke draft',
+            REISSUE_VOUCHER: 'Menerbitkan ulang bon',
+            CREATE_SETTLEMENT_RECAP: 'Membuat rekap kas kecil',
+            CONFIRM_SETTLEMENT_REIMBURSEMENT: 'Mengonfirmasi dana cair pusat',
+            CANCEL_SETTLEMENT_RECAP: 'Membatalkan rekap kas kecil',
+            OPEN_OPNAME_SESSION: 'Membuka sesi cash opname',
+            SUBMIT_OPNAME_SESSION: 'Mengajukan verifikasi opname',
+            VERIFY_OPNAME_SESSION: 'Memverifikasi sesi opname',
+            APPROVE_OPNAME_SESSION: 'Menyetujui final sesi opname',
+            REJECT_OPNAME_SESSION: 'Mengembalikan sesi opname',
+            CREATE_BRI_INFLOW: 'Mencatat dana masuk BRI',
+            CREATE_BRI_OUTFLOW: 'Mencatat pengeluaran BRI',
+            APPROVE_BRI_OUTFLOW: 'Menyetujui pengeluaran BRI',
+            REJECT_BRI_OUTFLOW: 'Menolak pengeluaran BRI',
+        };
+        return labels[action] ?? action.replaceAll('_', ' ').toLowerCase();
+    };
+
+    const formatActivityEntity = (entityName: string): string => {
+        const map: Record<string, string> = {
+            PettyCashVoucher: 'Bon Kas Kecil',
+            PettyCashSettlement: 'Rekap Kas Kecil',
+            CashOpnameSession: 'Cash Opname',
+            BriFundPosting: 'Mutasi BRI',
+            User: 'Pengguna',
+            Store: 'Pengaturan Toko',
+            PettyCashCategory: 'Kategori Kas Kecil',
+        };
+        return map[entityName] ?? entityName;
     };
 
     // Color palette for category breakdown
@@ -160,22 +213,15 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
             <div className="space-y-6">
                 {/* Welcome PageHeader */}
                 <PageHeader
-                    title={`Selamat Datang, ${user?.name}`}
+                    title={`Halo, ${user?.name}`}
                     description={
                         user?.store
                             ? user.store.name.replace(/^Toko\s+/i, '')
-                            : 'Administrator Pusat (Seluruh Toko)'
+                            : 'Administrator Pusat'
                     }
                     icon={LayoutDashboard}
                 >
                     <StatusBadge status={user?.role || 'SOA'} />
-                    <Badge
-                        variant="outline"
-                        className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs px-3 py-1 font-mono"
-                    >
-                        <CheckCircle2 className="size-3.5 mr-1.5 text-emerald-600 dark:text-emerald-400" />
-                        Operasional Aktif
-                    </Badge>
                 </PageHeader>
 
                 {/* ==================================================================================== */}
@@ -192,24 +238,24 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                             <AlertTriangle className="size-5" />
                                         </div>
                                         <div>
-                                            <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                                            <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200 flex flex-wrap items-center gap-2">
                                                 <span>{data.aging_vouchers_count} Bon Gantung &gt; 3 Hari Belum Direkap</span>
-                                                <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[10px]">
+                                                <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-xs">
                                                     Total: {formatMoney(data.aging_vouchers_amount_cents)}
                                                 </Badge>
                                             </h4>
-                                            <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-1">
-                                                Terdapat bon yang sudah dicairkan namun belum dibukukan ke rekap KKCL. Pastikan nota fisik asli sudah diterima kasir.
+                                            <p className="text-xs text-amber-800/85 dark:text-amber-300/85 mt-1">
+                                                Terdapat bon yang sudah dicairkan namun belum dibukukan ke rekap kas kecil. Pastikan nota fisik asli sudah diterima kasir.
                                             </p>
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                                        <Link href={isSAC ? '/vouchers/settlement' : '/vouchers'}>
-                                            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white shadow-xs text-xs h-8">
+                                        <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white shadow-xs text-xs h-9">
+                                            <Link href={isSAC ? '/vouchers/settlement' : '/vouchers?status=DISBURSED'}>
                                                 {isSAC ? 'Rekap Bon Sekarang' : 'Lihat Bon Gantung'}
                                                 <ArrowRight className="size-3.5 ml-1.5" />
-                                            </Button>
-                                        </Link>
+                                            </Link>
+                                        </Button>
                                     </div>
                                 </div>
                             </div>
@@ -242,51 +288,51 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                             </p>
                                         </div>
                                     </div>
-                                    <Link href="/opname/active" className="self-end sm:self-center shrink-0">
-                                        <Button size="sm" variant="outline" className="border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs h-8">
+                                    <Button asChild size="sm" variant="outline" className="self-end sm:self-center shrink-0 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs h-9">
+                                        <Link href="/opname/active">
                                             Buka Sesi Opname
                                             <ArrowRight className="size-3.5 ml-1.5" />
-                                        </Button>
-                                    </Link>
+                                        </Link>
+                                    </Button>
                                 </div>
                             </div>
                         ) : (
-                            <div className="rounded-xl border border-slate-200 bg-card p-4 dark:border-border transition-all">
+                            <div className="rounded-xl border border-border bg-card p-4 transition-all shadow-xs">
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                                     <div className="flex items-start gap-3">
                                         <div className="p-2 rounded-lg bg-muted text-muted-foreground shrink-0 mt-0.5">
                                             <Clock className="size-5 text-amber-500" />
                                         </div>
                                         <div>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <h4 className="text-sm font-semibold text-foreground">
                                                     Sesi Cash Opname Hari Ini Belum Dibuka
                                                 </h4>
-                                                <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950/40">
+                                                <Badge variant="outline" className="text-xs text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40">
                                                     Menunggu Input Kasir
                                                 </Badge>
                                             </div>
                                             <p className="text-xs text-muted-foreground mt-1">
                                                 {isSAC
-                                                    ? 'Wajib menghitung fisik 11 pecahan uang di brankas kas kecil hari ini dan buka sesi sebelum tutup toko.'
-                                                    : 'Menunggu Kasir (SAC) membuka sesi perhitungan fisik brankas untuk disaksikan & diverifikasi.'}
+                                                    ? 'Wajib menghitung fisik pecahan uang di brankas kas kecil hari ini sebelum tutup toko.'
+                                                    : 'Menunggu Kasir Utama (SAC) membuka sesi penghitungan fisik brankas untuk disaksikan & diverifikasi.'}
                                             </p>
                                         </div>
                                     </div>
-                                    <Link href="/opname/active" className="self-end sm:self-center shrink-0">
-                                        <Button
-                                            size="sm"
-                                            className={cn(
-                                                'text-xs h-8',
-                                                isSAC
-                                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                    : 'variant-outline'
-                                            )}
-                                        >
+                                    <Button
+                                        asChild
+                                        size="sm"
+                                        variant={isSAC ? 'default' : 'outline'}
+                                        className={cn(
+                                            'self-end sm:self-center shrink-0 text-xs h-9',
+                                            isSAC && 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                        )}
+                                    >
+                                        <Link href="/opname/active">
                                             {isSAC ? 'Buka Cash Opname Sekarang' : 'Periksa Jadwal Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
-                                        </Button>
-                                    </Link>
+                                        </Link>
+                                    </Button>
                                 </div>
                             </div>
                         )}
@@ -329,7 +375,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
                         {/* SOA Card 2: Siap Ambil Uang di Kasir */}
                         <Link
-                            href="/vouchers"
+                            href="/vouchers?status=APPROVED_SS"
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full transition-all duration-200 hover:border-emerald-500/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
@@ -357,7 +403,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
                         {/* SOA Card 3: Menunggu Review SS */}
                         <Link
-                            href="/vouchers"
+                            href="/vouchers?status=SUBMITTED"
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full transition-all duration-200 hover:border-blue-500/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
@@ -385,7 +431,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
                         {/* SOA Card 4: Ditolak */}
                         <Link
-                            href="/vouchers"
+                            href="/vouchers?status=REJECTED"
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full transition-all duration-200 hover:border-red-500/50 hover:shadow-md hover:-translate-y-0.5 cursor-pointer">
@@ -445,7 +491,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                             <span>Plafon: {formatMoney(data.imprest_cents)}</span>
                                             <span className={cn(
                                                 'font-semibold',
-                                                data.burn_rate_percentage >= 80 ? 'text-red-600' : data.burn_rate_percentage >= 50 ? 'text-amber-600' : 'text-emerald-600'
+                                                data.burn_rate_percentage >= 80
+                                                    ? 'text-red-600 dark:text-red-400'
+                                                    : data.burn_rate_percentage >= 50
+                                                      ? 'text-amber-600 dark:text-amber-400'
+                                                      : 'text-emerald-600 dark:text-emerald-400'
                                             )}>
                                                 {data.burn_rate_percentage}% terpakai
                                             </span>
@@ -460,7 +510,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                           ? 'bg-amber-500'
                                                           : 'bg-emerald-500'
                                                 )}
-                                                style={{ width: `${data.burn_rate_percentage}%` }}
+                                                style={{ width: `${Math.min(100, Math.max(0, data.burn_rate_percentage))}%` }}
                                             />
                                         </div>
                                     </div>
@@ -490,7 +540,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         {formatMoney(data.disbursed_pending_settlement_cents)}
                                     </div>
                                     <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
-                                        <span className="font-semibold text-purple-600">{data.pending_vouchers_count}</span>
+                                        <span className="font-semibold text-primary">{data.pending_vouchers_count}</span>
                                         <span>bon menunggu persetujuan</span>
                                     </p>
                                 </CardContent>
@@ -619,7 +669,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                     ) : (
                                         <div className="divide-y divide-border">
                                             {data.my_recent_vouchers.map((v) => (
-                                                <div key={v.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
+                                                <Link
+                                                    key={v.id}
+                                                    href={`/vouchers/${v.id}`}
+                                                    className="block py-3.5 first:pt-0 last:pb-0 -mx-2 px-2 rounded-lg hover:bg-muted/40 transition-colors space-y-2"
+                                                >
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div className="min-w-0 flex-1">
                                                             <div className="flex items-center gap-2 flex-wrap">
@@ -631,16 +685,16 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                             <p className="text-sm text-foreground mt-1 line-clamp-1 font-medium">
                                                                 {v.purpose}
                                                             </p>
-                                                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                            <p className="text-xs text-muted-foreground mt-0.5">
                                                                 Diajukan pada {v.created_at}
                                                             </p>
                                                         </div>
                                                         <div className="text-right shrink-0">
-                                                            <div className="font-mono text-sm font-bold text-foreground">
+                                                            <div className="font-mono text-sm font-bold text-foreground num">
                                                                 {formatMoney(v.amount_cents)}
                                                             </div>
                                                             {['APPROVED', 'APPROVED_SS'].includes(v.status) && (
-                                                                <span className="text-[10px] font-medium text-emerald-600 block mt-0.5">
+                                                                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 block mt-0.5">
                                                                     Siap Ambil di Kasir
                                                                 </span>
                                                             )}
@@ -650,14 +704,14 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                     {/* Alert if rejected so staff immediately sees why */}
                                                     {v.status === 'REJECTED' && v.rejection_reason && (
                                                         <div className="rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 p-2.5 text-xs text-red-800 dark:text-red-300 flex items-start gap-2">
-                                                            <AlertCircle className="size-4 text-red-600 shrink-0 mt-0.5" />
+                                                            <AlertCircle className="size-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                                                             <div>
                                                                 <span className="font-semibold">Alasan Penolakan: </span>
                                                                 <span>{v.rejection_reason}</span>
                                                             </div>
                                                         </div>
                                                     )}
-                                                </div>
+                                                </Link>
                                             ))}
                                         </div>
                                     )}
@@ -722,8 +776,8 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         </div>
                                         <div>
                                             <p className="font-semibold text-foreground">Serahkan Struk Asli</p>
-                                            <p className="text-muted-foreground text-[11px] mt-0.5">
-                                                Serahkan fisik nota belanja asli ke kasir untuk proses settlement KKCL.
+                                            <p className="text-muted-foreground text-xs mt-0.5">
+                                                Serahkan fisik nota belanja asli ke kasir untuk proses rekap kas kecil.
                                             </p>
                                         </div>
                                     </div>
@@ -736,7 +790,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* Left: Likuiditas Kas Kecil & Burn Rate Monitor */}
                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between pb-3">
+                            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <Wallet className="size-4 text-primary" />
@@ -751,12 +805,12 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                 <Badge
                                     variant="outline"
                                     className={cn(
-                                        'text-xs font-medium px-2.5 py-0.5',
+                                        'text-xs font-semibold px-2.5 py-0.5',
                                         data.burn_rate_percentage >= 80
-                                            ? 'border-red-300 bg-red-50 text-red-700 dark:bg-red-950/40'
+                                            ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300'
                                             : data.burn_rate_percentage >= 50
-                                              ? 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/40'
-                                              : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40'
+                                              ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                                              : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
                                     )}
                                 >
                                     {data.burn_rate_percentage >= 80
@@ -793,48 +847,48 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                 </div>
 
                                 {/* Metric Breakdown */}
-                                <div className="grid grid-cols-2 gap-3 pt-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                     <div className="p-3 rounded-xl bg-muted/40 border border-border">
                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                            <span className="size-2 rounded-full bg-emerald-500" />
                                             <span>Sisa Uang Fisik</span>
                                         </div>
-                                        <div className="text-base sm:text-lg font-bold font-mono text-foreground mt-1">
+                                        <div className="text-base sm:text-lg font-bold num text-foreground mt-1">
                                             {formatMoney(data.estimated_physical_cash_cents)}
                                         </div>
-                                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                                        <p className="text-xs text-muted-foreground mt-0.5">
                                             Harus ada di brankas
                                         </p>
                                     </div>
 
                                     <div className="p-3 rounded-xl bg-muted/40 border border-border">
                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                            <span className="w-2 h-2 rounded-full bg-amber-500" />
-                                            <span>Bon Gantung (Disbursed)</span>
+                                            <span className="size-2 rounded-full bg-amber-500" />
+                                            <span>Bon Gantung</span>
                                         </div>
-                                        <div className="text-base sm:text-lg font-bold font-mono text-foreground mt-1">
+                                        <div className="text-base sm:text-lg font-bold num text-foreground mt-1">
                                             {formatMoney(data.disbursed_pending_settlement_cents)}
                                         </div>
-                                        <p className="text-[10px] text-muted-foreground mt-0.5">
-                                            Menunggu settlement KKCL
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            Menunggu rekap & pencairan pusat
                                         </p>
                                     </div>
                                 </div>
 
                                 {/* Quick action button */}
-                                <div className="flex items-center justify-between pt-1">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                                     <p className="text-xs text-muted-foreground">
                                         {isSAC
-                                            ? 'Lakukan settlement saat bon terpakai mencapai ambang batas.'
-                                            : 'Pantau pergantian fisik uang kas kecil secara berkala.'}
+                                            ? 'Buat rekap kas kecil saat bon terpakai mencapai ambang batas.'
+                                            : 'Pantau penggantian fisik uang kas kecil secara berkala.'}
                                     </p>
                                     {isSAC && (
-                                        <Link href="/vouchers/settlement">
-                                            <Button size="sm" variant="outline" className="text-xs h-8">
-                                                Settlement KKCL
+                                        <Button asChild size="sm" variant="outline" className="text-xs h-9 shrink-0 self-start sm:self-center">
+                                            <Link href="/vouchers/settlement">
+                                                Rekap Kas Kecil
                                                 <ArrowRight className="size-3.5 ml-1" />
-                                            </Button>
-                                        </Link>
+                                            </Link>
+                                        </Button>
                                     )}
                                 </div>
                             </CardContent>
@@ -842,7 +896,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
                         {/* Right: Komposisi Pengeluaran Kas per Kategori (Bulan Ini) */}
                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between pb-3">
+                            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <TrendingUp className="size-4 text-primary" />
@@ -911,7 +965,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                         <CardHeader>
                             <CardTitle className="text-base font-bold text-foreground">Aksi Cepat</CardTitle>
                             <CardDescription className="text-xs text-muted-foreground">
-                                Pintasan sesuai wewenang peran ({user?.role})
+                                Pintasan sesuai wewenang peran — {getRoleLabel(user?.role)}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -944,11 +998,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                             <Receipt className="w-5 h-5" />
                                         </div>
                                         <div>
-                                            <h4 className="text-sm font-semibold text-foreground group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                                                Antrean Approval Bon
+                                            <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                                                Antrean Persetujuan Bon
                                             </h4>
                                             <p className="text-xs text-muted-foreground mt-0.5">
-                                                Review &amp; setujui pengajuan voucher staf
+                                                Tinjau &amp; setujui pengajuan bon staf
                                             </p>
                                         </div>
                                     </Link>
@@ -1087,11 +1141,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                 <div className="min-w-0 flex-1">
                                                     <p className="text-xs font-medium text-foreground leading-snug">
                                                         <span className="font-semibold">{item.performer}</span>
-                                                        {' — '}
-                                                        <span className="text-muted-foreground">{item.action}</span>
+                                                        {' · '}
+                                                        <span className="text-muted-foreground">{formatActivityAction(item.action)}</span>
                                                     </p>
-                                                    <p className="text-[10px] text-muted-foreground mt-0.5 font-mono truncate">
-                                                        {item.entity_name}
+                                                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                                                        {formatActivityEntity(item.entity_name)}
                                                     </p>
                                                     <div className="flex items-center gap-1 mt-0.5 text-[10px] text-muted-foreground/80">
                                                         <Clock className="w-3 h-3" />

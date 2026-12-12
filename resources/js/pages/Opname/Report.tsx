@@ -5,21 +5,32 @@ import {
     FileSpreadsheet,
     ArrowLeft,
     UploadCloud,
-    FileText,
     CheckCircle2,
-    ShieldCheck,
-    Lock,
     ExternalLink,
     AlertCircle,
-    X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { getOpnameTypeLabel } from '@/components/shared/StatusBadge';
 import { formatMoney } from '@/lib/money';
 import { CashOpnameSession, DisbursedVoucher } from '@/types/opname';
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+    DRAFT: 'Draf',
+    SUBMITTED: 'Menunggu Verifikasi Saksi',
+    VERIFIED_SS: 'Terverifikasi Saksi',
+    APPROVED_SM: 'Disetujui Store Manager',
+    FINALIZED: 'Selesai & Terkunci',
+};
+
+const REPORT_VARIANCE_LABELS: Record<string, string> = {
+    BALANCED: 'Sesuai',
+    SURPLUS: 'Lebih (Surplus)',
+    SHORTAGE: 'Kurang (Defisit)',
+    SHORTAGE_PENDING_RESOLUTION: 'Kurang (Dalam Penyelesaian)',
+};
 
 interface OpnameReportProps {
     session: CashOpnameSession;
@@ -114,11 +125,11 @@ export default function OpnameReportPage({
 
     const subLedger = session.sub_ledger;
     const briAllocations = [
-        { label: 'B2B (School / Corporate Books)', amount: subLedger?.b2b_allocation_cents || 0 },
-        { label: 'Event & Exhibition (Bazaar)', amount: subLedger?.event_allocation_cents || 0 },
-        { label: 'Active Selling (Aksel)', amount: subLedger?.aksel_allocation_cents || 0 },
-        { label: 'Anonymous Transfer (Unidentified)', amount: subLedger?.anonymous_allocation_cents || 0 },
-        { label: 'Custom Allocations (Lainnya)', amount: subLedger?.custom_allocations_total_cents || 0 },
+        { label: 'B2B (Sekolah / Korporasi)', amount: subLedger?.b2b_allocation_cents || 0 },
+        { label: 'Event & Pameran (Bazaar)', amount: subLedger?.event_allocation_cents || 0 },
+        { label: 'Aksel (Penjualan Mobile)', amount: subLedger?.aksel_allocation_cents || 0 },
+        { label: 'Dana Titipan (Belum Teridentifikasi)', amount: subLedger?.anonymous_allocation_cents || 0 },
+        { label: 'Alokasi Khusus Lainnya', amount: subLedger?.custom_allocations_total_cents || 0 },
     ];
     const totalBriAllocations = briAllocations.reduce((acc, curr) => acc + curr.amount, 0);
 
@@ -174,15 +185,15 @@ export default function OpnameReportPage({
 
                     <div className="flex items-center gap-2 flex-wrap">
                         {permissions.canExportExcel && (
-                            <a href={`/opname/${session.id}/export-excel`} download>
-                                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950">
+                            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950">
+                                <a href={`/opname/${session.id}/export-excel`} download>
                                     <FileSpreadsheet className="w-3.5 h-3.5" />
-                                    Unduh Excel (.xlsx)
-                                </Button>
-                            </a>
+                                    Ekspor Excel
+                                </a>
+                            </Button>
                         )}
 
-                        <Button onClick={handlePrint} size="sm" className="h-8 gap-1.5 text-xs bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs font-semibold">
+                        <Button onClick={handlePrint} size="sm" className="h-8 gap-1.5 text-xs shadow-xs font-semibold">
                             <Printer className="w-3.5 h-3.5" />
                             Cetak Dokumen (Ctrl+P)
                         </Button>
@@ -192,7 +203,7 @@ export default function OpnameReportPage({
                                 onClick={() => setUploadOpen(true)}
                                 size="sm"
                                 variant="outline"
-                                className="h-8 gap-1.5 text-xs border-blue-400 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-semibold"
+                                className="h-8 gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10 font-semibold"
                             >
                                 <UploadCloud className="w-3.5 h-3.5" />
                                 {session.signed_ba_scan_url ? 'Ganti Berkas Scan BA' : 'Unggah Scan BA Fisik'}
@@ -234,14 +245,14 @@ export default function OpnameReportPage({
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
                             <span className="text-slate-600 font-semibold">Jenis Cash Opname:</span>
-                            <span className="font-bold">{session.opname_type}</span>
+                            <span className="font-bold">{getOpnameTypeLabel(session.opname_type)}</span>
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
                             <span className="text-slate-600 font-semibold">Status Pengesahan:</span>
-                            <span className="font-bold uppercase tracking-wider">{session.status}</span>
+                            <span className="font-bold">{REPORT_STATUS_LABELS[session.status] || session.status}</span>
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
-                            <span className="text-slate-600 font-semibold">Plafon Kas Tetap (Imprest):</span>
+                            <span className="text-slate-600 font-semibold">Plafon Kas Tetap:</span>
                             <span className="font-mono font-bold">{formatMoney(session.imprest_fund_cents)}</span>
                         </div>
                         <div className="flex justify-between border-b border-dashed border-slate-200 pb-1">
@@ -250,12 +261,13 @@ export default function OpnameReportPage({
                         </div>
                     </div>
 
-                    {/* Section 1: Physical Cash Count (K_fisik) */}
+                    {/* Section 1: Physical Cash Count */}
                     <section className="mt-4">
                         <div className="bg-slate-200 text-slate-900 font-bold px-2 py-1 text-xs uppercase tracking-wide border border-slate-300">
-                            1. Kantong 1: Perhitungan Fisik Kas Brankas (K_fisik)
+                            1. Perhitungan Fisik Kas Brankas
                         </div>
-                        <table className="w-full border-collapse border border-slate-300 text-left mt-1 text-[11px]">
+                        <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full min-w-[540px] print:min-w-0 border-collapse border border-slate-300 text-left mt-1 text-[11px]">
                             <thead>
                                 <tr className="bg-slate-100 font-bold text-center border-b border-slate-300">
                                     <th className="py-1 px-2 border-r border-slate-300 w-10">No</th>
@@ -359,7 +371,7 @@ export default function OpnameReportPage({
                             <tfoot>
                                 <tr className="bg-slate-200 font-bold text-slate-900 border-t-2 border-slate-400">
                                     <td colSpan={4} className="py-1.5 px-2 text-right border-r border-slate-300 uppercase">
-                                        TOTAL KAS FISIK BRANKAS (K_fisik):
+                                        TOTAL KAS FISIK BRANKAS:
                                     </td>
                                     <td className="py-1.5 px-2 text-right font-mono text-sm font-extrabold">
                                         {formatMoney(session.physical_total_cents)}
@@ -367,18 +379,20 @@ export default function OpnameReportPage({
                                 </tr>
                             </tfoot>
                         </table>
+                        </div>
                     </section>
 
-                    {/* Section 2: Outstanding Vouchers (K_bon) */}
+                    {/* Section 2: Outstanding Vouchers */}
                     <section className="mt-4">
                         <div className="bg-slate-200 text-slate-900 font-bold px-2 py-1 text-xs uppercase tracking-wide border border-slate-300">
-                            2. Kantong 2: Bon Kas Kecil Gantung / Vouchers (K_bon)
+                            2. Bon Kas Kecil Gantung (Belum Cair Pusat)
                         </div>
-                        <table className="w-full border-collapse border border-slate-300 text-left mt-1 text-[11px]">
+                        <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full min-w-[540px] print:min-w-0 border-collapse border border-slate-300 text-left mt-1 text-[11px]">
                             <thead>
                                 <tr className="bg-slate-100 font-bold text-center border-b border-slate-300">
                                     <th className="py-1 px-2 border-r border-slate-300 w-10">No</th>
-                                    <th className="py-1 px-2 border-r border-slate-300 w-36">No. Voucher</th>
+                                    <th className="py-1 px-2 border-r border-slate-300 w-36">No. Bon</th>
                                     <th className="py-1 px-2 border-r border-slate-300">Pemohon & Keperluan</th>
                                     <th className="py-1 px-2 border-r border-slate-300 w-28 text-center">Kategori</th>
                                     <th className="py-1 px-2 text-right w-36">Nominal (Rp)</th>
@@ -405,7 +419,7 @@ export default function OpnameReportPage({
                                 ) : (
                                     <tr className="border-b border-slate-200">
                                         <td colSpan={5} className="py-2 px-3 text-center italic text-slate-500">
-                                            Nihil — Tidak ada voucher bon gantung yang aktif pada periode ini.
+                                            Nihil — Tidak ada bon kas kecil gantung yang aktif pada periode ini.
                                         </td>
                                     </tr>
                                 )}
@@ -413,7 +427,7 @@ export default function OpnameReportPage({
                             <tfoot>
                                 <tr className="bg-slate-200 font-bold text-slate-900 border-t-2 border-slate-400">
                                     <td colSpan={4} className="py-1.5 px-2 text-right border-r border-slate-300 uppercase">
-                                        TOTAL BON KAS KECIL GANTUNG (K_bon):
+                                        TOTAL BON KAS KECIL GANTUNG:
                                     </td>
                                     <td className="py-1.5 px-2 text-right font-mono text-sm font-extrabold">
                                         {formatMoney(session.vouchers_total_cents)}
@@ -421,14 +435,16 @@ export default function OpnameReportPage({
                                 </tr>
                             </tfoot>
                         </table>
+                        </div>
                     </section>
 
-                    {/* Section 3: BRI Sub-Ledger (K_bri) */}
+                    {/* Section 3: BRI Sub-Ledger */}
                     <section className="mt-4">
                         <div className="bg-slate-200 text-slate-900 font-bold px-2 py-1 text-xs uppercase tracking-wide border border-slate-300">
-                            3. Kantong 3: Rekonsiliasi Kas Kecil Bank BRI (K_bri)
+                            3. Rekonsiliasi Kas Kecil Rekening Bank BRI
                         </div>
-                        <table className="w-full border-collapse border border-slate-300 text-left mt-1 text-[11px]">
+                        <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full min-w-[540px] print:min-w-0 border-collapse border border-slate-300 text-left mt-1 text-[11px]">
                             <tbody>
                                 <tr className="border-b border-slate-300 font-semibold bg-slate-50">
                                     <td className="py-1.5 px-2 border-r border-slate-300 w-10 text-center font-bold">3.1</td>
@@ -476,7 +492,7 @@ export default function OpnameReportPage({
                             <tfoot>
                                 <tr className="bg-slate-200 font-bold text-slate-900 border-t-2 border-slate-400">
                                     <td colSpan={2} className="py-1.5 px-2 text-right border-r border-slate-300 uppercase">
-                                        TOTAL KAS KECIL BANK BRI (K_bri = (Mutasi + Biaya Bank) - Alokasi):
+                                        TOTAL SALDO BERSIH KAS KECIL BANK BRI:
                                     </td>
                                     <td className="py-1.5 px-2 text-right font-mono text-sm font-extrabold">
                                         {formatMoney(session.bri_clean_balance_cents)}
@@ -484,28 +500,30 @@ export default function OpnameReportPage({
                                 </tr>
                             </tfoot>
                         </table>
+                        </div>
                     </section>
 
-                    {/* Section 4: Variance Engine Summary */}
+                    {/* Section 4: Variance Summary */}
                     <section className="mt-4">
                         <div className="bg-slate-200 text-slate-900 font-bold px-2 py-1 text-xs uppercase tracking-wide border border-slate-300">
                             4. Rekapitulasi & Hasil Rekonsiliasi Selisih
                         </div>
-                        <table className="w-full border-collapse border border-slate-300 text-left mt-1 text-[11px]">
+                        <div className="overflow-x-auto print:overflow-visible">
+                        <table className="w-full min-w-[540px] print:min-w-0 border-collapse border border-slate-300 text-left mt-1 text-[11px]">
                             <tbody>
                                 <tr className="border-b border-slate-200 font-semibold">
                                     <td className="py-1.5 px-2 border-r border-slate-300 w-10 text-center">4.1</td>
                                     <td className="py-1.5 px-2 border-r border-slate-300 font-bold">
-                                        TOTAL KAS AKTUAL (K_fisik + K_bon + K_bri)
+                                        TOTAL KAS AKTUAL (Fisik Brankas + Bon Gantung + Kas Bank BRI)
                                     </td>
-                                    <td className="py-1.5 px-2 text-right font-mono font-bold w-36 text-blue-900">
+                                    <td className="py-1.5 px-2 text-right font-mono font-bold w-36 text-indigo-900">
                                         {formatMoney(session.total_actual_cents)}
                                     </td>
                                 </tr>
                                 <tr className="border-b border-slate-200">
                                     <td className="py-1 px-2 border-r border-slate-300 text-center">4.2</td>
                                     <td className="py-1 px-2 border-r border-slate-300 pl-6 text-slate-700">
-                                        Plafon Kas Tetap (Imprest Fund)
+                                        Plafon Kas Tetap
                                     </td>
                                     <td className="py-1 px-2 text-right font-mono text-slate-700 w-36">
                                         {formatMoney(session.imprest_fund_cents)}
@@ -514,7 +532,7 @@ export default function OpnameReportPage({
                                 <tr className="border-b border-slate-200">
                                     <td className="py-1 px-2 border-r border-slate-300 text-center">4.3</td>
                                     <td className="py-1 px-2 border-r border-slate-300 pl-6 text-slate-700">
-                                        Selisih Mentah Kas (Raw Discrepancy = Riil - Plafon)
+                                        Selisih Awal Kas (Kas Aktual dikurangi Plafon)
                                     </td>
                                     <td className="py-1 px-2 text-right font-mono text-slate-700 w-36">
                                         {((session.raw_discrepancy_cents ?? (session.total_actual_cents - session.imprest_fund_cents)) > 0 ? '+' : '')}
@@ -524,9 +542,9 @@ export default function OpnameReportPage({
                                 <tr className="border-b border-slate-200">
                                     <td className="py-1 px-2 border-r border-slate-300 text-center">4.4</td>
                                     <td className="py-1 px-2 border-r border-slate-300 pl-6 text-slate-700">
-                                        Total Resolusi Disahkan (Approved Resolution Ledger)
+                                        Total Penyelesaian Selisih Disahkan
                                     </td>
-                                    <td className="py-1 px-2 text-right font-mono text-slate-700 w-36 text-emerald-700 font-semibold">
+                                    <td className="py-1 px-2 text-right font-mono w-36 text-emerald-700 font-semibold">
                                         {(session.cumulative_resolved_cents ?? 0) > 0 ? '+' : ''}
                                         {formatMoney(session.cumulative_resolved_cents ?? 0)}
                                     </td>
@@ -535,7 +553,7 @@ export default function OpnameReportPage({
                             <tfoot>
                                 <tr className="bg-amber-100/80 font-bold text-slate-900 border-t-2 border-slate-400">
                                     <td colSpan={2} className="py-2 px-2 text-right border-r border-slate-300 uppercase text-xs">
-                                        OUTSTANDING VARIANCE (Selisih Riil Akhir = Mentah + Resolusi):
+                                        SELISIH AKHIR KAS:
                                     </td>
                                     <td className="py-2 px-2 text-right font-mono text-base font-extrabold w-36">
                                         {(session.outstanding_variance_cents ?? session.current_variance_cents) > 0 ? '+' : ''}
@@ -544,9 +562,9 @@ export default function OpnameReportPage({
                                 </tr>
                                 <tr className="bg-white border-t border-slate-300">
                                     <td colSpan={2} className="py-1.5 px-2 text-right border-r border-slate-300 font-semibold text-xs">
-                                        STATUS HASIL CASH OPNAME (Berdasarkan Outstanding):
+                                        STATUS HASIL CASH OPNAME:
                                     </td>
-                                    <td className="py-1.5 px-2 text-center font-bold text-xs uppercase tracking-wider">
+                                    <td className="py-1.5 px-2 text-center font-bold text-xs">
                                         <span className={`px-2 py-0.5 rounded border ${
                                             session.variance_status === 'BALANCED'
                                                 ? 'bg-emerald-100 border-emerald-500 text-emerald-800'
@@ -554,12 +572,13 @@ export default function OpnameReportPage({
                                                 ? 'bg-blue-100 border-blue-500 text-blue-800'
                                                 : 'bg-red-100 border-red-500 text-red-800'
                                         }`}>
-                                            {session.variance_status}
+                                            {REPORT_VARIANCE_LABELS[session.variance_status] || session.variance_status}
                                         </span>
                                     </td>
                                 </tr>
                             </tfoot>
                         </table>
+                        </div>
                         {session.notes && (
                             <div className="mt-2 p-2 rounded bg-slate-50 border border-slate-200 text-xs italic text-slate-700">
                                 <strong>Catatan Store Manager:</strong> "{session.notes}"
@@ -652,7 +671,7 @@ export default function OpnameReportPage({
                     <form onSubmit={handleUploadSubmit}>
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
-                                <UploadCloud className="w-5 h-5 text-blue-600" />
+                                <UploadCloud className="w-5 h-5 text-primary" />
                                 Unggah Scan Berita Acara Basah
                             </DialogTitle>
                             <DialogDescription className="text-xs">
@@ -662,7 +681,7 @@ export default function OpnameReportPage({
 
                         <div className="space-y-4 py-4">
                             {uploadError && (
-                                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-md text-xs flex items-center gap-2">
+                                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-md text-xs flex items-center gap-2">
                                     <AlertCircle className="w-4 h-4 shrink-0" />
                                     <span>{uploadError}</span>
                                 </div>
@@ -670,8 +689,11 @@ export default function OpnameReportPage({
 
                             <div className="space-y-2">
                                 <Label htmlFor="signed_ba" className="text-xs font-semibold">
-                                    Pilih Berkas Scan (PDF, JPG, PNG, WEBP — Maks. 10MB)
+                                    Berkas Scan BA
                                 </Label>
+                                <p className="text-[11px] text-muted-foreground">
+                                    PDF atau gambar, maks. 10 MB
+                                </p>
                                 <Input
                                     id="signed_ba"
                                     type="file"
@@ -703,7 +725,7 @@ export default function OpnameReportPage({
                             )}
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
+                        <DialogFooter className="gap-2">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -717,7 +739,7 @@ export default function OpnameReportPage({
                                 type="submit"
                                 size="sm"
                                 disabled={uploading || !selectedFile}
-                                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                                className="font-semibold"
                             >
                                 {uploading ? 'Mengunggah...' : 'Simpan & Lampirkan'}
                             </Button>

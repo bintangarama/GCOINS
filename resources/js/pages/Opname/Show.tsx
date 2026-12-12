@@ -501,8 +501,8 @@ export default function OpnameShowPage({
                                     </div>
                                 </div>
                             </CardHeader>
-                            <CardContent className="p-0">
-                                <table className="w-full text-xs text-left">
+                            <CardContent className="p-0 overflow-x-auto">
+                                <table className="w-full min-w-[460px] text-xs text-left">
                                     <thead className="bg-muted/40 text-muted-foreground uppercase font-semibold text-[11px] border-b border-border">
                                         <tr>
                                             <th className="py-2.5 px-4 w-12 text-center">No</th>
@@ -526,8 +526,8 @@ export default function OpnameShowPage({
                                                         <td className="py-2 px-4 font-semibold text-foreground">
                                                             {item.item_definition?.label}
                                                             {item.condition && item.condition !== 'GOOD' && (
-                                                                <Badge variant="outline" className="ml-2 text-[10px] border-amber-400 text-amber-600">
-                                                                    {item.condition}
+                                                                <Badge variant="outline" className="ml-2 text-[10px] border-amber-400 text-amber-700 dark:text-amber-300">
+                                                                    {item.condition === 'DAMAGED' ? 'Rusak' : item.condition === 'EXPIRED' ? 'Kedaluwarsa' : item.condition}
                                                                 </Badge>
                                                             )}
                                                         </td>
@@ -565,8 +565,8 @@ export default function OpnameShowPage({
                                         </CardTitle>
                                     </div>
                                 </CardHeader>
-                                <CardContent className="p-0">
-                                    <table className="w-full text-xs text-left">
+                                <CardContent className="p-0 overflow-x-auto">
+                                    <table className="w-full min-w-[480px] text-xs text-left">
                                         <thead className="bg-muted/40 text-muted-foreground uppercase font-semibold text-[11px] border-b border-border">
                                             <tr>
                                                 <th className="py-2 px-4">Tipe</th>
@@ -752,20 +752,20 @@ export default function OpnameShowPage({
 
                 {/* Section: Variance Resolution Ledger (if resolutions exist) */}
                 {session.variance_resolutions && session.variance_resolutions.length > 0 && (
-                    <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-                        <CardHeader className="bg-slate-50/70 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 pb-3">
-                            <div className="flex items-center justify-between">
+                    <Card>
+                        <CardHeader className="bg-muted/40 border-b border-border pb-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <CardTitle className="text-sm font-bold text-foreground">
-                                    Buku Besar Resolusi Selisih (Resolution Ledger)
+                                    Catatan Penyelesaian Selisih
                                 </CardTitle>
-                                <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                <span className="font-mono num text-xs font-bold text-emerald-600 dark:text-emerald-400">
                                     +{formatMoney(session.cumulative_resolved_cents ?? 0)} Disahkan
                                 </span>
                             </div>
                         </CardHeader>
-                        <CardContent className="p-0">
-                            <table className="w-full text-xs text-left">
-                                <thead className="bg-slate-50 dark:bg-slate-900/50 text-muted-foreground uppercase font-semibold text-[11px] border-b border-border">
+                        <CardContent className="p-0 overflow-x-auto">
+                            <table className="w-full min-w-[600px] text-xs text-left">
+                                <thead className="bg-muted/40 text-muted-foreground uppercase font-semibold text-[11px] border-b border-border">
                                     <tr>
                                         <th className="py-2.5 px-4">Jenis</th>
                                         <th className="py-2.5 px-4 text-right">Nominal</th>
@@ -777,30 +777,19 @@ export default function OpnameShowPage({
                                 </thead>
                                 <tbody className="divide-y divide-border">
                                     {session.variance_resolutions.map((res) => (
-                                        <tr key={res.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30">
-                                            <td className="py-2 px-4 font-semibold text-foreground">{res.kind}</td>
-                                            <td className="py-2 px-4 text-right font-mono font-bold text-foreground">
+                                        <tr key={res.id} className="hover:bg-muted/30">
+                                            <td className="py-2.5 px-4 font-semibold text-foreground">{res.kind.replaceAll('_', ' ')}</td>
+                                            <td className="py-2.5 px-4 text-right font-mono num font-bold text-foreground">
                                                 {formatMoney(res.amount_cents)}
                                             </td>
-                                            <td className="py-2 px-4 text-muted-foreground">{res.reason}</td>
-                                            <td className="py-2 px-4 text-center">
-                                                <Badge
-                                                    variant="outline"
-                                                    className={
-                                                        res.status === 'APPROVED'
-                                                            ? 'border-emerald-500 text-emerald-700 bg-emerald-50 dark:bg-emerald-950 text-[10px]'
-                                                            : res.status === 'REJECTED'
-                                                            ? 'border-red-500 text-red-700 bg-red-50 dark:bg-red-950 text-[10px]'
-                                                            : 'border-amber-500 text-amber-700 bg-amber-50 dark:bg-amber-950 text-[10px]'
-                                                    }
-                                                >
-                                                    {res.status}
-                                                </Badge>
+                                            <td className="py-2.5 px-4 text-muted-foreground">{res.reason}</td>
+                                            <td className="py-2.5 px-4 text-center">
+                                                <StatusBadge status={res.status} />
                                             </td>
-                                            <td className="py-2 px-4 text-muted-foreground">
+                                            <td className="py-2.5 px-4 text-muted-foreground">
                                                 {res.created_by?.name || '-'}
                                             </td>
-                                            <td className="py-2 px-4 text-muted-foreground">
+                                            <td className="py-2.5 px-4 text-muted-foreground">
                                                 {res.approved_by?.name || '-'}
                                             </td>
                                         </tr>
@@ -812,48 +801,52 @@ export default function OpnameShowPage({
                 )}
 
                 {/* Final Variance Summary Banner */}
-                <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="bg-card p-5 sm:p-6 rounded-xl border border-border shadow-xs">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-5">
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs w-full md:w-auto font-mono">
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">K_fisik (Safe)</span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
+                            <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                <span className="text-muted-foreground block text-[11px] font-sans">Kas Fisik</span>
+                                <span className="font-bold num text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
                                     {formatMoney(session.physical_total_cents)}
                                 </span>
                             </div>
 
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">K_bon (Bon)</span>
-                                <span className="font-bold text-purple-600 dark:text-purple-400 text-xs sm:text-sm">
-                                    {formatMoney(session.vouchers_total_cents)}
+                            {session.opname_type === 'KAS_KECIL' && (
+                                <>
+                                    <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                        <span className="text-muted-foreground block text-[11px] font-sans">Bon Gantung</span>
+                                        <span className="font-bold num text-indigo-600 dark:text-indigo-400 text-xs sm:text-sm">
+                                            {formatMoney(session.vouchers_total_cents)}
+                                        </span>
+                                    </div>
+
+                                    <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                        <span className="text-muted-foreground block text-[11px] font-sans">Saldo Bersih BRI</span>
+                                        <span className="font-bold num text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
+                                            {formatMoney(session.bri_clean_balance_cents)}
+                                        </span>
+                                    </div>
+                                </>
+                            )}
+
+                            <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                <span className="text-muted-foreground block text-[11px] font-sans">Target / Plafon</span>
+                                <span className="font-bold num text-foreground text-xs sm:text-sm">
+                                    {formatMoney(session.target_reconciled_cents || session.imprest_fund_cents)}
                                 </span>
                             </div>
 
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">K_bri (Net BRI)</span>
-                                <span className="font-bold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">
-                                    {formatMoney(session.bri_clean_balance_cents)}
-                                </span>
-                            </div>
-
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">Plafon Imprest</span>
-                                <span className="font-bold text-foreground text-xs sm:text-sm">
-                                    {formatMoney(session.imprest_fund_cents)}
-                                </span>
-                            </div>
-
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">Selisih Mentah</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs sm:text-sm">
+                            <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                <span className="text-muted-foreground block text-[11px] font-sans">Selisih Awal</span>
+                                <span className="font-bold num text-foreground text-xs sm:text-sm">
                                     {(session.raw_discrepancy_cents ?? (session.total_actual_cents - session.imprest_fund_cents)) > 0 ? '+' : ''}
                                     {formatMoney(session.raw_discrepancy_cents ?? (session.total_actual_cents - session.imprest_fund_cents))}
                                 </span>
                             </div>
 
-                            <div className="bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg border border-border">
-                                <span className="text-muted-foreground block text-[10px] font-sans">Resolusi Sah</span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
+                            <div className="bg-muted/40 p-2.5 rounded-lg border border-border">
+                                <span className="text-muted-foreground block text-[11px] font-sans">Resolusi Sah</span>
+                                <span className="font-bold num text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm">
                                     + {formatMoney(session.cumulative_resolved_cents ?? 0)}
                                 </span>
                             </div>
@@ -862,7 +855,7 @@ export default function OpnameShowPage({
                         <div className="text-right w-full md:w-auto flex md:flex-col items-center md:items-end justify-between md:justify-center">
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-muted-foreground font-semibold uppercase">
-                                    Outstanding Variance
+                                    Selisih Akhir
                                 </span>
                                 <StatusBadge status={session.variance_status} />
                             </div>
@@ -910,7 +903,7 @@ export default function OpnameShowPage({
 
                         <div className="space-y-4 py-4">
                             {uploadError && (
-                                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-md text-xs flex items-center gap-2">
+                                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive rounded-md text-xs flex items-center gap-2">
                                     <AlertCircle className="w-4 h-4 shrink-0" />
                                     <span>{uploadError}</span>
                                 </div>
@@ -918,8 +911,11 @@ export default function OpnameShowPage({
 
                             <div className="space-y-2">
                                 <Label htmlFor="signed_ba_show" className="text-xs font-semibold">
-                                    Pilih Berkas Scan (PDF, JPG, PNG, WEBP — Maks. 10MB)
+                                    Berkas Scan BA
                                 </Label>
+                                <p className="text-[11px] text-muted-foreground">
+                                    PDF atau gambar, maks. 10 MB
+                                </p>
                                 <Input
                                     id="signed_ba_show"
                                     type="file"

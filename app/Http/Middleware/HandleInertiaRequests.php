@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\BriFundPosting;
 use App\Models\Notification;
+use App\Models\PettyCashVoucher;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -61,6 +63,17 @@ class HandleInertiaRequests extends Middleware
                     ->latest('created_at')
                     ->limit(10)
                     ->get(),
+            ] : null,
+            'navBadges' => fn () => $user && $user->store_id ? [
+                'pending_vouchers' => in_array($user->role, ['SS', 'SAC', 'SM'], true)
+                    ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_SUBMITTED)->count()
+                    : 0,
+                'ready_disburse_vouchers' => $user->role === 'SAC'
+                    ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_APPROVED_SS)->count()
+                    : 0,
+                'pending_bri_outflows' => in_array($user->role, ['SS', 'SM'], true)
+                    ? BriFundPosting::pending()->outflow()->count()
+                    : 0,
             ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

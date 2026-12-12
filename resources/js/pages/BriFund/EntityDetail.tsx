@@ -73,7 +73,7 @@ export default function BriFundEntityDetail({
         >
             <Head title={`Rincian Mutasi — ${entityName}`} />
 
-            <div className="flex flex-col gap-6 max-w-7xl">
+            <div className="flex flex-col gap-6 max-w-7xl mx-auto">
                 {/* Header */}
                 {/* Page Header */}
                 <PageHeader
@@ -177,7 +177,7 @@ export default function BriFundEntityDetail({
                         </span>
                     </div>
 
-                    <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+                    <div className="flex flex-col gap-3">
                         {/* Desktop View */}
                         <div className="hidden md:block">
                             <DataTable>
@@ -218,15 +218,15 @@ export default function BriFundEntityDetail({
                                                 </DataTableCell>
                                                 <DataTableCell className="whitespace-nowrap">
                                                     {item.type === 'INFLOW' ? (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                            <ArrowDownLeft className="h-3 w-3" />
-                                                            INFLOW
-                                                        </span>
+                                                        <Badge variant="outline" className="gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                                                            <ArrowDownLeft className="size-3" />
+                                                            Dana Masuk
+                                                        </Badge>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                                            <ArrowUpRight className="h-3 w-3" />
-                                                            OUTFLOW
-                                                        </span>
+                                                        <Badge variant="outline" className="gap-1 text-xs font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                                            <ArrowUpRight className="size-3" />
+                                                            Dana Keluar
+                                                        </Badge>
                                                     )}
                                                 </DataTableCell>
                                                 <DataTableCell className="max-w-sm text-foreground">
@@ -289,15 +289,15 @@ export default function BriFundEntityDetail({
                                         <DataTableMobileCard key={item.id}>
                                             <div className="flex items-center justify-between gap-2">
                                                 {item.type === 'INFLOW' ? (
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                                        <ArrowDownLeft className="h-3 w-3" />
-                                                        INFLOW
-                                                    </span>
+                                                    <Badge variant="outline" className="gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                                                        <ArrowDownLeft className="size-3" />
+                                                        Dana Masuk
+                                                    </Badge>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                                        <ArrowUpRight className="h-3 w-3" />
-                                                        OUTFLOW
-                                                    </span>
+                                                    <Badge variant="outline" className="gap-1 text-xs font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                                        <ArrowUpRight className="size-3" />
+                                                        Dana Keluar
+                                                    </Badge>
                                                 )}
                                                 <StatusBadge status={item.status} />
                                             </div>
@@ -333,14 +333,17 @@ export default function BriFundEntityDetail({
                         </div>
 
                         {/* Standardized Responsive Pagination */}
-                        <Pagination
-                            links={postings.links}
-                            currentPage={postings.current_page}
-                            lastPage={postings.last_page}
-                            from={postings.from}
-                            to={postings.to}
-                            total={postings.total}
-                        />
+                        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+                            <Pagination
+                                links={postings.links}
+                                currentPage={postings.current_page}
+                                lastPage={postings.last_page}
+                                from={postings.from}
+                                to={postings.to}
+                                total={postings.total}
+                                className="border-t-0"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>

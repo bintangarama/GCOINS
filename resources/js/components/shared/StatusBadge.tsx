@@ -15,7 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-export type StatusTone = 'neutral' | 'info' | 'warning' | 'progress' | 'success' | 'danger' | 'surplus';
+export type StatusTone = 'neutral' | 'info' | 'warning' | 'orange' | 'progress' | 'success' | 'danger' | 'surplus';
 
 export interface StatusMeta {
     label: string;
@@ -25,26 +25,29 @@ export interface StatusMeta {
 
 export const TONE_STYLES: Record<StatusTone, string> = {
     neutral: 'bg-muted text-muted-foreground border-border',
-    info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900',
-    progress: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-900',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
-    danger: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900',
-    surplus: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900',
+    info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/80',
+    warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/80',
+    orange: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/80',
+    progress: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/80',
+    success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/80',
+    danger: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/80',
+    surplus: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/80',
 };
 
 export const STATUS_META: Record<string, StatusMeta> = {
     NOT_STARTED: { label: 'Belum Dibuka', tone: 'neutral' },
     DRAFT: { label: 'Draft', tone: 'neutral', icon: FileEdit },
-    SUBMITTED: { label: 'Menunggu Verifikasi', tone: 'info', icon: Clock },
+    SUBMITTED: { label: 'Menunggu Persetujuan', tone: 'info', icon: Clock },
     PENDING_SS: { label: 'Menunggu Persetujuan', tone: 'warning', icon: Clock },
-    VERIFIED_SS: { label: 'Terverifikasi SS', tone: 'progress', icon: UserCheck },
+    VERIFIED_SS: { label: 'Terverifikasi Supervisor', tone: 'progress', icon: UserCheck },
     APPROVED: { label: 'Disetujui Final', tone: 'success', icon: CheckCircle2 },
-    APPROVED_SS: { label: 'Disetujui', tone: 'progress', icon: CheckCircle2 },
+    APPROVED_SS: { label: 'Siap Dicairkan', tone: 'warning', icon: CheckCircle2 },
     DISBURSED: { label: 'Sudah Dicairkan', tone: 'progress', icon: Coins },
     SETTLED: { label: 'Selesai Direkap', tone: 'success', icon: CheckCircle2 },
+    SETTLEMENT_SUBMITTED: { label: 'Menunggu Cair Pusat', tone: 'warning', icon: Clock },
+    SETTLEMENT_SETTLED: { label: 'Dana Cair & Selesai', tone: 'success', icon: CheckCircle2 },
     REJECTED: { label: 'Ditolak', tone: 'danger', icon: XCircle },
-    REJECTED_REFUND_PENDING: { label: 'Batal (Wajib Refund)', tone: 'warning', icon: XCircle },
+    REJECTED_REFUND_PENDING: { label: 'Batal · Wajib Pengembalian', tone: 'orange', icon: XCircle },
     REFUNDED: { label: 'Dana Dikembalikan', tone: 'neutral', icon: CheckCircle2 },
     BALANCED: { label: 'Sesuai', tone: 'success', icon: Scale },
     SURPLUS: { label: 'Selisih Lebih', tone: 'surplus', icon: TrendingUp },
@@ -54,7 +57,7 @@ export const STATUS_META: Record<string, StatusMeta> = {
 
     // Role tags
     SYSTEM_ADMIN: { label: 'Admin Sistem', tone: 'danger', icon: Shield },
-    SM: { label: 'Store Manager', tone: 'warning', icon: Shield },
+    SM: { label: 'Store Manager (SM)', tone: 'warning', icon: Shield },
     SAC: { label: 'Kasir Utama (SAC)', tone: 'info', icon: UserCheck },
     SS: { label: 'Supervisor (SS)', tone: 'progress', icon: UserCheck },
     SOA: { label: 'Staf Operasional (SOA)', tone: 'neutral', icon: UserCheck },
@@ -62,6 +65,58 @@ export const STATUS_META: Record<string, StatusMeta> = {
     CS: { label: 'Cleaning Service (CS)', tone: 'neutral', icon: UserCheck },
     BM: { label: 'Building Maint. (BM)', tone: 'neutral', icon: UserCheck },
 };
+
+export const OPNAME_TYPE_LABELS: Record<string, string> = {
+    KAS_KECIL: 'Kas Kecil',
+    KAS_BESAR: 'Kas Besar',
+    ACTIVE_SELLING: 'Active Selling',
+    MATERAI: 'Stok Materai',
+    GIFT_VOUCHER: 'Gift Voucher',
+};
+
+export const BRI_CATEGORY_LABELS: Record<string, string> = {
+    B2B: 'B2B / Instansi',
+    EVENT: 'Event & Pameran',
+    AKSEL: 'Aksel',
+    ANONYMOUS: 'Dana Tanpa Identitas',
+    CUSTOM: 'Kategori Khusus',
+};
+
+export function getRoleLabel(role?: string | null): string {
+    if (!role) return '-';
+    return STATUS_META[role]?.label ?? role;
+}
+
+export function getOpnameTypeLabel(type?: string | null): string {
+    if (!type) return '-';
+    return OPNAME_TYPE_LABELS[type] ?? type.replaceAll('_', ' ');
+}
+
+export function getBriCategoryLabel(category?: string | null, customName?: string | null): string {
+    if (!category) return '-';
+    if (category === 'CUSTOM' && customName) {
+        return `Khusus · ${customName}`;
+    }
+    return BRI_CATEGORY_LABELS[category] ?? category;
+}
+
+export function getSettlementStatusKey(status?: string | null): StatusType {
+    return status === 'SUBMITTED' ? 'SETTLEMENT_SUBMITTED' : 'SETTLEMENT_SETTLED';
+}
+
+export function getCategoryLabel(
+    code?: string | null,
+    categories?: Array<string | { code: string; name: string }>
+): string {
+    if (!code) return '-';
+    if (categories) {
+        const match = categories.find((c) => typeof c !== 'string' && c.code === code);
+        if (match && typeof match !== 'string') {
+            return match.name;
+        }
+    }
+    return code.replaceAll('_', ' ');
+}
 
 export function getVarianceMeta(cents: number): StatusMeta {
     if (cents === 0) return STATUS_META.BALANCED;

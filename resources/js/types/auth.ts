@@ -41,10 +41,17 @@ export type Flash = {
 
 import { NotificationState } from './notification';
 
+export type NavBadges = {
+    pending_vouchers: number;
+    ready_disburse_vouchers: number;
+    pending_bri_outflows: number;
+};
+
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>> = T & {
     auth: Auth;
     flash: Flash;
     name: string;
     notifications?: NotificationState | null;
+    navBadges?: NavBadges | null;
     sidebarOpen: boolean;
 };

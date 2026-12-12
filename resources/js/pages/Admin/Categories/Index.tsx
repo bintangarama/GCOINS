@@ -4,8 +4,6 @@ import {
     Tags,
     Plus,
     Edit2,
-    CheckCircle2,
-    XCircle,
     Globe,
     Store as StoreIcon,
     ArrowUpDown,
@@ -42,7 +40,10 @@ import {
     DataTableRow,
     DataTableCell,
     DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
 } from '@/components/shared/DataTable';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { PettyCashCategoryItem } from '@/types/voucher';
 
 interface CategoryIndexProps {
@@ -84,8 +85,10 @@ export default function CategoryIndexPage({
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string>('');
 
     const openCreateDialog = () => {
+        setFormError('');
         setFormData({
             code: '',
             name: '',
@@ -112,11 +115,18 @@ export default function CategoryIndexPage({
             onSuccess: () => {
                 setCreateOpen(false);
             },
+            onError: (errors) => {
+                const firstErr = Object.values(errors)[0];
+                if (firstErr) {
+                    setFormError(String(firstErr));
+                }
+            },
             onFinish: () => setIsSubmitting(false),
         });
     };
 
     const openEditDialog = (cat: PettyCashCategoryItem) => {
+        setFormError('');
         setSelectedCategory(cat);
         setEditFormData({
             name: cat.name,
@@ -130,12 +140,19 @@ export default function CategoryIndexPage({
     const handleEdit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedCategory?.id) return;
+        setFormError('');
         setIsSubmitting(true);
 
         router.put(`/admin/categories/${selectedCategory.id}`, editFormData, {
             onSuccess: () => {
                 setEditOpen(false);
                 setSelectedCategory(null);
+            },
+            onError: (errors) => {
+                const firstErr = Object.values(errors)[0];
+                if (firstErr) {
+                    setFormError(String(firstErr));
+                }
             },
             onFinish: () => setIsSubmitting(false),
         });
@@ -166,19 +183,21 @@ export default function CategoryIndexPage({
                     icon={Tags}
                     description="Kelola pos beban akuntansi kas kecil (Global Nasional & Toko)"
                 >
-                    <div className="flex items-center gap-2">
-                        <a
-                            href="/admin/import-export/export/categories"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors shadow-2xs"
-                        >
-                            <Download className="size-3.5 text-indigo-600" />
-                            <span>Ekspor Excel</span>
-                        </a>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 shadow-xs">
+                            <a href="/admin/import-export/export/categories">
+                                <Download className="size-3.5 text-primary" />
+                                <span>Ekspor Excel</span>
+                            </a>
+                        </Button>
                         {canManageStore && (
                             <Button
                                 size="sm"
-                                onClick={openCreateDialog}
-                                className="gap-2 shadow-xs"
+                                onClick={() => {
+                                    setFormError('');
+                                    openCreateDialog();
+                                }}
+                                className="h-9 gap-2 shadow-xs"
                             >
                                 <Plus className="size-4" />
                                 Tambah Kategori Baru
@@ -189,9 +208,9 @@ export default function CategoryIndexPage({
 
                 {/* Filter Toolbar (Admin only) */}
                 {canManageGlobal && stores.length > 0 && (
-                    <Card className="border shadow-sm">
-                        <CardContent className="p-3.5 flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-2">
+                    <Card>
+                        <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Label className="text-xs text-muted-foreground whitespace-nowrap">
                                     Filter Cakupan:
                                 </Label>
@@ -199,12 +218,12 @@ export default function CategoryIndexPage({
                                     value={filters.store_id || 'ALL'}
                                     onValueChange={handleFilterStore}
                                 >
-                                    <SelectTrigger className="w-56 h-8 text-xs">
+                                    <SelectTrigger className="w-56 h-9 text-xs">
                                         <SelectValue placeholder="Semua Kategori" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="ALL" className="text-xs font-medium">Semua Kategori</SelectItem>
-                                        <SelectItem value="global" className="text-xs font-semibold text-blue-600">
+                                        <SelectItem value="global" className="text-xs font-semibold text-primary">
                                             Hanya Kategori Global
                                         </SelectItem>
                                         {stores.map((s) => (
@@ -216,14 +235,14 @@ export default function CategoryIndexPage({
                                 </Select>
                             </div>
                             <div className="text-xs text-muted-foreground">
-                                Total: <span className="font-semibold text-foreground">{categories.length}</span> Kategori
+                                Total: <span className="font-semibold num text-foreground">{categories.length}</span> Kategori
                             </div>
                         </CardContent>
                     </Card>
                 )}
 
-                {/* Table */}
-                <Card className="border shadow-sm overflow-hidden">
+                {/* Desktop Table (>= md) & Mobile Cards (< md) */}
+                <div className="hidden md:block">
                     <DataTable>
                         <DataTableHead>
                             <tr>
@@ -232,15 +251,15 @@ export default function CategoryIndexPage({
                                 <DataTableHeaderCell>Nama Pos Beban</DataTableHeaderCell>
                                 <DataTableHeaderCell>Deskripsi</DataTableHeaderCell>
                                 <DataTableHeaderCell align="center" className="w-32">Cakupan</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center" className="w-24">Status</DataTableHeaderCell>
-                                <DataTableHeaderCell align="center" className="w-28">Aksi</DataTableHeaderCell>
+                                <DataTableHeaderCell align="center" className="w-28">Status</DataTableHeaderCell>
+                                <DataTableHeaderCell align="center" className="w-32">Aksi</DataTableHeaderCell>
                             </tr>
                         </DataTableHead>
                         <DataTableBody>
                             {categories.length === 0 ? (
                                 <DataTableEmpty
                                     colSpan={7}
-                                    icon={<Tags className="w-10 h-10 text-muted-foreground stroke-1" />}
+                                    icon={<Tags className="size-10 text-muted-foreground stroke-1" />}
                                     message="Belum ada kategori pengeluaran"
                                     description="Kategori kas kecil digunakan untuk mengelompokkan bon saat pengajuan dan rekapitulasi."
                                 />
@@ -265,58 +284,48 @@ export default function CategoryIndexPage({
                                             </DataTableCell>
                                             <DataTableCell align="center">
                                                 {isGlobal ? (
-                                                    <Badge variant="secondary" className="gap-1 font-mono text-[10px] bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200">
+                                                    <Badge variant="secondary" className="gap-1 text-xs bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-800">
                                                         <Globe className="size-3" />
-                                                        GLOBAL
+                                                        Global
                                                     </Badge>
                                                 ) : (
-                                                    <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border-purple-200">
+                                                    <Badge variant="outline" className="gap-1 text-xs bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
                                                         <StoreIcon className="size-3" />
-                                                        {cat.store?.name ? cat.store.name.replace('Gramedia', '').trim() : 'TOKO'}
+                                                        {cat.store?.name ? cat.store.name.replace('Gramedia', '').trim() : 'Toko'}
                                                     </Badge>
                                                 )}
                                             </DataTableCell>
                                             <DataTableCell align="center">
-                                                {cat.is_active ? (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                                        <CheckCircle2 className="size-3.5" />
-                                                        Aktif
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                                                        <XCircle className="size-3.5" />
-                                                        Nonaktif
-                                                    </span>
-                                                )}
+                                                <StatusBadge status={cat.is_active ? 'ACTIVE' : 'INACTIVE'} />
                                             </DataTableCell>
                                             <DataTableCell align="center">
                                                 {canEditThis ? (
                                                     <div className="flex items-center justify-center gap-1">
                                                         <Button
                                                             variant="ghost"
-                                                            size="sm"
+                                                            size="icon"
                                                             onClick={() => openEditDialog(cat)}
-                                                            className="h-7 w-7 p-0"
+                                                            className="size-8"
                                                             title="Edit Kategori"
+                                                            aria-label={`Edit kategori ${cat.name}`}
                                                         >
-                                                            <Edit2 className="size-3.5 text-muted-foreground" />
+                                                            <Edit2 className="size-4 text-muted-foreground" />
                                                         </Button>
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleToggleStatus(cat)}
-                                                            className={`h-7 px-2 text-xs font-mono ${
+                                                            className={`h-8 px-2 text-xs ${
                                                                 cat.is_active
-                                                                    ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                                                                    : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                                                    ? 'text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                                                    : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                                                             }`}
-                                                            title={cat.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                                                         >
-                                                            {cat.is_active ? 'Nonaktif' : 'Aktifkan'}
+                                                            {cat.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                                                         </Button>
                                                     </div>
                                                 ) : (
-                                                    <span className="text-[10px] text-muted-foreground italic">Terkunci</span>
+                                                    <span className="text-xs text-muted-foreground italic">Terkunci</span>
                                                 )}
                                             </DataTableCell>
                                         </DataTableRow>
@@ -325,11 +334,65 @@ export default function CategoryIndexPage({
                             )}
                         </DataTableBody>
                     </DataTable>
-                </Card>
+                </div>
+
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden">
+                    {categories.length === 0 ? (
+                        <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-xs">
+                            Belum ada kategori pengeluaran.
+                        </div>
+                    ) : (
+                        <DataTableMobileList breakpoint="md">
+                            {categories.map((cat) => {
+                                const isGlobal = !cat.store_id;
+                                const canEditThis = canManageGlobal || (canManageStore && !isGlobal);
+                                return (
+                                    <DataTableMobileCard key={cat.id || cat.code}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-foreground">{cat.name}</p>
+                                                <p className="text-xs font-mono text-primary">{cat.code} · Urutan #{cat.sort_order}</p>
+                                            </div>
+                                            <StatusBadge status={cat.is_active ? 'ACTIVE' : 'INACTIVE'} />
+                                        </div>
+                                        {cat.description && (
+                                            <p className="text-xs text-muted-foreground line-clamp-2">{cat.description}</p>
+                                        )}
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                                            <Badge variant="outline" className="text-xs gap-1">
+                                                {isGlobal ? <Globe className="size-3" /> : <StoreIcon className="size-3" />}
+                                                {isGlobal ? 'Global' : cat.store?.name ? cat.store.name.replace('Gramedia', '').trim() : 'Toko'}
+                                            </Badge>
+                                            {canEditThis ? (
+                                                <div className="flex items-center gap-1.5">
+                                                    <Button variant="outline" size="sm" onClick={() => openEditDialog(cat)} className="h-9 text-xs gap-1">
+                                                        <Edit2 className="size-3.5" />
+                                                        Edit
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => handleToggleStatus(cat)}
+                                                        className="h-9 text-xs"
+                                                    >
+                                                        {cat.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground italic">Terkunci</span>
+                                            )}
+                                        </div>
+                                    </DataTableMobileCard>
+                                );
+                            })}
+                        </DataTableMobileList>
+                    )}
+                </div>
             </div>
 
             {/* Create Dialog */}
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setFormError(''); }}>
                 <DialogContent className="sm:max-w-md">
                     <form onSubmit={handleCreate}>
                         <DialogHeader>
@@ -340,9 +403,14 @@ export default function CategoryIndexPage({
                         </DialogHeader>
 
                         <div className="space-y-4 py-4">
+                            {formError && (
+                                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive font-medium">
+                                    {formError}
+                                </div>
+                            )}
                             <div className="space-y-1.5">
                                 <Label htmlFor="code" className="text-xs font-semibold">
-                                    Kode Kategori (Singkat & Unik) <span className="text-destructive">*</span>
+                                    Kode Kategori <span className="text-destructive">*</span>
                                 </Label>
                                 <Input
                                     id="code"
@@ -423,7 +491,7 @@ export default function CategoryIndexPage({
                             </div>
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
+                        <DialogFooter className="gap-2">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -448,7 +516,7 @@ export default function CategoryIndexPage({
             </Dialog>
 
             {/* Edit Dialog */}
-            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+            <Dialog open={editOpen} onOpenChange={(open) => { setEditOpen(open); if (!open) setFormError(''); }}>
                 <DialogContent className="sm:max-w-md">
                     <form onSubmit={handleEdit}>
                         <DialogHeader>
@@ -461,6 +529,11 @@ export default function CategoryIndexPage({
                         </DialogHeader>
 
                         <div className="space-y-4 py-4">
+                            {formError && (
+                                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive font-medium">
+                                    {formError}
+                                </div>
+                            )}
                             <div className="space-y-1.5">
                                 <Label htmlFor="edit-name" className="text-xs font-semibold">
                                     Nama Kategori <span className="text-destructive">*</span>
@@ -517,7 +590,7 @@ export default function CategoryIndexPage({
                             </div>
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
+                        <DialogFooter className="gap-2">
                             <Button
                                 type="button"
                                 variant="outline"

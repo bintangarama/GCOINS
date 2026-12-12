@@ -189,12 +189,12 @@ export function CountGrid({
                                                 </p>
                                             </div>
 
-                                            {/* Input & Condition Controls */}
-                                            <div className="flex items-center gap-3 w-full sm:w-auto">
+                                            {/* Input & Condition Controls (wraps cleanly on narrow phones for Materai/Gift Voucher) */}
+                                            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto">
                                                 <div
                                                     onClick={() => inputRefs.current[currentIndex]?.focus()}
                                                     className={cn(
-                                                        'group flex h-10 w-full sm:w-36 items-center rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] cursor-text',
+                                                        'group flex h-10 flex-1 min-w-[130px] sm:flex-none sm:w-36 items-center rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow] cursor-text',
                                                         'focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]',
                                                         disabled && 'opacity-50 pointer-events-none'
                                                     )}
@@ -254,8 +254,8 @@ export function CountGrid({
                                                 )}
 
                                                 {/* Subtotal column */}
-                                                <div className="w-32 text-right shrink-0">
-                                                    <span className="sm:hidden text-xs text-muted-foreground mr-1">Subtotal:</span>
+                                                <div className="w-full sm:w-32 flex items-center justify-between sm:block sm:text-right shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-border/50">
+                                                    <span className="sm:hidden text-xs text-muted-foreground">Subtotal</span>
                                                     <span className="font-mono num font-bold text-sm text-foreground">
                                                         {formatMoney(lineSubtotal)}
                                                     </span>

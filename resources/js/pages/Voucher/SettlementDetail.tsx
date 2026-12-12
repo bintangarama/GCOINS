@@ -17,6 +17,9 @@ import { Card } from '@/components/ui/card';
 import { formatMoney } from '@/lib/money';
 import { PettyCashSettlement, PettyCashVoucher } from '@/types/voucher';
 import { PageProps, User } from '@/types/auth';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { StatusBadge, getSettlementStatusKey } from '@/components/shared/StatusBadge';
+import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
 import { CancelSettlementDialog } from '@/components/voucher/CancelSettlementDialog';
 import { ConfirmReimbursementDialog } from '@/components/voucher/ConfirmReimbursementDialog';
 import { resolveRememberedListUrl } from '@/lib/list-url-memory';
@@ -101,77 +104,95 @@ export default function SettlementDetailPage({
         <AppLayout title={`Rekap Kas Kecil - ${settlement.settlement_number}`}>
             <Head title={`Rekap Kas Kecil - ${settlement.settlement_number}`} />
 
-            <div className="space-y-6">
-                {/* Action Bar (Hidden on print) */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
-                    <div className="flex items-center gap-3">
-                        <Link href={resolveRememberedListUrl('/vouchers/settlements')}>
-                            <Button variant="outline" size="sm" className="gap-2 shadow-xs">
-                                <ArrowLeft className="size-4" />
-                                Riwayat Rekap
-                            </Button>
-                        </Link>
-                        <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <h2 className="text-lg font-bold text-foreground">
-                                    Rekap Pengeluaran Kas Kecil
-                                </h2>
-                                {isPendingReimbursement ? (
-                                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800 gap-1 font-medium text-[11px]">
-                                        <Clock className="size-3" />
-                                        Menunggu Cair Pusat
-                                    </Badge>
-                                ) : (
-                                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 gap-1 font-medium text-[11px]">
-                                        <CheckCircle2 className="size-3" />
-                                        Dana Cair (Selesai)
-                                    </Badge>
-                                )}
-                            </div>
-                            <p className="text-xs text-muted-foreground font-mono">
-                                {settlement.settlement_number}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {canCancel && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setShowCancelDialog(true)}
-                                className="gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30 shadow-xs"
-                            >
-                                <RotateCcw className="size-4" />
-                                Batalkan Rekap
-                            </Button>
-                        )}
-
+            <div className="flex flex-col gap-5">
+                {/* Standardized PageHeader (Hidden on print) */}
+                <PageHeader
+                    title="Rekap Pengeluaran Kas Kecil"
+                    description={settlement.settlement_number}
+                    backHref="/vouchers/settlements"
+                    backLabel="Kembali ke Riwayat Rekap"
+                    badge={<StatusBadge status={getSettlementStatusKey(settlement.status)} />}
+                    className="print:hidden mb-0"
+                >
+                    {canCancel && (
                         <Button
                             variant="outline"
                             size="sm"
-                            asChild
-                            className="gap-2 text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 border-emerald-200 dark:border-emerald-800"
+                            onClick={() => setShowCancelDialog(true)}
+                            className="h-9 gap-2 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30 shadow-xs"
                         >
-                            <a
-                                href={`/vouchers/settlements/${settlement.id}/export-excel`}
-                                download
-                            >
-                                <FileSpreadsheet className="size-4" />
-                                Ekspor Excel
-                            </a>
+                            <RotateCcw className="size-4" />
+                            Batalkan Rekap
                         </Button>
+                    )}
 
-                        <Button
-                            size="sm"
-                            onClick={handlePrint}
-                            className="gap-2 bg-primary text-primary-foreground shadow-xs"
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="h-9 gap-2 text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 border-emerald-200 dark:border-emerald-800"
+                    >
+                        <a
+                            href={`/vouchers/settlements/${settlement.id}/export-excel`}
+                            download
                         >
-                            <Printer className="size-4" />
-                            Cetak Dokumen
-                        </Button>
+                            <FileSpreadsheet className="size-4" />
+                            Ekspor Excel
+                        </a>
+                    </Button>
+
+                    <Button
+                        size="sm"
+                        onClick={handlePrint}
+                        className="h-9 gap-2 shadow-xs"
+                    >
+                        <Printer className="size-4" />
+                        Cetak Dokumen
+                    </Button>
+                </PageHeader>
+
+                {/* Guided Workflow Stepper for 2-Stage KKCL Settlement */}
+                <WorkflowStepper
+                    className="print:hidden"
+                    title="Tahapan Rekap Kas Kecil"
+                    steps={[
+                        { key: 'CREATED', label: 'Rekap Dibuat', shortLabel: 'Dibuat' },
+                        { key: 'SUBMITTED', label: 'Menunggu Cair Pusat', shortLabel: 'Proses Pusat' },
+                        { key: 'SETTLED', label: 'Dana Cair & Selesai', shortLabel: 'Cair' },
+                    ]}
+                    currentStepIndex={isPendingReimbursement ? 1 : 2}
+                />
+
+                {/* Mobile Summary View (< md, hidden on print) so phone users can inspect without panning 950px matrix */}
+                <Card className="md:hidden print:hidden p-4 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+                        <div>
+                            <p className="text-xs text-muted-foreground">Total Pengeluaran Rekap</p>
+                            <p className="text-lg font-bold num text-primary">
+                                {formatMoney(settlement.total_amount_cents)}
+                            </p>
+                        </div>
+                        <Badge variant="secondary" className="num text-xs">
+                            {vouchers.length} Bon
+                        </Badge>
                     </div>
-                </div>
+                    <div className="divide-y divide-border max-h-72 overflow-y-auto">
+                        {vouchers.map((v) => (
+                            <div key={v.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
+                                <div className="min-w-0">
+                                    <p className="font-mono font-semibold text-foreground">{v.voucher_number}</p>
+                                    <p className="text-muted-foreground line-clamp-2 mt-0.5">{v.purpose}</p>
+                                </div>
+                                <span className="num font-bold text-foreground shrink-0">
+                                    {formatMoney(v.amount_cents)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                        Geser matriks akuntansi di bawah secara horizontal untuk melihat rincian kolom kategori atau cetak dalam format A4 Landscape.
+                    </p>
+                </Card>
 
                 {/* Status Info Banner (Hidden on print) */}
                 {isPendingReimbursement ? (
@@ -344,7 +365,7 @@ export default function SettlementDetailPage({
                                                 </td>
                                             );
                                         })}
-                                        <td className="py-2 px-2.5 text-right font-mono font-extrabold text-xs text-primary whitespace-nowrap">
+                                        <td className="py-2 px-2.5 text-right font-mono font-extrabold text-xs text-indigo-800 whitespace-nowrap">
                                             {formatMoney(settlement.total_amount_cents)}
                                         </td>
                                     </tr>

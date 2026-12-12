@@ -1,11 +1,12 @@
 import React from 'react';
-import { Head, useForm, router } from '@inertiajs/react';
-import { Receipt, FileText, Send, Save, AlertCircle } from 'lucide-react';
+import { Head, useForm } from '@inertiajs/react';
+import { Receipt, FileText, Send, Save, AlertCircle, Loader2 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -87,15 +88,17 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
         <AppLayout title="Ajukan Bon Kas Kecil">
             <Head title="Ajukan Bon Kas Kecil" />
 
-            <div className="max-w-5xl flex flex-col gap-6">
+            <div className="max-w-5xl mx-auto flex flex-col gap-6">
                 <PageHeader
                     title="Ajukan Bon Kas Kecil"
-                    description="Catat pengajuan pengeluaran kas kecil beserta lampiran nota atau struk belanja"
+                    description="Isi rincian bon dan lampirkan nota belanja"
                     icon={Receipt}
+                    backHref="/vouchers"
+                    backLabel="Kembali ke Daftar Bon"
                 />
 
                 {pendingBankFee && (
-                    <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                         <div className="space-y-0.5">
                             <p className="font-semibold text-amber-900 dark:text-amber-200">
                                 Biaya Admin Bank Tertunda: {formatMoney(pendingBankFee.amount_cents)}
@@ -116,7 +119,7 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                 size="sm"
                                 variant="outline"
                                 onClick={applyPendingBankFee}
-                                className="border-amber-400 text-amber-900 hover:bg-amber-100 text-xs shrink-0"
+                                className="border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-xs h-9 shrink-0"
                             >
                                 Gunakan Data Biaya Bank
                             </Button>
@@ -124,9 +127,9 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Main Form */}
-                    <div className="md:col-span-2 space-y-6">
+                    <div className="lg:col-span-2 flex flex-col gap-6">
                         <Card className="border shadow-sm">
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-base flex items-center gap-2">
@@ -176,7 +179,7 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                         type="date"
                                         value={data.receipt_date}
                                         onChange={(e) => setData('receipt_date', e.target.value)}
-                                        className="text-xs h-9"
+                                        className="h-10 sm:h-9 text-base sm:text-xs"
                                     />
                                     {errors.receipt_date && (
                                         <p className="text-xs text-destructive">{errors.receipt_date}</p>
@@ -192,14 +195,13 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                         value={data.category}
                                         onValueChange={(val) => setData('category', val)}
                                     >
-                                        <SelectTrigger id="category" className="h-9 text-xs">
+                                        <SelectTrigger id="category" className="w-full h-10 sm:h-9 text-base sm:text-xs">
                                             <SelectValue placeholder="Pilih Kategori" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {normalizedCategories.map((cat) => (
                                                 <SelectItem key={cat.code} value={cat.code} className="text-xs">
                                                     <span className="font-medium">{cat.name}</span>
-                                                    <span className="text-[10px] text-muted-foreground font-mono ml-1.5">({cat.code})</span>
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -214,12 +216,13 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                     <Label htmlFor="purpose" className="text-xs font-semibold">
                                         Keperluan / Deskripsi <span className="text-destructive">*</span>
                                     </Label>
-                                    <Input
+                                    <Textarea
                                         id="purpose"
+                                        rows={3}
                                         placeholder="Contoh: Pembelian tinta printer & kertas struk kasir"
                                         value={data.purpose}
                                         onChange={(e) => setData('purpose', e.target.value)}
-                                        className="text-xs h-9"
+                                        className="text-base sm:text-xs"
                                     />
                                     {errors.purpose && (
                                         <p className="text-xs text-destructive">{errors.purpose}</p>
@@ -229,20 +232,20 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                         </Card>
 
                         {/* Attachments Section */}
-                        <Card className="border shadow-sm">
+                        <Card>
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-base flex items-center gap-2">
-                                    <FileText className="w-4 h-4 text-primary" />
+                                    <FileText className="size-4 text-primary" />
                                     Lampiran Foto & Bukti
                                 </CardTitle>
                                 <CardDescription className="text-xs">
-                                    Unggah foto nota/struk belanja atau dokumen PDF (maks. 5 MB)
+                                    Foto nota atau dokumen PDF, maks. 5 MB
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 <ImageUploader
-                                    label="Foto / Dokumen Kuitansi Resmi"
-                                    description="Wajib untuk pengajuan langsung ke verifikator (JPG, PNG, WebP, atau PDF)"
+                                    label="Foto / Dokumen Kuitansi"
+                                    description="Wajib untuk pengajuan langsung (foto atau PDF)"
                                     required={true}
                                     allowPdf={true}
                                     error={errors.receipt_image}
@@ -251,8 +254,8 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
 
                                 <div className="border-t pt-4">
                                     <ImageUploader
-                                        label="Foto Barang / Dokumentasi Fisik"
-                                        description="Opsional: bukti fisik barang yang dibeli atau dokumen pendukung (Foto / PDF)"
+                                        label="Foto Barang / Lampiran Tambahan"
+                                        description="Opsional — bukti barang atau dokumen pendukung"
                                         allowPdf={true}
                                         error={errors.item_photo}
                                         onChange={(file) => setData('item_photo', file)}
@@ -263,13 +266,13 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                     </div>
 
                     {/* Summary & Action Sidebar */}
-                    <div className="space-y-6">
-                        <Card className="border shadow-sm sticky top-6 bg-muted/10">
+                    <div className="flex flex-col gap-6">
+                        <Card className="sticky top-20 bg-card">
                             <CardHeader className="pb-3">
                                 <CardTitle className="text-sm font-semibold">Ringkasan Pengajuan</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="space-y-2 border-b pb-3">
+                                <div className="space-y-2 border-b border-border pb-3">
                                     <div className="flex justify-between text-xs">
                                         <span className="text-muted-foreground">Kategori</span>
                                         <span className="font-medium text-right max-w-[160px] truncate" title={data.category}>
@@ -278,11 +281,11 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                     </div>
                                     <div className="flex justify-between text-xs">
                                         <span className="text-muted-foreground">Bukti Struk</span>
-                                        <span className={data.receipt_image ? 'text-emerald-600 font-medium' : 'text-amber-600'}>
+                                        <span className={data.receipt_image ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-amber-600 dark:text-amber-400'}>
                                             {data.receipt_image
                                                 ? data.receipt_image.type === 'application/pdf' || data.receipt_image.name.toLowerCase().endsWith('.pdf')
                                                     ? 'Terlampir (PDF)'
-                                                    : 'Terlampir (WebP)'
+                                                    : 'Terlampir (Foto)'
                                                 : 'Belum ada'}
                                         </span>
                                     </div>
@@ -292,37 +295,39 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                                     <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
                                         Total Pengeluaran
                                     </span>
-                                    <div className="text-2xl font-bold font-mono text-primary">
+                                    <div className="text-2xl font-bold num text-primary">
                                         {formatMoney(data.amount_cents)}
                                     </div>
                                 </div>
 
-                                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-md p-3 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                                    <AlertCircle className="size-4 shrink-0 mt-0.5" />
                                     <span>
-                                        Voucher yang diajukan akan diverifikasi oleh Supervisor (SS) atau SAC sebelum dapat dicairkan.
+                                        {!data.receipt_image
+                                            ? 'Lampirkan foto atau PDF kuitansi terlebih dahulu untuk langsung mengajukan bon. Anda tetap bisa menyimpannya sebagai draft.'
+                                            : 'Bon yang diajukan akan diperiksa oleh Supervisor (SS) atau Kasir Utama (SAC) sebelum dapat dicairkan.'}
                                     </span>
                                 </div>
 
-                                <div className="pt-2 flex flex-col gap-2.5">
+                                <div className="pt-1 flex flex-col gap-2.5">
                                     <Button
                                         type="button"
-                                        disabled={processing || data.amount_cents <= 0}
+                                        disabled={processing || data.amount_cents <= 0 || !data.receipt_image}
                                         onClick={() => handleSubmit(true)}
                                         className="w-full gap-2 text-xs font-semibold h-10"
                                     >
-                                        <Send className="w-4 h-4" />
-                                        Ajukan Sekarang
+                                        {processing ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                                        {processing ? 'Menyimpan...' : 'Ajukan Sekarang'}
                                     </Button>
 
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        disabled={processing}
+                                        disabled={processing || data.amount_cents <= 0}
                                         onClick={() => handleSubmit(false)}
-                                        className="w-full gap-2 text-xs h-9"
+                                        className="w-full gap-2 text-xs h-10 sm:h-9"
                                     >
-                                        <Save className="w-3.5 h-3.5" />
+                                        <Save className="size-3.5" />
                                         Simpan Sebagai Draft
                                     </Button>
                                 </div>

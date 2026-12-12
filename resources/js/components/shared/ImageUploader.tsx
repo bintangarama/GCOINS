@@ -60,6 +60,19 @@ export function ImageUploader({
         ratio: number;
     } | null>(null);
 
+    const objectUrlRef = useRef<string | null>(null);
+
+    const revokeObjectUrl = () => {
+        if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+            objectUrlRef.current = null;
+        }
+    };
+
+    useEffect(() => {
+        return () => revokeObjectUrl();
+    }, []);
+
     useEffect(() => {
         if (activeUrl !== undefined && activeUrl !== previewUrl) {
             setPreviewUrl(activeUrl);
@@ -75,7 +88,7 @@ export function ImageUploader({
         // Handle PDF if allowed
         if (allowPdf && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'))) {
             if (file.size > maxPdfSizeMb * 1024 * 1024) {
-                toast.error(`Ukuran berkas PDF tidak boleh melebihi ${maxPdfSizeMb}MB.`);
+                toast.error(`Ukuran berkas PDF tidak boleh melebihi ${maxPdfSizeMb} MB.`);
                 return;
             }
 
@@ -85,9 +98,12 @@ export function ImageUploader({
                 sizeKb,
             });
             setCompressionInfo(null);
-            setPreviewUrl(URL.createObjectURL(file));
+            revokeObjectUrl();
+            const url = URL.createObjectURL(file);
+            objectUrlRef.current = url;
+            setPreviewUrl(url);
             onChange(file);
-            toast.success('Berkas PDF berhasil dipilih.');
+            toast.success('Dokumen PDF berhasil dipilih.');
             return;
         }
 
@@ -95,8 +111,8 @@ export function ImageUploader({
         if (!file.type.startsWith('image/')) {
             toast.error(
                 allowPdf
-                    ? 'Berkas harus berupa gambar (JPG, PNG, WebP) atau dokumen PDF.'
-                    : 'Berkas harus berupa gambar (JPG, PNG, WebP).'
+                    ? 'Berkas harus berupa foto (JPG, PNG) atau dokumen PDF.'
+                    : 'Berkas harus berupa foto (JPG, PNG).'
             );
             return;
         }
@@ -105,6 +121,7 @@ export function ImageUploader({
         setIsCompressing(true);
         try {
             const result: CompressionResult = await compressImageToWebP(file);
+            revokeObjectUrl();
             setPreviewUrl(result.dataUrl);
             const originalKb = Math.round(result.originalSizeBytes / 1024);
             const compressedKb = Math.round(result.compressedSizeBytes / 1024);
@@ -119,8 +136,11 @@ export function ImageUploader({
             onChange(result.file);
         } catch (err) {
             console.error('Compression error:', err);
-            toast.warning('Kompresi otomatis gagal. Menggunakan berkas asli.');
-            setPreviewUrl(URL.createObjectURL(file));
+            toast.warning('Optimasi foto tidak tersedia. Menggunakan berkas asli.');
+            revokeObjectUrl();
+            const url = URL.createObjectURL(file);
+            objectUrlRef.current = url;
+            setPreviewUrl(url);
             onChange(file);
         } finally {
             setIsCompressing(false);
@@ -172,19 +192,19 @@ export function ImageUploader({
     };
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between">
-                <label className="text-sm font-semibold text-foreground">
+        <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-foreground">
                     {label} {required && <span className="text-destructive">*</span>}
-                </label>
+                </span>
                 {compressionInfo && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                         <CheckCircle2 className="size-3" />
-                        {compressionInfo.originalKb}KB → {compressionInfo.compressedKb}KB WebP (-{compressionInfo.ratio}%)
+                        Foto siap ({compressionInfo.compressedKb} KB)
                     </span>
                 )}
                 {pdfInfo && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
                         <FileText className="size-3" />
                         PDF: {pdfInfo.sizeKb} KB
                     </span>
@@ -217,7 +237,7 @@ export function ImageUploader({
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
-                    className={`w-full relative border-2 border-dashed rounded-xl p-5 sm:p-6 text-center transition-all duration-150 flex flex-col items-center justify-center gap-3 bg-muted/10 hover:bg-muted/20 ${
+                    className={`w-full relative border-2 border-dashed rounded-xl p-5 sm:p-6 text-center transition-all duration-150 flex flex-col items-center justify-center gap-3 bg-muted/15 hover:bg-muted/25 ${
                         isDragging ? 'border-primary bg-primary/5 scale-[0.99]' : ''
                     } ${error ? 'border-destructive/60 bg-destructive/5' : 'border-border'}`}
                 >
@@ -225,7 +245,7 @@ export function ImageUploader({
                         <div className="flex flex-col items-center gap-2 py-3">
                             <Loader2 className="size-8 text-primary animate-spin" />
                             <span className="text-xs text-muted-foreground font-semibold">
-                                Mengompresi ke WebP (≤250KB)...
+                                Menyiapkan foto...
                             </span>
                         </div>
                     ) : (
@@ -234,14 +254,14 @@ export function ImageUploader({
                                 {isDragging ? <UploadCloud className="size-6" /> : <Camera className="size-5" />}
                             </div>
 
-                            <div className="space-y-0.5 max-w-sm">
+                            <div className="flex flex-col gap-0.5 max-w-sm">
                                 <p className="text-xs font-semibold text-foreground">
                                     Ambil foto langsung atau pilih berkas
                                 </p>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     {allowPdf
-                                        ? `Pilih dari galeri/penyimpanan atau buka kamera (JPG, PNG, WebP ≤250KB, PDF ≤${maxPdfSizeMb}MB)`
-                                        : 'Pilih dari galeri foto atau buka kamera (otomatis dikompresi WebP ≤250KB)'}
+                                        ? `Mendukung foto (JPG, PNG) atau dokumen PDF maksimal ${maxPdfSizeMb} MB`
+                                        : 'Pilih dari galeri foto atau ambil langsung dengan kamera'}
                                 </p>
                             </div>
 
@@ -252,9 +272,9 @@ export function ImageUploader({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => cameraInputRef.current?.click()}
-                                    className="flex-1 min-w-[125px] h-9 text-xs gap-1.5 font-medium border-primary/30 hover:bg-primary/5 hover:text-primary hover:border-primary/60 cursor-pointer shadow-xs"
+                                    className="flex-1 min-w-[130px] h-10 sm:h-9 text-xs gap-1.5 font-medium border-primary/30 hover:bg-primary/5 hover:text-primary hover:border-primary/60 cursor-pointer shadow-xs"
                                 >
-                                    <Camera className="size-3.5 text-primary" />
+                                    <Camera className="size-4 text-primary" />
                                     <span>Buka Kamera</span>
                                 </Button>
                                 <Button
@@ -262,14 +282,14 @@ export function ImageUploader({
                                     variant="default"
                                     size="sm"
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="flex-1 min-w-[125px] h-9 text-xs gap-1.5 font-medium cursor-pointer shadow-xs"
+                                    className="flex-1 min-w-[130px] h-10 sm:h-9 text-xs gap-1.5 font-medium cursor-pointer shadow-xs"
                                 >
-                                    <FolderOpen className="size-3.5" />
+                                    <FolderOpen className="size-4" />
                                     <span>Pilih File / Galeri</span>
                                 </Button>
                             </div>
 
-                            <span className="text-[10px] text-muted-foreground/70">
+                            <span className="text-[11px] text-muted-foreground/80">
                                 Atau seret & lepas berkas langsung ke area ini
                             </span>
                         </>
@@ -280,7 +300,7 @@ export function ImageUploader({
                     {isPdfFile ? (
                         <div className="size-16 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 flex flex-col items-center justify-center text-red-600 dark:text-red-400 shrink-0">
                             <FileText className="size-6" />
-                            <span className="text-[9px] font-bold mt-0.5">PDF</span>
+                            <span className="text-[10px] font-bold mt-0.5">PDF</span>
                         </div>
                     ) : (
                         <img
@@ -292,10 +312,10 @@ export function ImageUploader({
 
                     <div className="flex-1 min-w-0">
                         <p className="text-xs font-semibold text-foreground truncate">{label}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate">
                             {isPdfFile
-                                ? (pdfInfo ? `${pdfInfo.name} (${pdfInfo.sizeKb} KB)` : 'Dokumen PDF')
-                                : 'Format: WebP terkompresi'}
+                                ? (pdfInfo ? `${pdfInfo.name} (${pdfInfo.sizeKb} KB)` : 'Dokumen PDF terlampir')
+                                : 'Foto terlampir'}
                         </p>
                     </div>
 
@@ -307,7 +327,7 @@ export function ImageUploader({
                                     size="icon"
                                     variant="outline"
                                     type="button"
-                                    className="size-8.5 cursor-pointer"
+                                    className="size-10 sm:size-9 cursor-pointer"
                                     title={isPdfFile ? 'Lihat Berkas PDF' : 'Lihat Pratinjau Foto'}
                                 >
                                     <ZoomIn className="size-4 text-muted-foreground" />
@@ -323,11 +343,11 @@ export function ImageUploader({
                                 {isPdfFile ? (
                                     <div className="p-4 flex flex-col items-center justify-center gap-3 py-6">
                                         <FileText className="size-14 text-red-500" />
-                                        <div className="text-center space-y-1">
+                                        <div className="text-center flex flex-col gap-1">
                                             <p className="text-xs font-semibold text-foreground">
                                                 {pdfInfo?.name || 'Dokumen PDF'}
                                             </p>
-                                            <p className="text-[11px] text-muted-foreground">
+                                            <p className="text-xs text-muted-foreground">
                                                 Berkas dokumen PDF siap dilampirkan.
                                             </p>
                                         </div>
@@ -340,7 +360,7 @@ export function ImageUploader({
                                 ) : (
                                     <img
                                         src={previewUrl}
-                                        alt="Enlarged view"
+                                        alt="Pratinjau lampiran"
                                         className="w-full max-h-[75vh] object-contain rounded-lg border border-border"
                                     />
                                 )}
@@ -354,10 +374,10 @@ export function ImageUploader({
                                     size="icon"
                                     variant="outline"
                                     type="button"
-                                    className="size-8.5 cursor-pointer"
+                                    className="size-10 sm:size-9 cursor-pointer"
                                     title="Ganti Foto atau Berkas"
                                 >
-                                    <RefreshCw className="size-3.5 text-muted-foreground" />
+                                    <RefreshCw className="size-4 text-muted-foreground" />
                                     <span className="sr-only">Ganti Berkas</span>
                                 </Button>
                             </DropdownMenuTrigger>
@@ -384,12 +404,12 @@ export function ImageUploader({
                             size="icon"
                             variant="destructive"
                             type="button"
-                            className="size-8.5 cursor-pointer"
+                            className="size-10 sm:size-9 cursor-pointer"
                             onClick={handleRemove}
-                            title="Hapus Foto"
+                            title="Hapus Lampiran"
                         >
-                            <Trash2 className="size-3.5" />
-                            <span className="sr-only">Hapus Foto</span>
+                            <Trash2 className="size-4" />
+                            <span className="sr-only">Hapus Lampiran</span>
                         </Button>
                     </div>
                 </div>

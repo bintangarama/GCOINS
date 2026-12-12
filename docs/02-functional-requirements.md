@@ -112,12 +112,15 @@
 - **Ordering**: Kolom `order` untuk menentukan urutan kolom pada tabel matriks rekap
 - **Status Toggle**: Aktif / Nonaktif tanpa menghapus data historis voucher yang ada
 
-### FR-VCH-13: Rekapitulasi Kas Kecil (KKCL Columnar Matrix Settlement)
+### FR-VCH-13: Rekapitulasi Kas Kecil 2-Tahap (KKCL Columnar Matrix Settlement)
 - **Role**: SAC only
-- **Batch Settle**: Memilih voucher `DISBURSED` secara massal untuk diselesaikan
-- **Penomoran Dokumen Otomatis**: Format resmi `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
-- **Binding Transaksional**: Seluruh voucher terpilih otomatis terikat ke `settlement_id` dan berstatus `SETTLED`
-- **Status Rekap Selesai Seketika**: Rekap berstatus `SETTLED` langsung saat dibuat oleh SAC (tanpa blocking approval SM)
+- **Tahap 1 — Pembuatan Rekap (`SUBMITTED` / Menunggu Cair Pusat)**:
+  - Memilih bon `DISBURSED` yang belum terikat rekap (`settlement_id = null`) secara massal untuk dibuatkan dokumen KKCL
+  - Penomoran dokumen otomatis format resmi `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
+  - Seluruh bon terpilih diikat ke `settlement_id` (terkunci dari rekap ganda, pembatalan, maupun reklasifikasi kategori) sambil **tetap berstatus `DISBURSED`** agar tetap dihitung dalam $K_{\text{bon}}$ Cash Opname selama menunggu transfer pengganti dari pusat
+- **Tahap 2 — Konfirmasi Dana Cair (`POST /vouchers/settlements/{settlement}/confirm-reimbursement`)**:
+  - Khusus `SAC` melalui dialog konfirmasi ringan (tanggal dana masuk + catatan referensi mutasi opsional)
+  - Mengubah rekap & seluruh bon terikat ke `SETTLED` (`reimbursed_at`, `reimbursed_by_id`, `settled_at`), mengeluarkan bon dari $K_{\text{bon}}$, dan otomatis menyinkronkan sesi Cash Opname `DRAFT` aktif jika ada
 - **Dual Format Output**:
   - Direct Web Print A4 Landscape (`@media print` CSS 1:1 replika fisik lembar Karawang `GAM435`)
   - Excel Columnar Matrix Pivot (`.xlsx`) dengan formula `=SUM()` dan kotak tanda tangan SAC & SM
@@ -148,22 +151,35 @@
 - **Endpoint**: `GET /vouchers/export?voucher_ids={id1,id2,...}`
 - **Fitur**: Pengguna yang berwenang dapat mencentang voucher tertentu pada daftar `/vouchers` dan mengklik "Export Excel Terpilih" pada `DataTableBulkBar` (berdampingan dengan tombol "Setujui Bon Terpilih" jika terdapat bon `SUBMITTED` milik user lain yang dicentang) untuk mengunduh rekap spreadsheet (.xlsx) hanya dari voucher yang dipilih.
 
-### FR-VCH-18: Reklasifikasi Kategori Pos Beban Sebelum Settlement
+### FR-VCH-18: Reklasifikasi Kategori Pos Beban Sebelum Rekap
 - **Roles**: SS, SAC, SM
 - **Endpoint**: `PUT /vouchers/{voucher}/category`
-- **Status Diizinkan**: `SUBMITTED`, `APPROVED_SS`, atau `DISBURSED` (tersedia pada halaman Detail Bon `/vouchers/{voucher}` serta langsung pada tabel persiapan Rekap KKCL `/vouchers/settlement`).
-- **Integritas Finansial & Audit**: Hanya memutakhirkan kolom `category` (tanpa mengubah `amount_cents`, `status`, maupun berkas lampiran) untuk mengoreksi salah pilih pos beban sebelum tutup buku rekap, dengan pencatatan wajib `RECLASSIFY_CATEGORY` (kategori lama, kategori baru, dan alasan opsional) di `audit_logs`. Terkunci permanen setelah status `SETTLED`, `REJECTED`, atau `REFUNDED`.
+- **Status Diizinkan**: `SUBMITTED`, `APPROVED_SS`, atau `DISBURSED` yang belum terikat rekap (`settlement_id = null`) — tersedia pada halaman Detail Bon `/vouchers/{voucher}` serta tabel persiapan Rekap KKCL `/vouchers/settlement`.
+- **Integritas Finansial & Audit**: Hanya memutakhirkan kolom `category` (tanpa mengubah `amount_cents`, `status`, maupun berkas lampiran) untuk mengoreksi salah pilih pos beban sebelum direkap, dengan pencatatan wajib `RECLASSIFY_CATEGORY` di `audit_logs`. Terkunci permanen begitu terikat `settlement_id` atau berstatus `SETTLED`, `REJECTED`, atau `REFUNDED`.
 
 ### FR-VCH-19: Pembatalan Rekapitulasi Kas Kecil (Undo / Cancel Settlement)
 - **Roles**: SAC, SM, SYSTEM_ADMIN (`PettyCashSettlementPolicy` / otorisasi controller & action)
 - **Endpoint**: `DELETE /vouchers/settlements/{settlement}`
 - **Input Form**: `reason` (string, wajib, min: 5, max: 500 karakter)
 - **Perilaku Transaksional (`DB::transaction`)**:
-  - Mengembalikan seluruh voucher terikat dari status `SETTLED` ke `DISBURSED`.
-  - Mengosongkan nilai `settlement_id = null` dan `settled_at = null`.
-  - Menghapus entitas dokumen `PettyCashSettlement`.
-  - Seluruh voucher kembali otomatis masuk ke perhitungan Kantong 2 ($K_{\text{bon}}$) pada sesi Cash Opname kas kecil toko dan muncul kembali pada antrean settlement.
-- **Audit Trail**: Merekam entri `UNSETTLE_VOUCHER` pada masing-masing voucher dan `CANCEL_SETTLEMENT_RECAP` pada entitas settlement lengkap dengan alasan pembatalan, snapshot nomor dokumen, total nominal, dan ID aktor.
+  - Mendukung pembatalan rekap berstatus `SUBMITTED` (*Menunggu Cair Pusat*) maupun `SETTLED` (*Dana Cair*).
+  - Memastikan seluruh bon terikat berada pada status `DISBURSED` dengan `settlement_id = null` dan `settled_at = null`.
+  - Menghapus entitas dokumen `PettyCashSettlement` dan menyinkronkan ulang sesi Cash Opname `DRAFT` aktif jika ada.
+  - Seluruh bon muncul kembali pada antrean `/vouchers/settlement`.
+- **Audit Trail**: Merekam entri `UNSETTLE_VOUCHER` pada masing-masing bon dan `CANCEL_SETTLEMENT_RECAP` pada entitas settlement lengkap dengan status sebelumnya, alasan pembatalan, nomor dokumen, total nominal, dan ID aktor.
+
+### FR-VCH-20: Pengajuan Ulang Bon `REFUNDED` (Satuan & Massal)
+- **Roles**: Pemohon asli (satuan → `DRAFT`) atau `SAC` / `SM` (satuan & massal → `SUBMITTED` jika bukti kuitansi tersedia)
+- **Endpoints**: `POST /vouchers/{voucher}/reissue`, `POST /vouchers/bulk-reissue`
+- **Integritas Audit & Anti Double-Claim**:
+  - Terbatas ketat pada status `REFUNDED`; bon lama tetap terkunci permanen (*immutable*).
+  - Menerbitkan bon baru dengan nomor dokumen baru (`reissued_from_voucher_id`), menyalin file fisik lampiran & record `Attachment`, mempertahankan `requester_id` asli (jika aktif), memverifikasi `clears_sub_ledger_id` belum cleared, dan mencatat `REISSUE_VOUCHER` serta `REISSUED_TO_NEW_VOUCHER` di `audit_logs`.
+  - Menegakkan *single-leaf chain invariant* agar tidak terjadi klaim ganda lintas rantai `#1 → #2 → #3`.
+
+### FR-VCH-21: Pencairan Massal Bon Kas Kecil (Bulk Disburse)
+- **Role**: SAC only
+- **Endpoint**: `POST /vouchers/bulk-disburse`
+- **Fitur**: Mencairkan beberapa bon berstatus `APPROVED_SS` sekaligus dari Daftar Bon (`/vouchers`) secara atomik melalui `DisburseVoucherAction` agar setiap bon tetap mencatat `DISBURSE_VOUCHER` di `audit_logs` dan menyelesaikan biaya admin bank tertunda.
 
 
 ---

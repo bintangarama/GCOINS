@@ -31,7 +31,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
+import { QuickFilterTabs } from '@/components/shared/QuickFilterTabs';
+import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
+import { Badge } from '@/components/ui/badge';
 import {
     DataTable,
     DataTableHead,
@@ -142,6 +145,32 @@ export default function OpnameIndexPage({
         router.get('/opname', perPage ? { per_page: perPage } : {});
     };
 
+    const hasActiveFilters = Boolean(
+        filters.search ||
+            (filters.status && filters.status !== 'ALL') ||
+            (filters.opname_type && filters.opname_type !== 'ALL') ||
+            filters.date_from ||
+            filters.date_to
+    );
+
+    const handleQuickTypeChange = (nextType: string) => {
+        setOpnameType(nextType);
+        router.get(
+            '/opname',
+            {
+                search: search || undefined,
+                status: status !== 'ALL' ? status : undefined,
+                opname_type: nextType !== 'ALL' ? nextType : undefined,
+                date_from: dateFrom || undefined,
+                date_to: dateTo || undefined,
+                sort: filters.sort || undefined,
+                direction: filters.direction || undefined,
+                per_page: getActivePerPageParam(),
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             applyFilters();
@@ -156,7 +185,7 @@ export default function OpnameIndexPage({
                 <PageHeader
                     title="Riwayat Cash Opname"
                     icon={Coins}
-                    description="Arsip seluruh sesi penghitungan fisik brankas, bon gantung, dan rekonsiliasi kas toko"
+                    description="Riwayat sesi cash opname toko"
                 >
                     <Button asChild>
                         <Link href="/opname/active">
@@ -167,110 +196,176 @@ export default function OpnameIndexPage({
                 </PageHeader>
 
                 {/* Summary Metric Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Card className="shadow-xs border-slate-200 dark:border-slate-800">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <Card>
                         <CardContent className="p-4 flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground font-medium">Total Sesi</p>
-                                <p className="text-2xl font-bold text-foreground mt-1">
+                                <p className="text-2xl font-bold num text-foreground mt-1">
                                     {stats.total_sessions}
                                 </p>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400">
-                                <FileText className="w-5 h-5" />
+                            <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+                                <FileText className="size-5" />
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card className="shadow-xs border-slate-200 dark:border-slate-800">
+                    <Card>
                         <CardContent className="p-4 flex items-center justify-between">
                             <div>
-                                <p className="text-xs text-muted-foreground font-medium">Disetujui & Dikunci</p>
-                                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                                <p className="text-xs text-muted-foreground font-medium">Disetujui &amp; Dikunci</p>
+                                <p className="text-2xl font-bold num text-emerald-600 dark:text-emerald-400 mt-1">
                                     {stats.approved_count}
                                 </p>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
-                                <ShieldCheck className="w-5 h-5" />
+                            <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                                <ShieldCheck className="size-5" />
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card className="shadow-xs border-slate-200 dark:border-slate-800">
+                    <Card>
                         <CardContent className="p-4 flex items-center justify-between">
                             <div>
-                                <p className="text-xs text-muted-foreground font-medium">Menunggu Verifikasi/SM</p>
-                                <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
+                                <p className="text-xs text-muted-foreground font-medium">Menunggu Verifikasi</p>
+                                <p className="text-2xl font-bold num text-amber-600 dark:text-amber-400 mt-1">
                                     {stats.pending_review}
                                 </p>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400">
-                                <Clock className="w-5 h-5" />
+                            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+                                <Clock className="size-5" />
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card className="shadow-xs border-slate-200 dark:border-slate-800">
+                    <Card>
                         <CardContent className="p-4 flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground font-medium">Draft Berjalan</p>
-                                <p className="text-2xl font-bold text-slate-700 dark:text-slate-300 mt-1">
+                                <p className="text-2xl font-bold num text-foreground mt-1">
                                     {stats.draft_count}
                                 </p>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                <RotateCcw className="w-5 h-5" />
+                            <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
+                                <RotateCcw className="size-5" />
                             </div>
                         </CardContent>
                     </Card>
                 </div>
 
-                {/* Filter Bar */}
-                <Card className="shadow-xs border-slate-200 dark:border-slate-800">
-                    <CardHeader className="pb-3 pt-4 px-4">
-                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                            <Filter className="w-4 h-4 text-muted-foreground" />
-                            Filter & Pencarian Sesi
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-0">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-                            <div className="md:col-span-2">
-                                <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
-                                    Cari No. Opname
-                                </label>
-                                <div className="relative">
-                                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                                    <Input
-                                        value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
-                                        onKeyDown={handleKeyDown}
-                                        placeholder="001/KKCL/..."
-                                        className="text-xs pl-8 h-9"
-                                    />
-                                </div>
-                            </div>
+                {/* Quick Filter Tabs by Opname Type */}
+                <QuickFilterTabs
+                    value={opnameType}
+                    onChange={handleQuickTypeChange}
+                    options={[
+                        { value: 'ALL', label: 'Semua Tipe' },
+                        { value: 'KAS_KECIL', label: 'Kas Kecil' },
+                        { value: 'KAS_BESAR', label: 'Kas Besar' },
+                        { value: 'ACTIVE_SELLING', label: 'Active Selling' },
+                        { value: 'MATERAI', label: 'Stok Materai' },
+                        { value: 'GIFT_VOUCHER', label: 'Gift Voucher' },
+                    ]}
+                />
 
-                            <div>
-                                <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
-                                    Status
-                                </label>
+                {/* Responsive Filter Bar */}
+                <ResponsiveFilterBar
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    onSearchSubmit={applyFilters}
+                    searchPlaceholder="Cari nomor opname..."
+                    activeFilterCount={
+                        (status !== 'ALL' ? 1 : 0) +
+                        (dateFrom ? 1 : 0) +
+                        (dateTo ? 1 : 0)
+                    }
+                    hasAnyFilter={hasActiveFilters}
+                    onApply={applyFilters}
+                    onReset={resetFilters}
+                    sheetTitle="Filter Riwayat Opname"
+                    totalLabel={
+                        <span>
+                            Total <strong className="text-foreground num">{sessions.total}</strong> sesi
+                        </span>
+                    }
+                    mobileFilters={
+                        <>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-semibold text-foreground">Status</label>
                                 <Select value={status} onValueChange={setStatus}>
-                                    <SelectTrigger className="text-xs h-9">
+                                    <SelectTrigger className="w-full h-10 text-base">
                                         <SelectValue placeholder="Semua Status" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="ALL">Semua Status</SelectItem>
                                         <SelectItem value="DRAFT">Draft</SelectItem>
                                         <SelectItem value="SUBMITTED">Menunggu Verifikasi SS</SelectItem>
-                                        <SelectItem value="VERIFIED_SS">Terverifikasi SS (Menunggu SM)</SelectItem>
+                                        <SelectItem value="VERIFIED_SS">Terverifikasi SS</SelectItem>
+                                        <SelectItem value="APPROVED">Disetujui Final</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Dari Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Sampai Tanggal</label>
+                                    <Input
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    }
+                    desktopFilters={
+                        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                            <div className="col-span-2">
+                                <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                                    Cari No. Opname
+                                </label>
+                                <div className="relative">
+                                    <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                                    <Input
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        onKeyDown={handleKeyDown}
+                                        placeholder="001/KKCL/..."
+                                        className="text-xs pl-9 h-9"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                                    Status
+                                </label>
+                                <Select value={status} onValueChange={setStatus}>
+                                    <SelectTrigger className="w-full text-xs h-9">
+                                        <SelectValue placeholder="Semua Status" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">Semua Status</SelectItem>
+                                        <SelectItem value="DRAFT">Draft</SelectItem>
+                                        <SelectItem value="SUBMITTED">Menunggu Verifikasi SS</SelectItem>
+                                        <SelectItem value="VERIFIED_SS">Terverifikasi SS</SelectItem>
                                         <SelectItem value="APPROVED">Disetujui Final</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
 
                             <div>
-                                <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
+                                <label className="text-xs font-medium text-muted-foreground mb-1 block">
                                     Dari Tanggal
                                 </label>
                                 <Input
@@ -282,7 +377,7 @@ export default function OpnameIndexPage({
                             </div>
 
                             <div>
-                                <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
+                                <label className="text-xs font-medium text-muted-foreground mb-1 block">
                                     Sampai Tanggal
                                 </label>
                                 <Input
@@ -297,28 +392,28 @@ export default function OpnameIndexPage({
                                 <Button
                                     onClick={applyFilters}
                                     size="sm"
-                                    className="h-9 px-3 text-xs bg-primary text-primary-foreground font-medium flex-1"
+                                    className="h-9 px-3 text-xs font-medium flex-1"
                                 >
                                     Filter
                                 </Button>
                                 <Button
                                     onClick={resetFilters}
                                     variant="outline"
-                                    size="sm"
-                                    className="h-9 px-2 text-xs text-muted-foreground"
+                                    size="icon"
+                                    className="size-9 text-muted-foreground shrink-0"
                                     title="Reset filter"
+                                    aria-label="Reset filter"
                                 >
-                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <RotateCcw className="size-4" />
                                 </Button>
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
+                    }
+                />
 
-                {/* Data Table */}
-                <Card className="shadow-xs border-slate-200 dark:border-slate-800 overflow-hidden">
-                    {/* Desktop View */}
-                    <div className="hidden md:block">
+                {/* Single-Border Data Table (>= lg) & Mobile/Tablet Cards (< lg) */}
+                <div className="flex flex-col gap-3">
+                    <div className="hidden lg:block">
                         <DataTable>
                             <DataTableHead>
                                 <tr>
@@ -373,22 +468,20 @@ export default function OpnameIndexPage({
                                 {sessions.data.length === 0 ? (
                                     <DataTableEmpty
                                         colSpan={11}
-                                        icon={<Coins className="w-10 h-10 text-slate-300 dark:text-slate-600 stroke-1" />}
+                                        icon={<Coins className="size-10 text-muted-foreground/50 stroke-1" />}
                                         message="Tidak ada sesi cash opname yang ditemukan"
                                         description="Coba ubah kata kunci pencarian atau reset filter untuk melihat data lainnya."
                                         action={
                                             <div className="flex items-center gap-2 mt-1">
-                                                {(filters.search || filters.status !== 'ALL' || filters.opname_type !== 'ALL' || filters.date_from || filters.date_to) && (
-                                                    <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-8">
+                                                {hasActiveFilters && (
+                                                    <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-9">
                                                         Reset Filter
                                                     </Button>
                                                 )}
                                                 {canCreate && (
-                                                    <Link href="/opname/create">
-                                                        <Button size="sm" className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white">
-                                                            Mulai Sesi Opname
-                                                        </Button>
-                                                    </Link>
+                                                    <Button asChild size="sm" className="text-xs h-9 gap-1.5">
+                                                        <Link href="/opname/active">Mulai Sesi Opname</Link>
+                                                    </Button>
                                                 )}
                                             </div>
                                         }
@@ -448,16 +541,12 @@ export default function OpnameIndexPage({
                                                 <StatusBadge status={session.status} />
                                             </DataTableCell>
                                             <DataTableCell align="center" className="whitespace-nowrap">
-                                                <Link href={`/opname/${session.id}`}>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 px-2.5 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium"
-                                                    >
-                                                        <Eye className="w-3.5 h-3.5 mr-1" />
+                                                <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs text-primary hover:bg-primary/10 font-medium gap-1">
+                                                    <Link href={`/opname/${session.id}`}>
+                                                        <Eye className="size-3.5" />
                                                         Detail
-                                                    </Button>
-                                                </Link>
+                                                    </Link>
+                                                </Button>
                                             </DataTableCell>
                                         </DataTableRow>
                                     ))
@@ -466,53 +555,56 @@ export default function OpnameIndexPage({
                         </DataTable>
                     </div>
 
-                    {/* Mobile View */}
-                    <div className="md:hidden">
+                    {/* Mobile & Tablet View (< lg) */}
+                    <div className="lg:hidden">
                         {sessions.data.length === 0 ? (
-                            <div className="p-8 text-center flex flex-col items-center justify-center gap-2">
-                                <Coins className="w-10 h-10 text-slate-300 dark:text-slate-600 stroke-1 mb-1" />
+                            <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
+                                <Coins className="size-10 text-muted-foreground/50 stroke-1 mb-1" />
                                 <p className="text-sm font-semibold text-foreground">Tidak ada sesi cash opname yang ditemukan</p>
                                 <p className="text-xs text-muted-foreground">Coba ubah kata kunci pencarian atau reset filter.</p>
                                 <div className="flex items-center gap-2 mt-3">
-                                    {(filters.search || filters.status !== 'ALL' || filters.opname_type !== 'ALL' || filters.date_from || filters.date_to) && (
-                                        <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-9">
+                                    {hasActiveFilters && (
+                                        <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-10">
                                             Reset Filter
                                         </Button>
                                     )}
                                     {canCreate && (
-                                        <Link href="/opname/create">
-                                            <Button size="sm" className="text-xs h-9 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white">
-                                                Mulai Opname
-                                            </Button>
-                                        </Link>
+                                        <Button asChild size="sm" className="text-xs h-10 gap-1.5">
+                                            <Link href="/opname/active">Mulai Opname</Link>
+                                        </Button>
                                     )}
                                 </div>
                             </div>
                         ) : (
-                            <DataTableMobileList>
+                            <DataTableMobileList breakpoint="lg">
                                 {sessions.data.map((session: CashOpnameSession) => (
                                     <DataTableMobileCard key={session.id}>
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono font-bold text-xs text-foreground">
-                                                {session.opname_number}
-                                            </span>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="font-mono font-bold text-xs text-foreground">
+                                                    {session.opname_number}
+                                                </span>
+                                                <Badge variant="secondary" className="text-[11px] font-medium">
+                                                    {getOpnameTypeLabel(session.opname_type)}
+                                                </Badge>
+                                            </div>
                                             <StatusBadge status={session.status} />
                                         </div>
                                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                                             <span>{session.date}</span>
-                                            <span>{session.created_by?.name || 'SAC'}</span>
+                                            <span>{session.created_by?.name || 'Kasir Utama'}</span>
                                         </div>
-                                        <div className="grid grid-cols-2 gap-2 text-xs py-1.5 px-2 bg-muted/30 rounded border border-border/50">
+                                        <div className="grid grid-cols-2 gap-2 text-xs py-2 px-2.5 bg-muted/40 rounded-lg border border-border/60">
                                             <div>
-                                                <span className="text-muted-foreground block text-[10px]">Aktual</span>
-                                                <span className="font-mono font-semibold text-foreground">
+                                                <span className="text-muted-foreground block text-[11px]">Total Aktual</span>
+                                                <span className="font-mono num font-semibold text-foreground">
                                                     {formatMoney(session.total_actual_cents)}
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-muted-foreground block text-[10px]">Selisih</span>
+                                                <span className="text-muted-foreground block text-[11px]">Selisih</span>
                                                 <span
-                                                    className={`font-mono font-bold ${
+                                                    className={`font-mono num font-bold ${
                                                         session.variance_status === 'BALANCED'
                                                             ? 'text-emerald-600 dark:text-emerald-400'
                                                             : session.variance_status === 'SURPLUS'
@@ -526,12 +618,12 @@ export default function OpnameIndexPage({
                                             </div>
                                         </div>
                                         <div className="flex items-center justify-end pt-1">
-                                            <Link href={`/opname/${session.id}`} className="w-full">
-                                                <Button variant="outline" size="sm" className="w-full h-8 text-xs gap-1.5 text-blue-600">
-                                                    <Eye className="w-3.5 h-3.5" />
+                                            <Button asChild variant="outline" size="sm" className="w-full h-10 text-xs gap-1.5 text-primary">
+                                                <Link href={`/opname/${session.id}`}>
+                                                    <Eye className="size-3.5" />
                                                     Lihat Detail Sesi
-                                                </Button>
-                                            </Link>
+                                                </Link>
+                                            </Button>
                                         </div>
                                     </DataTableMobileCard>
                                 ))}
@@ -540,15 +632,18 @@ export default function OpnameIndexPage({
                     </div>
 
                     {/* Standardized Responsive Pagination */}
-                    <Pagination
-                        links={sessions.links}
-                        currentPage={sessions.current_page}
-                        lastPage={sessions.last_page}
-                        from={sessions.from}
-                        to={sessions.to}
-                        total={sessions.total}
-                    />
-                </Card>
+                    <div className="rounded-xl border border-border bg-card shadow-xs">
+                        <Pagination
+                            links={sessions.links}
+                            currentPage={sessions.current_page}
+                            lastPage={sessions.last_page}
+                            from={sessions.from}
+                            to={sessions.to}
+                            total={sessions.total}
+                            className="border-t-0"
+                        />
+                    </div>
+                </div>
             </div>
         </AppLayout>
     );

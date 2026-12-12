@@ -46,11 +46,11 @@ export default function ProfileIndex() {
 
     return (
         <AppLayout title="Profil Saya">
-            <div className="max-w-4xl flex flex-col gap-6">
+            <div className="max-w-4xl mx-auto flex flex-col gap-6">
                 <PageHeader
-                    title="Profil Pengguna"
+                    title="Profil Saya"
                     icon={UserIcon}
-                    description="Informasi akun pegawai dan keamanan PIN Anda."
+                    description="Info akun dan pengaturan PIN"
                 />
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -69,7 +69,7 @@ export default function ProfileIndex() {
                             <CardContent className="space-y-4 text-xs pt-2">
                                 <div className="border-t border-border pt-3 space-y-3">
                                     <div>
-                                        <span className="text-muted-foreground block font-medium">Peran / Role:</span>
+                                        <span className="text-muted-foreground block font-medium">Peran</span>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <Shield className="w-3.5 h-3.5 text-primary" />
                                             <StatusBadge status={user?.role || ''} />
@@ -114,7 +114,7 @@ export default function ProfileIndex() {
                                     Ubah PIN Keamanan
                                 </CardTitle>
                                 <CardDescription>
-                                    PIN digunakan untuk verifikasi login dan otoritas tindakan. Minimal 6 karakter/angka.
+                                    Gunakan minimal 6 angka untuk PIN baru.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -128,18 +128,20 @@ export default function ProfileIndex() {
                                             <Input
                                                 id="current_pin"
                                                 type={showCurrentPin ? 'text' : 'password'}
+                                                inputMode="numeric"
                                                 value={data.current_pin}
                                                 onChange={(e) => setData('current_pin', e.target.value)}
                                                 placeholder="Masukkan PIN lama"
-                                                className="pr-10 font-mono tracking-wider"
+                                                className="pr-10 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wider"
                                                 required
                                             />
                                             <button
                                                 type="button"
+                                                aria-label={showCurrentPin ? 'Sembunyikan PIN saat ini' : 'Tampilkan PIN saat ini'}
                                                 onClick={() => setShowCurrentPin(!showCurrentPin)}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                                className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                             >
-                                                {showCurrentPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                {showCurrentPin ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                             </button>
                                         </div>
                                         {errors.current_pin && (
@@ -156,18 +158,20 @@ export default function ProfileIndex() {
                                             <Input
                                                 id="new_pin"
                                                 type={showNewPin ? 'text' : 'password'}
+                                                inputMode="numeric"
                                                 value={data.new_pin}
                                                 onChange={(e) => setData('new_pin', e.target.value)}
                                                 placeholder="Minimal 6 karakter"
-                                                className="pr-10 font-mono tracking-wider"
+                                                className="pr-10 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wider"
                                                 required
                                             />
                                             <button
                                                 type="button"
+                                                aria-label={showNewPin ? 'Sembunyikan PIN baru' : 'Tampilkan PIN baru'}
                                                 onClick={() => setShowNewPin(!showNewPin)}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                                className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                             >
-                                                {showNewPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                {showNewPin ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                             </button>
                                         </div>
                                         {errors.new_pin && (
@@ -184,18 +188,20 @@ export default function ProfileIndex() {
                                             <Input
                                                 id="new_pin_confirmation"
                                                 type={showConfirmPin ? 'text' : 'password'}
+                                                inputMode="numeric"
                                                 value={data.new_pin_confirmation}
                                                 onChange={(e) => setData('new_pin_confirmation', e.target.value)}
                                                 placeholder="Ulangi PIN baru"
-                                                className="pr-10 font-mono tracking-wider"
+                                                className="pr-10 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wider"
                                                 required
                                             />
                                             <button
                                                 type="button"
+                                                aria-label={showConfirmPin ? 'Sembunyikan konfirmasi PIN' : 'Tampilkan konfirmasi PIN'}
                                                 onClick={() => setShowConfirmPin(!showConfirmPin)}
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                                className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                             >
-                                                {showConfirmPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                {showConfirmPin ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                             </button>
                                         </div>
                                         {errors.new_pin_confirmation && (
