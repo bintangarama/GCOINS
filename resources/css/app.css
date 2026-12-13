@@ -8,18 +8,33 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+    --font-display:
+        'General Sans', 'DM Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'DM Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
     --font-mono:
-        ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas,
-        'Roboto Mono', monospace;
+        'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo,
+        Consolas, 'Roboto Mono', monospace;
 
-    --radius-lg: var(--radius);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-sm: calc(var(--radius) - 4px);
+    /* Refined Genesis typography weight scale (max 600 — no chunky 700/800) */
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
+    --font-weight-extrabold: 600;
+    --font-weight-black: 600;
+
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -31,6 +46,7 @@
     --color-popover-foreground: var(--popover-foreground);
 
     --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
     --color-primary-foreground: var(--primary-foreground);
 
     --color-secondary: var(--secondary);
@@ -75,89 +91,92 @@
 }
 
 :root {
-    /* Opsi C — Guided Workflow Corporate (Warm Indigo-Slate Light Mode) */
-    --background: oklch(0.976 0.006 268);
-    --foreground: oklch(0.165 0.02 268);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.165 0.02 268);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.165 0.02 268);
-    --primary: oklch(0.45 0.19 266);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.955 0.014 268);
-    --secondary-foreground: oklch(0.24 0.04 268);
-    --muted: oklch(0.955 0.01 268);
-    --muted-foreground: oklch(0.49 0.025 268);
-    --accent: oklch(0.945 0.024 268);
-    --accent-foreground: oklch(0.32 0.12 266);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.985 0 0);
-    --success: oklch(0.60 0.18 152);
-    --success-foreground: oklch(0.985 0 0);
-    --warning: oklch(0.76 0.17 72);
-    --warning-foreground: oklch(0.18 0.03 268);
-    --surplus: oklch(0.58 0.17 225);
-    --surplus-foreground: oklch(0.985 0 0);
-    --border: oklch(0.905 0.014 268);
-    --input: oklch(0.89 0.016 268);
-    --ring: oklch(0.45 0.19 266);
-    --chart-1: oklch(0.48 0.19 266);
-    --chart-2: oklch(0.60 0.17 152);
-    --chart-3: oklch(0.74 0.17 72);
-    --chart-4: oklch(0.58 0.17 225);
-    --chart-5: oklch(0.58 0.22 25);
+    /* Genesis Light Mode — Editorial precision, clean gallery surfaces */
+    --background: #fafafa;
+    --foreground: #0a0a0a;
+    --card: #ffffff;
+    --card-foreground: #0a0a0a;
+    --popover: #ffffff;
+    --popover-foreground: #0a0a0a;
+    --primary: #6366f1;
+    --primary-hover: #4f46e5;
+    --primary-foreground: #ffffff;
+    --secondary: #f4f4f6;
+    --secondary-foreground: #0a0a0a;
+    --muted: #f4f4f6;
+    --muted-foreground: #6b6b6b;
+    --accent: #eef2ff;
+    --accent-foreground: #4f46e5;
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --success: #10b981;
+    --success-foreground: #ffffff;
+    --warning: #f59e0b;
+    --warning-foreground: #0a0a0a;
+    --surplus: #0284c7;
+    --surplus-foreground: #ffffff;
+    --border: #e8e8ec;
+    --input: #e8e8ec;
+    --ring: #6366f1;
+    --chart-1: #6366f1;
+    --chart-2: #10b981;
+    --chart-3: #f59e0b;
+    --chart-4: #0284c7;
+    --chart-5: #ef4444;
     --radius: 0.75rem;
-    /* Deep Corporate Indigo Sidebar */
-    --sidebar: oklch(0.215 0.075 272);
-    --sidebar-foreground: oklch(0.935 0.02 270);
-    --sidebar-primary: oklch(0.54 0.21 268);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.285 0.085 272);
-    --sidebar-accent-foreground: oklch(0.98 0.01 270);
-    --sidebar-border: oklch(0.29 0.075 272);
-    --sidebar-ring: oklch(0.62 0.20 268);
+    /* Genesis Clean Light Sidebar */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #3f3f46;
+    --sidebar-primary: #6366f1;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eef2ff;
+    --sidebar-accent-foreground: #4f46e5;
+    --sidebar-border: #e8e8ec;
+    --sidebar-ring: #6366f1;
 }
 
 .dark {
-    /* Deep Midnight Indigo-Slate — Ergonomic, eye-friendly dark palette */
-    --background: oklch(0.14 0.025 268);
-    --foreground: oklch(0.945 0.012 268);
-    --card: oklch(0.19 0.028 268);
-    --card-foreground: oklch(0.945 0.012 268);
-    --popover: oklch(0.205 0.028 268);
-    --popover-foreground: oklch(0.945 0.012 268);
-    --primary: oklch(0.62 0.20 268);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.24 0.032 268);
-    --secondary-foreground: oklch(0.94 0.015 268);
-    --muted: oklch(0.22 0.028 268);
-    --muted-foreground: oklch(0.71 0.024 268);
-    --accent: oklch(0.255 0.042 268);
-    --accent-foreground: oklch(0.96 0.015 268);
-    --destructive: oklch(0.65 0.20 25);
-    --destructive-foreground: oklch(0.985 0 0);
-    --success: oklch(0.68 0.16 155);
-    --success-foreground: oklch(0.985 0 0);
-    --warning: oklch(0.76 0.15 75);
-    --warning-foreground: oklch(0.15 0.02 268);
-    --surplus: oklch(0.66 0.16 220);
-    --surplus-foreground: oklch(0.985 0 0);
-    --border: oklch(0.275 0.032 268);
-    --input: oklch(0.285 0.032 268);
-    --ring: oklch(0.62 0.20 268);
-    --chart-1: oklch(0.62 0.20 268);
-    --chart-2: oklch(0.68 0.16 155);
-    --chart-3: oklch(0.76 0.15 75);
-    --chart-4: oklch(0.65 0.22 300);
-    --chart-5: oklch(0.65 0.20 25);
-    --sidebar: oklch(0.115 0.028 270);
-    --sidebar-foreground: oklch(0.94 0.015 270);
-    --sidebar-primary: oklch(0.56 0.21 268);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.195 0.04 270);
-    --sidebar-accent-foreground: oklch(0.96 0.015 270);
-    --sidebar-border: oklch(0.22 0.036 270);
-    --sidebar-ring: oklch(0.62 0.20 268);
+    /* Genesis Deep Midnight — Seamless dark navy canvas & elevated surfaces */
+    --background: #0e1220;
+    --foreground: #f4f5f8;
+    --card: #171c2e;
+    --card-foreground: #f4f5f8;
+    --popover: #1b2136;
+    --popover-foreground: #f4f5f8;
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --primary-foreground: #f8fafc;
+    --secondary: #1e2438;
+    --secondary-foreground: #e2e8f0;
+    --muted: #1e2438;
+    --muted-foreground: #94a3b8;
+    --accent: #222942;
+    --accent-foreground: #a5b4fc;
+    --destructive: #f87171;
+    --destructive-foreground: #0e1220;
+    --success: #34d399;
+    --success-foreground: #0e1220;
+    --warning: #fbbf24;
+    --warning-foreground: #0e1220;
+    --surplus: #38bdf8;
+    --surplus-foreground: #0e1220;
+    --border: #262d42;
+    --input: #2a324a;
+    --ring: #818cf8;
+    --chart-1: #818cf8;
+    --chart-2: #34d399;
+    --chart-3: #fbbf24;
+    --chart-4: #38bdf8;
+    --chart-5: #f87171;
+    /* Genesis Seamless Deep Midnight Sidebar */
+    --sidebar: #0e1220;
+    --sidebar-foreground: #cbd5e1;
+    --sidebar-primary: #818cf8;
+    --sidebar-primary-foreground: #0e1220;
+    --sidebar-accent: #1a2138;
+    --sidebar-accent-foreground: #a5b4fc;
+    --sidebar-border: #1f263b;
+    --sidebar-ring: #818cf8;
 }
 
 @layer base {
@@ -174,12 +193,38 @@
         @apply bg-background text-foreground;
         overflow-x: clip;
     }
+
+    h1,
+    h2,
+    h3 {
+        font-family: var(--font-display);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+    }
+
+    b,
+    strong {
+        font-weight: 600;
+    }
 }
 
 @utility num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums slashed-zero;
     letter-spacing: -0.01em;
+}
+
+@utility card-interactive {
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+
+    &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    .dark &:hover {
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
 }
 
 @utility safe-pb {

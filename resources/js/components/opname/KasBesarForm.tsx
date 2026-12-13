@@ -291,7 +291,7 @@ export function KasBesarForm({
                                                     {line.reference_number}
                                                 </span>
                                                 {line.proof_attachment_url ? (
-                                                    <Badge variant="secondary" className="text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    <Badge variant="secondary" className="text-xs border-transparent bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                                                         Foto Ada
                                                     </Badge>
                                                 ) : (
@@ -445,7 +445,7 @@ export function KasBesarForm({
                                                     {line.reference_number}
                                                 </span>
                                                 {line.proof_attachment_url ? (
-                                                    <Badge variant="secondary" className="text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    <Badge variant="secondary" className="text-xs border-transparent bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                                                         Foto Ada
                                                     </Badge>
                                                 ) : (

@@ -25,6 +25,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { getRoleLabel } from '@/components/shared/StatusBadge';
 import {
@@ -174,20 +175,17 @@ export default function PendingApprovalsPage({
                 >
                     <Badge
                         variant="outline"
-                        className="text-xs font-semibold px-3 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                        className="text-xs font-medium px-2.5 py-1 rounded-full border-transparent bg-amber-500/12 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
                     >
                         {vouchers.total} Menunggu Persetujuan
                     </Badge>
                 </PageHeader>
 
-                {/* Kebijakan persetujuan alert reminder */}
-                {(currentUserRole === 'SAC' || currentUserRole === 'SS' || hasOwnPendingVoucher) && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-xl p-3.5 text-xs text-blue-800 dark:text-blue-300 flex items-start gap-2.5">
-                        <AlertCircle className="size-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-                        <span>
-                            <b>Kebijakan Persetujuan:</b> Pembuat bon tidak dapat menyetujui atau menolak pengajuan miliknya sendiri. Bon yang Anda ajukan harus diperiksa oleh pejabat lain ({currentUserRole === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}).
-                        </span>
-                    </div>
+                {/* Contextual reminder only when user's own voucher is in the approval queue */}
+                {hasOwnPendingVoucher && (
+                    <NoticeBanner tone="neutral" icon={AlertCircle}>
+                        Pengajuan bon milik Anda sendiri di daftar ini tidak dapat disetujui atau ditolak oleh Anda, dan menunggu pemeriksaan pejabat lain ({currentUserRole === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}).
+                    </NoticeBanner>
                 )}
 
                 {/* Table — Single-border container */}

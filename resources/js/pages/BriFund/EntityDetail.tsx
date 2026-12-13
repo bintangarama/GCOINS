@@ -110,13 +110,13 @@ export default function BriFundEntityDetail({
                 {/* Balance Cards Summary */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Running Balance */}
-                    <Card className="border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/20">
+                    <Card>
                         <CardHeader className="pb-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                                     Saldo Aktif Rekanan
                                 </span>
-                                <Coins className="h-4 w-4 text-primary" />
+                                <Coins className="h-4 w-4 text-muted-foreground" />
                             </div>
                             <CardTitle className="text-2xl sm:text-3xl font-extrabold font-mono text-foreground mt-1">
                                 {formatMoney(runningBalanceCents)}
@@ -128,7 +128,7 @@ export default function BriFundEntityDetail({
                     </Card>
 
                     {/* Total Inflow */}
-                    <Card className="border-border/80 shadow-sm">
+                    <Card>
                         <CardHeader className="pb-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">

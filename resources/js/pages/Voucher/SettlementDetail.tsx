@@ -18,6 +18,7 @@ import { formatMoney } from '@/lib/money';
 import { PettyCashSettlement, PettyCashVoucher } from '@/types/voucher';
 import { PageProps, User } from '@/types/auth';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { StatusBadge, getSettlementStatusKey } from '@/components/shared/StatusBadge';
 import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
 import { CancelSettlementDialog } from '@/components/voucher/CancelSettlementDialog';
@@ -196,48 +197,48 @@ export default function SettlementDetailPage({
 
                 {/* Status Info Banner (Hidden on print) */}
                 {isPendingReimbursement ? (
-                    <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-                        <div className="flex items-start gap-2.5">
-                            <Clock className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                            <div>
-                                <p className="font-semibold">Menunggu Pencairan Dana Pengganti dari Kantor Pusat</p>
-                                <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                                    Dokumen rekap sudah siap dicetak / diekspor ke Excel untuk dikirim ke pusat. Selama dana belum masuk ke rekening BRI toko, nilai bon dalam rekap ini tetap dihitung dalam bon gantung pada Cash Opname agar saldo tetap seimbang.
-                                </p>
-                            </div>
-                        </div>
-                        {canConfirmReimbursement && (
-                            <Button
-                                size="sm"
-                                onClick={() => setShowConfirmDialog(true)}
-                                className="shrink-0 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8"
-                            >
-                                <CheckCircle2 className="size-3.5" />
-                                Konfirmasi Dana Cair
-                            </Button>
-                        )}
-                    </div>
+                    <NoticeBanner
+                        tone="warning"
+                        icon={Clock}
+                        title="Menunggu Pencairan Dana Pengganti dari Kantor Pusat"
+                        className="print:hidden"
+                        action={
+                            canConfirmReimbursement ? (
+                                <Button
+                                    size="sm"
+                                    onClick={() => setShowConfirmDialog(true)}
+                                    className="gap-1.5 text-xs h-8"
+                                >
+                                    <CheckCircle2 className="size-3.5" />
+                                    Konfirmasi Dana Cair
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        Dokumen rekap sudah siap dicetak atau diekspor ke Excel untuk dikirim ke pusat. Selama dana belum masuk ke rekening BRI toko, nilai bon dalam rekap ini tetap dihitung dalam bon gantung pada Cash Opname.
+                    </NoticeBanner>
                 ) : (
                     settlement.reimbursed_at && (
-                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5 print:hidden">
-                            <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
-                            <div>
-                                <p className="font-semibold">
-                                    Dana Pengganti Sudah Cair pada {formatDateLong(settlement.reimbursed_at)}
-                                    {settlement.reimbursed_by?.name ? ` (dikonfirmasi oleh ${settlement.reimbursed_by.name})` : ''}
-                                </p>
-                                {settlement.reimbursement_notes && (
-                                    <p className="text-emerald-800/90 dark:text-emerald-300/90 mt-0.5">
-                                        Catatan: {settlement.reimbursement_notes}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
+                        <NoticeBanner
+                            tone="success"
+                            icon={CheckCircle2}
+                            title={`Dana Pengganti Sudah Cair · ${formatDateLong(settlement.reimbursed_at)}`}
+                            className="print:hidden"
+                        >
+                            {settlement.reimbursed_by?.name
+                                ? `Dikonfirmasi oleh ${settlement.reimbursed_by.name}.`
+                                : 'Pencairan dana pengganti telah dikonfirmasi.'}
+                            {settlement.reimbursement_notes && (
+                                <span className="block mt-0.5 text-foreground">
+                                    Catatan: {settlement.reimbursement_notes}
+                                </span>
+                            )}
+                        </NoticeBanner>
                     )
                 )}
 
                 {/* Document Sheet (Styled for Screen & Crisp A4 Landscape Print) */}
-                <Card className="border shadow-md bg-white text-slate-900 p-6 md:p-8 print:p-0 print:border-none print:shadow-none overflow-x-auto">
+                <Card className="border bg-white text-slate-900 p-6 md:p-8 print:p-0 print:border-none print:shadow-none overflow-x-auto">
                     <div className="min-w-[950px] space-y-4 text-xs font-sans">
                         {/* Store Letterhead */}
                         <div className="flex justify-between items-start border-b pb-3 border-slate-200">

@@ -139,13 +139,13 @@ export default function BriFundPending({ pendingPostings }: BriFundPendingProps)
                             const canApprove = isSupervisorOrManager && !isCreator && isSufficient;
 
                             return (
-                                <Card key={posting.id} className="border-border hover:shadow-md transition-all overflow-hidden">
+                                <Card key={posting.id} className="overflow-hidden">
                                     <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                                         {/* Left Details */}
                                         <div className="flex flex-col gap-2 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 font-semibold gap-1 text-xs">
-                                                    <ArrowUpRight className="size-3.5" />
+                                                <Badge variant="outline" className="rounded-full border-transparent bg-amber-500/12 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-medium gap-1 text-[11px] px-2.5">
+                                                    <ArrowUpRight className="size-3" />
                                                     Dana Keluar
                                                 </Badge>
                                                 <Badge variant="outline" className="text-xs">

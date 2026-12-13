@@ -199,21 +199,11 @@ export default function StoreSettings({
                                     className="font-semibold"
                                 />
                                 <p className="text-xs text-muted-foreground">
-                                    Digunakan sebagai acuan modal tetap kas kecil saat rekonsiliasi opname.
+                                    Acuan modal tetap kas kecil; perubahan langsung diterapkan pada sesi cash opname berikutnya.
                                 </p>
                                 {errors.imprest_fund_cents && (
                                     <p className="text-xs text-destructive">{errors.imprest_fund_cents}</p>
                                 )}
-                            </div>
-
-                            <div className="p-3.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1">
-                                <div className="font-semibold flex items-center gap-1.5">
-                                    <AlertCircle className="w-4 h-4 text-primary" />
-                                    Catatan Perhitungan Plafon:
-                                </div>
-                                <p>
-                                    Perubahan nilai plafon kas kecil akan langsung diterapkan sebagai target rekonsiliasi pada sesi cash opname berikutnya.
-                                </p>
                             </div>
                         </CardContent>
                     </Card>

@@ -15,6 +15,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { MoneyInput } from '@/components/shared/MoneyInput';
 import { ImageUploader } from '@/components/shared/ImageUploader';
 import { formatMoney } from '@/lib/money';
@@ -98,39 +99,44 @@ export default function CreateVoucherPage({ categories, imprestFundCents, pendin
                 />
 
                 {pendingBankFee && (
-                    <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                        <div className="space-y-0.5">
-                            <p className="font-semibold text-amber-900 dark:text-amber-200">
-                                Biaya Admin Bank Tertunda: {formatMoney(pendingBankFee.amount_cents)}
-                                {pendingBankFee.opname_number ? ` (Opname ${pendingBankFee.opname_number})` : ''}
-                            </p>
-                            <p className="text-amber-800 dark:text-amber-300">
-                                {pendingBankFee.notes || 'Potongan biaya admin/transfer bank menunggu dibuatkan Bon Kas Kecil.'}
-                                {data.clears_sub_ledger_id === pendingBankFee.sub_ledger_id && (
-                                    <span className="ml-1.5 font-bold text-emerald-700 dark:text-emerald-400">
-                                        ✓ Tertaut Otomatis
-                                    </span>
-                                )}
-                            </p>
-                        </div>
-                        {data.clears_sub_ledger_id !== pendingBankFee.sub_ledger_id && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={applyPendingBankFee}
-                                className="border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-xs h-9 shrink-0"
-                            >
-                                Gunakan Data Biaya Bank
-                            </Button>
+                    <NoticeBanner
+                        tone="warning"
+                        title={
+                            <span className="inline-flex flex-wrap items-center gap-x-2">
+                                <span>Biaya Admin Bank Tertunda</span>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                    · {formatMoney(pendingBankFee.amount_cents)}
+                                    {pendingBankFee.opname_number ? ` · ${pendingBankFee.opname_number}` : ''}
+                                </span>
+                            </span>
+                        }
+                        action={
+                            data.clears_sub_ledger_id !== pendingBankFee.sub_ledger_id ? (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={applyPendingBankFee}
+                                    className="text-xs h-9"
+                                >
+                                    Gunakan Data Biaya Bank
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        {pendingBankFee.notes || 'Potongan biaya admin/transfer bank menunggu dibuatkan Bon Kas Kecil.'}
+                        {data.clears_sub_ledger_id === pendingBankFee.sub_ledger_id && (
+                            <span className="ml-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+                                · Tertaut otomatis
+                            </span>
                         )}
-                    </div>
+                    </NoticeBanner>
                 )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Main Form */}
                     <div className="lg:col-span-2 flex flex-col gap-6">
-                        <Card className="border shadow-sm">
+                        <Card>
                             <CardHeader className="pb-4">
                                 <CardTitle className="text-base flex items-center gap-2">
                                     <FileText className="w-4 h-4 text-primary" />

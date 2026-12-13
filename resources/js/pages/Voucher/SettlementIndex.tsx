@@ -26,6 +26,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import {
     DataTable,
     DataTableHead,
@@ -142,41 +143,40 @@ export default function SettlementIndexPage({
 
                 {/* Pending Reimbursement Summary Banner */}
                 {pendingSummary.count > 0 && (
-                    <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                            <div className="p-2 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 shrink-0">
-                                <Clock className="size-4" />
-                            </div>
-                            <div className="text-xs">
-                                <p className="font-semibold text-amber-950 dark:text-amber-200">
-                                    {pendingSummary.count} Rekap Menunggu Pencairan Dana dari Pusat — Total{' '}
-                                    <span className="font-mono font-bold">
-                                        {formatMoney(pendingSummary.total_amount_cents)}
-                                    </span>
-                                </p>
-                                <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                                    Nilai rekap yang menunggu cair tetap diperhitungkan dalam bon gantung Cash Opname. Klik <strong>Konfirmasi Cair</strong> setelah transfer dari pusat masuk ke rekening BRI.
-                                </p>
-                            </div>
-                        </div>
-                        {statusFilter !== 'SUBMITTED' && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setStatusFilter('SUBMITTED');
-                                    router.get(
-                                        '/vouchers/settlements',
-                                        { status: 'SUBMITTED', per_page: getActivePerPageParam() },
-                                        { preserveState: true }
-                                    );
-                                }}
-                                className="shrink-0 text-xs h-8 border-amber-400/60 text-amber-900 dark:text-amber-200 hover:bg-amber-500/10"
-                            >
-                                Lihat Menunggu Cair ({pendingSummary.count})
-                            </Button>
-                        )}
-                    </div>
+                    <NoticeBanner
+                        tone="warning"
+                        icon={Clock}
+                        title={
+                            <span className="inline-flex flex-wrap items-center gap-x-2">
+                                <span>{pendingSummary.count} Rekap Menunggu Pencairan Pusat</span>
+                                <span className="font-mono text-xs font-medium text-muted-foreground">
+                                    · {formatMoney(pendingSummary.total_amount_cents)}
+                                </span>
+                            </span>
+                        }
+                        action={
+                            statusFilter !== 'SUBMITTED' ? (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setStatusFilter('SUBMITTED');
+                                        router.get(
+                                            '/vouchers/settlements',
+                                            { status: 'SUBMITTED', per_page: getActivePerPageParam() },
+                                            { preserveState: true }
+                                        );
+                                    }}
+                                    className="text-xs h-8"
+                                >
+                                    Lihat Menunggu Cair ({pendingSummary.count})
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        Nilai rekap yang menunggu cair tetap diperhitungkan dalam bon gantung Cash Opname. Klik{' '}
+                        <strong className="text-foreground">Konfirmasi Cair</strong> setelah transfer dari pusat masuk ke rekening BRI.
+                    </NoticeBanner>
                 )}
 
                 {/* Quick Status Tabs */}

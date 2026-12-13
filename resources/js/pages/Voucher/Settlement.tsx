@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { StatusBadge, getCategoryLabel } from '@/components/shared/StatusBadge';
 import {
     DataTable,
@@ -118,27 +119,24 @@ export default function VoucherSettlementPage({ vouchers, categories = [] }: Set
 
                 {/* Banner when a new settlement was just created */}
                 {flash?.settlement_id && (
-                    <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                        <div className="flex items-center gap-3">
-                            <div className="size-9 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                                <CheckCircle2 className="size-5" />
-                            </div>
-                            <div>
-                                <h4 className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
-                                    Rekap Pengeluaran Kas Kecil Berhasil Dibuat
-                                </h4>
-                                <p className="text-xs text-emerald-700 dark:text-emerald-300 font-mono">
-                                    No. Rekap: {flash.settlement_number || 'Dokumen Baru'}
-                                </p>
-                            </div>
-                        </div>
-                        <Link href={`/vouchers/settlements/${flash.settlement_id}`}>
-                            <Button size="sm" className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
-                                Buka & Cetak Rekap
-                                <ArrowRight className="size-4" />
+                    <NoticeBanner
+                        tone="success"
+                        icon={CheckCircle2}
+                        title="Rekap Pengeluaran Kas Kecil Berhasil Dibuat"
+                        action={
+                            <Button asChild size="sm" className="gap-1.5">
+                                <Link href={`/vouchers/settlements/${flash.settlement_id}`}>
+                                    Buka &amp; Cetak Rekap
+                                    <ArrowRight className="size-3.5" />
+                                </Link>
                             </Button>
-                        </Link>
-                    </div>
+                        }
+                    >
+                        No. Rekap:{' '}
+                        <span className="font-mono font-medium text-foreground">
+                            {flash.settlement_number || 'Dokumen Baru'}
+                        </span>
+                    </NoticeBanner>
                 )}
 
                 {/* Info Card & Selected Summary */}

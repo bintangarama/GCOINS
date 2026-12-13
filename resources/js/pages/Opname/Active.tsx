@@ -36,6 +36,7 @@ import {
     ChevronDown,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -776,42 +777,39 @@ export default function Active({
 
                         {/* Approved & Locked Banner */}
                         {session.status === 'APPROVED' && (
-                            <div className="p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                                <div className="flex items-start gap-3">
-                                    <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
-                                        <ShieldCheck className="w-6 h-6" />
-                                    </div>
-                                    <div>
-                                        <h3 className="font-bold text-emerald-900 dark:text-emerald-100 text-base">
-                                            Sesi Telah Disetujui & Dikunci Permanen
-                                        </h3>
-                                        <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
-                                            Seluruh data perhitungan fisik dan rekonsiliasi telah disahkan oleh Store Manager dan tidak dapat diubah lagi.
-                                            Selisih akhir sebesar <strong>{session.current_variance_cents > 0 ? '+' : ''}{formatMoney(session.current_variance_cents)}</strong> telah tercatat dalam buku rekonsiliasi.
-                                        </p>
-                                        {session.notes && (
-                                            <p className="text-xs text-emerald-900 dark:text-emerald-200 mt-1.5 font-medium italic">
-                                                Catatan SM: "{session.notes}"
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {isSac && (
-                                    <Button
-                                        onClick={() => handleStartSession(currentType)}
-                                        disabled={isStarting}
-                                        className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 shadow-xs"
-                                    >
-                                        <Plus className="w-4 h-4 mr-1.5" />
-                                        {isStarting ? 'Membuka...' : `Buka Sesi ${currentType.replace('_', ' ')} Baru`}
-                                    </Button>
+                            <NoticeBanner
+                                tone="success"
+                                icon={ShieldCheck}
+                                title="Sesi Telah Disetujui & Dikunci Permanen"
+                                action={
+                                    isSac ? (
+                                        <Button
+                                            onClick={() => handleStartSession(currentType)}
+                                            disabled={isStarting}
+                                            size="sm"
+                                        >
+                                            <Plus className="w-4 h-4 mr-1.5" />
+                                            {isStarting ? 'Membuka...' : `Buka Sesi ${currentType.replace('_', ' ')} Baru`}
+                                        </Button>
+                                    ) : undefined
+                                }
+                            >
+                                Seluruh data perhitungan fisik dan rekonsiliasi telah disahkan oleh Store Manager dan tidak dapat diubah lagi. Selisih akhir sebesar{' '}
+                                <strong className="font-mono text-foreground">
+                                    {session.current_variance_cents > 0 ? '+' : ''}
+                                    {formatMoney(session.current_variance_cents)}
+                                </strong>{' '}
+                                telah tercatat dalam buku rekonsiliasi.
+                                {session.notes && (
+                                    <span className="block mt-1 italic text-foreground">
+                                        Catatan SM: &ldquo;{session.notes}&rdquo;
+                                    </span>
                                 )}
-                            </div>
+                            </NoticeBanner>
                         )}
 
                         {/* Sign-off Audit Trail Summary Card (single stepper above via WorkflowStepper) */}
-                        <div className="bg-card p-4 sm:p-5 rounded-xl border border-border shadow-xs">
+                        <div className="bg-card p-4 sm:p-5 rounded-xl border border-border">
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
                                 <div className="flex items-start gap-2.5 min-w-0">
                                     <div className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 shrink-0">

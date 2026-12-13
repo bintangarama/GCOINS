@@ -129,7 +129,7 @@ export function Pagination({
                         >
                             <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent side="top">
                             {VALID_PER_PAGE_OPTIONS.map((option) => (
                                 <SelectItem key={option} value={String(option)} className="text-xs font-mono">
                                     {option}
@@ -257,8 +257,13 @@ export function Pagination({
                                 asChild={Boolean(link.url && !link.active)}
                                 variant={link.active ? 'default' : 'outline'}
                                 size="sm"
-                                disabled={!link.url || link.active}
-                                className={cn('size-8 p-0 font-mono text-xs', link.active && 'pointer-events-none')}
+                                disabled={!link.url && !link.active}
+                                aria-current={link.active ? 'page' : undefined}
+                                tabIndex={link.active ? -1 : undefined}
+                                className={cn(
+                                    'size-8 p-0 font-mono text-xs',
+                                    link.active && 'pointer-events-none hover:translate-y-0'
+                                )}
                             >
                                 {link.url && !link.active ? (
                                     <Link href={link.url} preserveScroll>

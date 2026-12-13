@@ -169,7 +169,7 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
     return (
         <nav
             aria-label="Navigasi cepat mobile"
-            className="lg:hidden no-print fixed bottom-0 inset-x-0 z-30 w-full max-w-full overflow-hidden border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.12)]"
+            className="lg:hidden no-print fixed bottom-0 inset-x-0 z-30 w-full max-w-full overflow-hidden border-t border-border bg-card/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
         >
             <div className={cn('grid gap-0.5 max-w-lg mx-auto h-16 items-center px-1.5', gridColsClass)}>
                 {items.map((item) => {
@@ -177,7 +177,7 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                     const sharedClassName = cn(
                         'relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-colors min-h-[48px] min-w-0 cursor-pointer',
                         item.active
-                            ? 'bg-primary/10 text-primary dark:bg-primary/20'
+                            ? 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-indigo-300'
                             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                     );
 

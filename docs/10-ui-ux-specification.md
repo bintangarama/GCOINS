@@ -2,41 +2,44 @@
 
 ## 1. Design Principles
 
-- **Guided Workflow Corporate (Opsi C)**: Bersih, profesional, terstruktur dengan panduan progres visual (`WorkflowStepper`) tanpa teks dekoratif berlebihan
-- **Desktop & Mobile Balanced**: Optimal untuk PC kasir (numpad traversal) sekaligus ergonomis satu tangan di perangkat mobile (`MobileBottomNav`, `ResponsiveFilterBar`, `MobileApprovalCard`)
+- **Genesis × G-COINS Editorial Precision**: Acuan visual utama di `/DESIGN.md` — permukaan bersih berbasis border `1px` tanpa shadow statis, elevasi halus khusus *hover/focus*, aksen Indigo (`#6366F1`) ketat untuk elemen interaktif, dan panduan progres visual (`WorkflowStepper`) tanpa teks dekoratif berlebihan
+- **Desktop & Mobile Balanced**: Optimal untuk PC kasir (numpad traversal & focus ring tegas) sekaligus ergonomis satu tangan di perangkat mobile (`MobileBottomNav`, `ResponsiveFilterBar`, `MobileApprovalCard`)
 - **Natural Indonesian Operational Copy**: Bahasa Indonesia operasional toko yang lugas (**"Bon" / "Bon Kas Kecil"**, **"Ekspor Excel"**), tanpa ENUM mentah, rumus internal, atau label kurung redundan
 - **Zero Layout-Shift & Zero Horizontal Overflow**: `overflow-x: clip` + `scrollbar-gutter: stable` pada `html`, serta `modal={false}` pada dropdown topbar
-- **PWA Native Blending**: `<meta name="theme-color">` dinamis mengikuti Light/Dark mode + `apple-mobile-web-app-status-bar-style="default"` agar bar sistem iOS & Android menyatu natural
+- **PWA Native Blending**: `<meta name="theme-color">` dinamis mengikuti Light/Dark mode (`#ffffff` / `#0e1220`) + `apple-mobile-web-app-status-bar-style="default"` agar bar sistem iOS & Android menyatu natural
 - **Print-Ready**: `@media print` CSS pada halaman Berita Acara Cash Opname (A4 Portrait) & Rekap Matriks KKCL (A4 Landscape)
 
 ## 2. Design System
 
 ### Typography
-- Primary font: **Instrument Sans** (dimuat lokal via `@fonts`) — bersih, modern, mudah dipindai
-- Monospace (angka finansial): utility `.num` (`font-variant-numeric: tabular-nums slashed-zero`) agar kolom angka selalu lurus vertikal
+- Display / Heading (`h1`–`h3`, `CardTitle`, `DialogTitle`): **General Sans** (self-hosted via `laravel-vite-plugin/fonts`, fallback `DM Sans`) dengan letter-spacing `-0.02em`
+- Body / UI font: **DM Sans** (dimuat via `laravel-vite-plugin/fonts`) — bersih, modern, mudah dipindai
+- Monospace (angka finansial & kode): **JetBrains Mono** + utility `.num` (`font-variant-numeric: tabular-nums slashed-zero`) agar kolom angka selalu lurus vertikal
 
-### Color Palette & Theme Tokens (OKLCH — Opsi C)
+### Color Palette & Theme Tokens (Genesis — `/DESIGN.md`)
 
-#### Light Mode (Warm Indigo-Slate + Deep Corporate Indigo Sidebar)
-- Background Halaman: `oklch(0.976 0.006 268)` (warm indigo-slate lembut)
-- Card / Surface: `oklch(1 0 0)` dengan border `oklch(0.905 0.012 268)` dan radius `0.75rem`
-- Sidebar: `oklch(0.185 0.045 268)` (*Deep Corporate Indigo*) dengan teks terang kontras tinggi
-- Primary: `oklch(0.46 0.19 268)` (corporate indigo)
-- Destructive: merah untuk error, penolakan, dan selisih kurang
-- Success: hijau emerald untuk seimbang (`BALANCED`), disetujui, dan dana cair
-- Warning: amber untuk antrean siap cair, menunggu persetujuan, dan peringatan
+#### Light Mode (Genesis Clean + Light Clean Sidebar)
+- Background Halaman: `#FAFAFA` (light warm gray netral)
+- Card / Surface / Sidebar: `#FFFFFF` dengan border `#E8E8EC` dan radius `12px` (`0.75rem`)
+- Teks Utama / Sekunder: `#0A0A0A` (near-black, bukan `#000000`) & `#6B6B6B`
+- Sidebar Aktif: `#EEF2FF` dengan teks `#4F46E5` dan aksen bar vertikal tipis `#6366F1`
+- Primary / Hover: `#6366F1` / `#4F46E5` (ketat untuk elemen interaktif)
+- Destructive: `#EF4444` (tombol destruktif bergaya *outlined red* sesuai Genesis)
+- Success: `#10B981` untuk seimbang (`BALANCED`), disetujui, dan dana cair
+- Warning: `#F59E0B` untuk antrean siap cair, menunggu persetujuan, dan peringatan
+- Surplus: `#0284C7` untuk selisih lebih kas (`SURPLUS`)
 
-#### Dark Mode (Deep Midnight Indigo-Slate — Ergonomic & High Contrast)
-Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap menggunakan palet **Deep Midnight Indigo-Slate** (bukan hitam pekat `#000000`):
-- Background Halaman: `oklch(0.14 0.025 268)`
-- Card / Table / Dialog: `oklch(0.175 0.028 268)`
-- Sidebar: `oklch(0.115 0.028 270)`
-- Border / Divider: `oklch(0.275 0.032 268)`
+#### Dark Mode (Genesis Deep Midnight — Ergonomic & High Contrast)
+Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap menggunakan palet **Deep Midnight Navy** (bukan hitam pekat `#000000`):
+- Background Halaman & Sidebar: `#0E1220` (menyatu)
+- Card / Table / Input: `#171C2E`
+- Popover / Dialog: `#1B2136`
+- Border / Divider: `#262D42`
 - Highlight Baris Terpilih: `bg-primary/10 border-l-2 border-l-primary`
 - Zebra Striping: `even:bg-muted/20`
-- **PWA System Bar Sync**: Inline script di `app.blade.php` & `use-appearance.tsx` menyinkronkan `<meta name="theme-color">` secara live (`#ffffff` Light / `#13182b` Dark) bersama `public/site.webmanifest` (`theme_color: "#FFFFFF"`, `background_color: "#F6F7FB"`).
+- **PWA System Bar Sync**: Inline script di `app.blade.php` & `use-appearance.tsx` menyinkronkan `<meta name="theme-color">` secara live (`#ffffff` Light / `#0e1220` Dark) bersama `public/site.webmanifest` (`theme_color: "#FFFFFF"`, `background_color: "#FAFAFA"`).
 
-### Status Badge Colors (`StatusBadge.tsx`)
+### Status Badge Colors (`StatusBadge.tsx` — Pill `rounded-full`)
 | Status | Color | Label Indonesia |
 |---|---|---|
 | DRAFT | Slate / Abu-abu | Draft |

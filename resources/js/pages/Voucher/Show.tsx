@@ -35,6 +35,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge, getRoleLabel } from '@/components/shared/StatusBadge';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ReclassifyCategoryDialog } from '@/components/shared/ReclassifyCategoryDialog';
 import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
@@ -348,96 +349,82 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
 
                 {/* Lineage Banner: Bound to a pending KKCL Settlement Recap */}
                 {voucher.status === 'DISBURSED' && voucher.settlement && (
-                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                            <Clock className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                            <div>
-                                <span className="font-semibold">Dalam Rekap (Menunggu Cair Pusat): </span>
-                                Bon ini sudah tergabung dalam dokumen rekap{' '}
-                                <Link
-                                    href={`/vouchers/settlements/${voucher.settlement.id}`}
-                                    className="font-mono font-semibold underline"
-                                >
-                                    {voucher.settlement.settlement_number}
-                                </Link>{' '}
-                                dan menunggu konfirmasi pencairan dana dari pusat. Kategori dan pembatalan bon terkunci selama masih terikat rekap.
-                            </div>
-                        </div>
-                        <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1 shrink-0 self-start sm:self-center border-amber-300 dark:border-amber-700">
-                            <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
-                                Buka Rekap
-                                <ArrowRight className="size-3" />
-                            </Link>
-                        </Button>
-                    </div>
+                    <NoticeBanner
+                        tone="warning"
+                        icon={Clock}
+                        title="Dalam Rekap · Menunggu Cair Pusat"
+                        action={
+                            <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1">
+                                <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
+                                    Buka Rekap
+                                    <ArrowRight className="size-3" />
+                                </Link>
+                            </Button>
+                        }
+                    >
+                        Tergabung dalam rekap{' '}
+                        <Link
+                            href={`/vouchers/settlements/${voucher.settlement.id}`}
+                            className="font-mono font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                        >
+                            {voucher.settlement.settlement_number}
+                        </Link>
+                        . Perubahan kategori dan pembatalan terkunci hingga pencairan pusat dikonfirmasi.
+                    </NoticeBanner>
                 )}
 
                 {/* Lineage Banner: Already reissued to a new voucher */}
                 {voucher.active_reissue && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl p-3.5 text-xs text-blue-800 dark:text-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                            <CopyPlus className="size-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-                            <div>
-                                <span className="font-semibold">Sudah Diajukan Ulang: </span>
-                                Bon ini telah diterbitkan ulang dengan nomor baru{' '}
-                                <Link
-                                    href={`/vouchers/${voucher.active_reissue.id}`}
-                                    className="font-mono font-semibold underline hover:text-blue-950 dark:hover:text-white"
-                                >
-                                    {voucher.active_reissue.voucher_number}
+                    <NoticeBanner
+                        tone="info"
+                        icon={CopyPlus}
+                        title="Sudah Diajukan Ulang"
+                        action={
+                            <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1">
+                                <Link href={`/vouchers/${voucher.active_reissue.id}`}>
+                                    Lihat Bon Baru
+                                    <ArrowRight className="size-3" />
                                 </Link>
-                                .
-                            </div>
-                        </div>
-                        <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1 shrink-0 self-start sm:self-center border-blue-300 dark:border-blue-700">
-                            <Link href={`/vouchers/${voucher.active_reissue.id}`}>
-                                Lihat Bon Baru
-                                <ArrowRight className="size-3" />
-                            </Link>
-                        </Button>
-                    </div>
+                            </Button>
+                        }
+                    >
+                        Bon ini telah diterbitkan ulang dengan nomor{' '}
+                        <Link
+                            href={`/vouchers/${voucher.active_reissue.id}`}
+                            className="font-mono font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                        >
+                            {voucher.active_reissue.voucher_number}
+                        </Link>
+                        .
+                    </NoticeBanner>
                 )}
 
                 {/* Lineage Banner: This voucher is a reissue of an earlier refunded voucher */}
                 {voucher.reissued_from && (
-                    <div className="bg-muted/60 border border-border rounded-lg p-3.5 text-xs text-muted-foreground flex items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                            <RotateCcw className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
-                            <div>
-                                <span className="font-semibold text-foreground">Pengajuan Ulang: </span>
-                                Bon ini merupakan pengajuan ulang dari bon sebelumnya nomor{' '}
-                                <Link
-                                    href={`/vouchers/${voucher.reissued_from.id}`}
-                                    className="font-mono font-semibold text-primary underline"
-                                >
-                                    {voucher.reissued_from.voucher_number}
-                                </Link>
-                                .
-                            </div>
-                        </div>
-                    </div>
+                    <NoticeBanner tone="neutral" icon={RotateCcw}>
+                        Pengajuan ulang dari bon sebelumnya{' '}
+                        <Link
+                            href={`/vouchers/${voucher.reissued_from.id}`}
+                            className="font-mono font-medium text-primary underline underline-offset-2"
+                        >
+                            {voucher.reissued_from.voucher_number}
+                        </Link>
+                        .
+                    </NoticeBanner>
                 )}
 
                 {/* Anti Self-Approval notice when an approver views their own submitted voucher */}
                 {isOwnSubmittedVoucher && (
-                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                        <div>
-                            <span className="font-semibold">Kebijakan Persetujuan: </span>
-                            Anda tidak dapat menyetujui atau menolak pengajuan bon yang Anda buat sendiri. Bon ini harus diperiksa oleh pejabat lain ({currentUser?.role === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}). Jika perlu merevisi data, klik <b>Tarik ke Draft</b>.
-                        </div>
-                    </div>
+                    <NoticeBanner tone="warning" icon={AlertCircle}>
+                        Bon milik Anda sendiri harus diperiksa oleh pejabat lain ({currentUser?.role === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}). Untuk mengubah data, klik <strong className="text-foreground">Tarik ke Draft</strong>.
+                    </NoticeBanner>
                 )}
 
                 {/* Rejection / Cancellation alerts if any */}
                 {voucher.rejection_reason && (
-                    <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3.5 text-xs text-destructive flex items-start gap-2.5">
-                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                        <div>
-                            <span className="font-semibold">Catatan / Alasan: </span>
-                            {voucher.rejection_reason}
-                        </div>
-                    </div>
+                    <NoticeBanner tone="danger" icon={ShieldAlert} title="Catatan / Alasan">
+                        <span className="text-foreground">{voucher.rejection_reason}</span>
+                    </NoticeBanner>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

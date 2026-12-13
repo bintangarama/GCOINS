@@ -24,14 +24,25 @@ export interface StatusMeta {
 }
 
 export const TONE_STYLES: Record<StatusTone, string> = {
-    neutral: 'bg-muted text-muted-foreground border-border',
-    info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/80',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/80',
-    orange: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/80',
-    progress: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/80',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/80',
-    danger: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/80',
-    surplus: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/80',
+    neutral: 'bg-muted text-muted-foreground border-transparent',
+    info: 'bg-blue-500/10 text-blue-700 border-transparent dark:bg-blue-500/15 dark:text-blue-300',
+    warning: 'bg-amber-500/12 text-amber-800 border-transparent dark:bg-amber-500/15 dark:text-amber-300',
+    orange: 'bg-orange-500/12 text-orange-800 border-transparent dark:bg-orange-500/15 dark:text-orange-300',
+    progress: 'bg-primary/10 text-primary border-transparent dark:bg-primary/15 dark:text-indigo-300',
+    success: 'bg-emerald-500/12 text-emerald-700 border-transparent dark:bg-emerald-500/15 dark:text-emerald-300',
+    danger: 'bg-red-500/10 text-red-700 border-transparent dark:bg-red-500/15 dark:text-red-300',
+    surplus: 'bg-sky-500/12 text-sky-700 border-transparent dark:bg-sky-500/15 dark:text-sky-300',
+};
+
+const DOT_STYLES: Record<StatusTone, string> = {
+    neutral: 'bg-muted-foreground/60',
+    info: 'bg-blue-500',
+    warning: 'bg-amber-500',
+    orange: 'bg-orange-500',
+    progress: 'bg-primary',
+    success: 'bg-emerald-500',
+    danger: 'bg-red-500',
+    surplus: 'bg-sky-500',
 };
 
 export const STATUS_META: Record<string, StatusMeta> = {
@@ -137,18 +148,22 @@ export function StatusBadge({ status, className = '', showIcon = true }: StatusB
         label: String(status).replaceAll('_', ' '),
         tone: 'neutral' as StatusTone,
     };
-    const Icon = meta.icon;
 
     return (
         <Badge
             variant="outline"
             className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-md border transition-colors',
+                'inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-full border transition-colors',
                 TONE_STYLES[meta.tone],
                 className
             )}
         >
-            {showIcon && Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+            {showIcon && (
+                <span
+                    className={cn('size-1.5 rounded-full shrink-0', DOT_STYLES[meta.tone])}
+                    aria-hidden="true"
+                />
+            )}
             <span>{meta.label}</span>
         </Badge>
     );

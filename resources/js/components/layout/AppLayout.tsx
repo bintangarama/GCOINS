@@ -319,11 +319,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     isCollapsed ? 'justify-center px-2' : 'gap-3 px-4'
                 )}
             >
-                <div className="flex items-center justify-center size-9 rounded-xl bg-sidebar-primary font-bold text-sidebar-primary-foreground shadow-sm shrink-0 text-sm tracking-tight">
+                <div className="flex items-center justify-center size-9 rounded-lg bg-primary font-display font-bold text-primary-foreground shrink-0 text-sm tracking-tight">
                     GC
                 </div>
                 {!isCollapsed && (
-                    <span className="font-bold text-base leading-none tracking-tight text-sidebar-foreground truncate">
+                    <span className="font-display font-bold text-base leading-none tracking-[-0.02em] text-foreground truncate">
                         G-COINS
                     </span>
                 )}
@@ -343,7 +343,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     return (
                         <div key={idx} className="flex flex-col gap-1">
                             {!isCollapsed ? (
-                                <p className="px-2.5 text-[11px] font-semibold text-sidebar-foreground/55 uppercase tracking-wider mb-1 truncate">
+                                <p className="px-2.5 text-[11px] font-semibold text-muted-foreground/80 uppercase tracking-wider mb-1 truncate">
                                     {section.title}
                                 </p>
                             ) : (
@@ -357,15 +357,21 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                         href={item.href}
                                         onClick={() => setMobileOpen(false)}
                                         className={cn(
-                                            'relative flex items-center rounded-xl text-sm font-medium transition-colors',
+                                            'relative flex items-center rounded-lg text-sm font-medium transition-colors',
                                             isCollapsed
                                                 ? 'justify-center size-10 mx-auto'
                                                 : 'justify-between gap-2 px-3 py-2.5',
                                             item.active
-                                                ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-xs'
-                                                : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                                                ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold'
+                                                : 'text-sidebar-foreground/80 hover:bg-muted/70 hover:text-foreground'
                                         )}
                                     >
+                                        {item.active && !isCollapsed && (
+                                            <span
+                                                aria-hidden="true"
+                                                className="absolute right-0 top-2 bottom-2 w-0.5 rounded-full bg-primary"
+                                            />
+                                        )}
                                         <span className="flex items-center gap-2.5 min-w-0">
                                             <Icon className={cn('shrink-0', isCollapsed ? 'size-5' : 'size-4')} />
                                             {!isCollapsed && <span className="truncate">{item.label}</span>}
@@ -373,21 +379,21 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                         {!isCollapsed && item.badge && (
                                             <span
                                                 className={cn(
-                                                    'px-1.5 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
+                                                    'px-1.5 py-0.5 rounded-full text-[11px] leading-none font-bold font-mono shrink-0',
                                                     item.active
-                                                        ? 'bg-white/20 text-white'
+                                                        ? 'bg-primary/15 text-primary dark:bg-primary/25 dark:text-indigo-200'
                                                         : item.badgeTone === 'danger'
-                                                          ? 'bg-red-500/20 text-red-300'
+                                                          ? 'bg-red-50 text-red-700 dark:bg-red-500/20 dark:text-red-300'
                                                           : item.badgeTone === 'amber'
-                                                            ? 'bg-amber-500/20 text-amber-300'
-                                                            : 'bg-sidebar-primary/90 text-sidebar-primary-foreground'
+                                                            ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                                                            : 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-indigo-300'
                                                 )}
                                             >
                                                 {item.badge}
                                             </span>
                                         )}
                                         {isCollapsed && item.badge && (
-                                            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-400 ring-2 ring-sidebar" />
+                                            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500 ring-2 ring-sidebar" />
                                         )}
                                     </Link>
                                 );
@@ -399,11 +405,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                             <TooltipContent
                                                 side="right"
                                                 sideOffset={10}
-                                                className="bg-sidebar text-sidebar-foreground border border-sidebar-border shadow-md font-medium text-xs py-1.5 px-2.5"
+                                                className="bg-popover text-popover-foreground border border-border shadow-lg font-medium text-xs py-1.5 px-2.5"
                                             >
                                                 <span>{item.label}</span>
                                                 {item.badge && (
-                                                    <span className="ml-1.5 font-mono text-amber-300">({item.badge})</span>
+                                                    <span className="ml-1.5 font-mono text-amber-600 dark:text-amber-300">({item.badge})</span>
                                                 )}
                                             </TooltipContent>
                                         </Tooltip>
@@ -451,7 +457,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                 {/* Main Content Area */}
                 <div className="flex-1 flex flex-col min-w-0">
                     {/* Topbar */}
-                    <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border h-14 flex items-center justify-between px-3 sm:px-6 lg:px-8 transition-colors">
+                    <header className="sticky top-0 z-30 bg-card/85 backdrop-blur-md border-b border-border h-14 flex items-center justify-between px-3 sm:px-6 lg:px-8 transition-colors">
                         {/* Left: Mobile Brand (when no breadcrumb), Desktop Toggle & Breadcrumbs */}
                         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2 sm:mr-4">
                             {/* Desktop Sidebar Toggle Button (single clean control, Ctrl+B) */}
@@ -555,8 +561,8 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                 className={cn(
                                                     'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
                                                     appearance === 'light'
-                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                        : 'text-muted-foreground hover:text-foreground'
+                                                        ? 'bg-card text-foreground border border-border font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground border border-transparent'
                                                 )}
                                                 title="Tema Terang"
                                             >
@@ -569,8 +575,8 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                 className={cn(
                                                     'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
                                                     appearance === 'dark'
-                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                        : 'text-muted-foreground hover:text-foreground'
+                                                        ? 'bg-card text-foreground border border-border font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground border border-transparent'
                                                 )}
                                                 title="Tema Gelap"
                                             >
@@ -583,8 +589,8 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                 className={cn(
                                                     'flex items-center justify-center gap-1 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer',
                                                     appearance === 'system'
-                                                        ? 'bg-background text-foreground shadow-2xs font-bold'
-                                                        : 'text-muted-foreground hover:text-foreground'
+                                                        ? 'bg-card text-foreground border border-border font-bold'
+                                                        : 'text-muted-foreground hover:text-foreground border border-transparent'
                                                 )}
                                                 title="Ikuti Pengaturan Sistem"
                                             >
@@ -655,7 +661,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                         className={cn(
                                                             'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px]',
                                                             item.active
-                                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                                ? 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-indigo-300 font-semibold'
                                                                 : 'text-foreground hover:bg-muted'
                                                         )}
                                                     >
@@ -666,9 +672,9 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                                         {item.badge && (
                                                             <span
                                                                 className={cn(
-                                                                    'px-2 py-0.5 rounded-md text-[11px] leading-none font-bold font-mono shrink-0',
+                                                                    'px-2 py-0.5 rounded-full text-[11px] leading-none font-bold font-mono shrink-0',
                                                                     item.active
-                                                                        ? 'bg-white/20 text-white'
+                                                                        ? 'bg-primary/15 text-primary dark:bg-primary/30 dark:text-indigo-200'
                                                                         : item.badgeTone === 'danger'
                                                                           ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                                                                           : item.badgeTone === 'amber'

@@ -53,7 +53,7 @@ const applyTheme = (appearance: Appearance): void => {
 
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', isDark ? '#13182b' : '#ffffff');
+        themeColorMeta.setAttribute('content', isDark ? '#0e1220' : '#ffffff');
     }
 };
 

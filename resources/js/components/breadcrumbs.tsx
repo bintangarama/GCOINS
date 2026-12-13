@@ -9,7 +9,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
-import { Home, ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function Breadcrumbs({
@@ -46,8 +46,7 @@ export function Breadcrumbs({
                         </span>
                     </>
                 ) : (
-                    <div className="flex items-center text-sm font-semibold text-foreground truncate">
-                        <Home className="size-4 mr-1.5 inline shrink-0 text-primary" />
+                    <div className="flex items-center text-sm font-medium text-foreground truncate">
                         <span className="truncate">{currentItem.title}</span>
                     </div>
                 )}
@@ -58,14 +57,12 @@ export function Breadcrumbs({
                 <BreadcrumbList className="flex-nowrap whitespace-nowrap overflow-hidden text-ellipsis items-center gap-1.5 sm:gap-2">
                     {breadcrumbs.map((item, index) => {
                         const isLast = index === breadcrumbs.length - 1;
-                        const isHome = index === 0 && (item.title.toLowerCase() === 'dashboard' || item.href === '/dashboard');
 
                         return (
                             <Fragment key={`${item.href}-${index}`}>
                                 <BreadcrumbItem className="inline-flex items-center truncate min-w-0">
                                     {isLast ? (
                                         <BreadcrumbPage className="font-medium text-foreground inline-flex items-center max-w-[150px] sm:max-w-[220px] md:max-w-xs truncate">
-                                            {isHome && <Home className="size-3.5 mr-1.5 inline shrink-0 text-muted-foreground" />}
                                             <span className="truncate">{item.title}</span>
                                         </BreadcrumbPage>
                                     ) : (
@@ -74,7 +71,6 @@ export function Breadcrumbs({
                                                 href={item.href}
                                                 className="inline-flex items-center max-w-[100px] sm:max-w-[160px] truncate text-muted-foreground hover:text-foreground transition-colors"
                                             >
-                                                {isHome && <Home className="size-3.5 mr-1.5 inline shrink-0 text-muted-foreground" />}
                                                 <span className="truncate">{item.title}</span>
                                             </Link>
                                         </BreadcrumbLink>

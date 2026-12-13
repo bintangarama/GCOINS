@@ -8,6 +8,7 @@ import { BriCategoryBalances, BriEntityBalance } from '@/types/bri';
 import { formatMoney } from '@/lib/money';
 import { BreakdownModal } from '@/components/bri/BreakdownModal';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import {
     DataTable,
     DataTableHead,
@@ -123,32 +124,25 @@ export default function BriFundOverview({
 
                 {/* Pending Approval Alert Banner */}
                 {pendingCount > 0 && (
-                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all">
-                        <div className="flex items-start sm:items-center gap-3">
-                            <div className="p-2 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
-                                <Clock className="size-5" />
-                            </div>
-                            <div>
-                                <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                                    Terdapat {pendingCount} pengajuan penarikan dana menunggu persetujuan
-                                </h4>
-                                <p className="text-xs text-amber-700 dark:text-amber-300/80">
-                                    Supervisor (SS) atau Store Manager (SM) perlu memeriksa pengajuan sebelum saldo dipotong.
-                                </p>
-                            </div>
-                        </div>
-                        <Button asChild size="sm" variant="outline" className="h-9 shrink-0 self-start sm:self-center border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/20">
-                            <Link href="/bri-funds/pending">
-                                Buka Antrean ({pendingCount})
-                                <ChevronRight className="size-4 ml-1" />
-                            </Link>
-                        </Button>
-                    </div>
+                    <NoticeBanner
+                        tone="warning"
+                        icon={Clock}
+                        title={`${pendingCount} Pengajuan Penarikan Dana Menunggu Persetujuan`}
+                        action={
+                            <Button asChild size="sm" variant="outline" className="h-9">
+                                <Link href="/bri-funds/pending">
+                                    Buka Antrean ({pendingCount})
+                                    <ChevronRight className="size-4 ml-1" />
+                                </Link>
+                            </Button>
+                        }
+                    >
+                        Supervisor (SS) atau Store Manager (SM) perlu memeriksa pengajuan sebelum saldo dipotong.
+                    </NoticeBanner>
                 )}
 
                 {/* Grand Total Card */}
-                <Card className="relative overflow-hidden border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/30">
-                    <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10 pointer-events-none" />
+                <Card>
                     <CardHeader className="pb-2">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

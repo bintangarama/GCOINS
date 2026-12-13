@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
 import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { resolveRememberedListUrl } from '@/lib/list-url-memory';
@@ -24,7 +23,6 @@ export function PageHeader({
     title,
     description,
     eyebrow,
-    icon: TitleIcon,
     badge,
     backHref,
     backLabel,
@@ -36,49 +34,40 @@ export function PageHeader({
     return (
         <div
             className={cn(
-                'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/70 pb-4 mb-5',
+                'flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-1 mb-5',
                 className
             )}
         >
-            <div className="flex items-start sm:items-center gap-3">
+            <div className="min-w-0">
                 {resolvedBackHref && (
-                    <Button
-                        asChild
-                        variant="ghost"
-                        size="icon"
-                        className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
-                        title={backLabel || 'Kembali'}
+                    <Link
+                        href={resolvedBackHref}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors mb-2"
                     >
-                        <Link href={resolvedBackHref}>
-                            <ArrowLeft className="size-4" />
-                            <span className="sr-only">{backLabel || 'Kembali'}</span>
-                        </Link>
-                    </Button>
+                        <ArrowLeft className="size-3.5 shrink-0" />
+                        <span>{backLabel || 'Kembali'}</span>
+                    </Link>
                 )}
-                <div>
-                    {eyebrow && (
-                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                            {eyebrow.icon && <eyebrow.icon className="size-3.5 text-primary" />}
-                            <span>{eyebrow.label}</span>
-                        </div>
-                    )}
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-                            {TitleIcon && <TitleIcon className="size-5 sm:size-6 text-primary shrink-0" />}
-                            <span>{title}</span>
-                        </h1>
-                        {badge}
+                {!resolvedBackHref && eyebrow && (
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+                        {eyebrow.label}
                     </div>
-                    {description && (
-                        <p className="text-sm text-muted-foreground mt-1">
-                            {description}
-                        </p>
-                    )}
+                )}
+                <div className="flex items-center gap-2.5 flex-wrap">
+                    <h1 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-foreground leading-tight">
+                        {title}
+                    </h1>
+                    {badge}
                 </div>
+                {description && (
+                    <p className="text-sm text-muted-foreground mt-1">
+                        {description}
+                    </p>
+                )}
             </div>
 
             {children && (
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
                     {children}
                 </div>
             )}

@@ -23,7 +23,7 @@
 
                 const meta = document.getElementById('theme-color-meta');
                 if (meta) {
-                    meta.setAttribute('content', isDark ? '#13182b' : '#ffffff');
+                    meta.setAttribute('content', isDark ? '#0e1220' : '#ffffff');
                 }
             })();
         </script>
@@ -31,11 +31,11 @@
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
-                background-color: oklch(0.976 0.006 268);
+                background-color: #fafafa;
             }
 
             html.dark {
-                background-color: oklch(0.14 0.025 268);
+                background-color: #0e1220;
             }
         </style>
 

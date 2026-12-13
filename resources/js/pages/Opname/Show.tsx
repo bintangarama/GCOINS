@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -203,29 +204,28 @@ export default function OpnameShowPage({
 
                 {/* Locked Banner if Approved */}
                 {isLocked && (
-                    <div className="p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/50 flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 shrink-0">
-                            <ShieldCheck className="w-5 h-5" />
-                        </div>
-                        <div className="text-xs text-emerald-800 dark:text-emerald-200">
-                            <p className="font-bold text-sm text-emerald-900 dark:text-emerald-100">
-                                Sesi Telah Disetujui & Dikunci Permanen
-                            </p>
-                            <p className="mt-0.5">
-                                Seluruh perhitungan fisik kas, bon gantung, dan saldo BRI telah disahkan oleh Store Manager dan tidak dapat diubah lagi. Selisih akhir sebesar <strong>{(session.outstanding_variance_cents ?? session.current_variance_cents) > 0 ? '+' : ''}{formatMoney(session.outstanding_variance_cents ?? session.current_variance_cents)}</strong> telah tercatat dalam buku rekonsiliasi kas.
-                            </p>
-                            {session.notes && (
-                                <p className="mt-1.5 font-medium italic text-emerald-900 dark:text-emerald-100">
-                                    Catatan SM: "{session.notes}"
-                                </p>
-                            )}
-                        </div>
-                    </div>
+                    <NoticeBanner
+                        tone="success"
+                        icon={ShieldCheck}
+                        title="Sesi Telah Disetujui & Dikunci Permanen"
+                    >
+                        Seluruh perhitungan fisik kas, bon gantung, dan saldo BRI telah disahkan oleh Store Manager dan tidak dapat diubah lagi. Selisih akhir sebesar{' '}
+                        <strong className="font-mono text-foreground">
+                            {(session.outstanding_variance_cents ?? session.current_variance_cents) > 0 ? '+' : ''}
+                            {formatMoney(session.outstanding_variance_cents ?? session.current_variance_cents)}
+                        </strong>{' '}
+                        telah tercatat dalam buku rekonsiliasi kas.
+                        {session.notes && (
+                            <span className="block mt-1 italic text-foreground">
+                                Catatan SM: &ldquo;{session.notes}&rdquo;
+                            </span>
+                        )}
+                    </NoticeBanner>
                 )}
 
                 {/* Physical Signed BA Scan Card */}
                 {isLocked && (
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-xl border border-border bg-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <div className={`p-2.5 rounded-lg shrink-0 ${
                                 session.signed_ba_scan_url

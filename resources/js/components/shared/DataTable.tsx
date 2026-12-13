@@ -70,7 +70,7 @@ interface DataTableBulkBarProps {
  */
 export function DataTable({ children, className, containerClassName, ...props }: DataTableProps) {
     return (
-        <div className={cn('overflow-x-auto [scrollbar-width:thin] rounded-xl border border-border bg-card shadow-xs', containerClassName)}>
+        <div className={cn('overflow-x-auto [scrollbar-width:thin] rounded-xl border border-border bg-card', containerClassName)}>
             <table className={cn('w-full text-sm text-left border-collapse', className)} {...props}>
                 {children}
             </table>
@@ -82,7 +82,7 @@ export function DataTableHead({ children, className, ...props }: DataTableHeadPr
     return (
         <thead
             className={cn(
-                'bg-muted/60 text-muted-foreground uppercase text-xs tracking-wider font-semibold border-b border-border select-none backdrop-blur-xs',
+                'bg-muted/40 text-muted-foreground uppercase text-[11px] tracking-wider font-semibold border-b border-border select-none',
                 className
             )}
             {...props}

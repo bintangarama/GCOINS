@@ -737,10 +737,13 @@ export default function VoucherIndexPage({
                                                         {v.status === 'DISBURSED' && v.settlement && (
                                                             <Link
                                                                 href={`/vouchers/settlements/${v.settlement.id}`}
-                                                                className="text-[10px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
+                                                                className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
                                                                 title={`Tergabung dalam rekap ${v.settlement.settlement_number} (Menunggu Cair Pusat)`}
                                                             >
-                                                                Menunggu Cair ({v.settlement.settlement_number})
+                                                                Menunggu cair ·{' '}
+                                                                <span className="font-mono text-foreground/80">
+                                                                    {v.settlement.settlement_number}
+                                                                </span>
                                                             </Link>
                                                         )}
                                                     </div>
@@ -853,9 +856,12 @@ export default function VoucherIndexPage({
                                                     {v.status === 'DISBURSED' && v.settlement && (
                                                         <Link
                                                             href={`/vouchers/settlements/${v.settlement.id}`}
-                                                            className="text-[11px] font-mono text-amber-700 dark:text-amber-400 hover:underline"
+                                                            className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
                                                         >
-                                                            Menunggu Cair ({v.settlement.settlement_number})
+                                                            Menunggu cair ·{' '}
+                                                            <span className="font-mono text-foreground/80">
+                                                                {v.settlement.settlement_number}
+                                                            </span>
                                                         </Link>
                                                     )}
                                                 </div>

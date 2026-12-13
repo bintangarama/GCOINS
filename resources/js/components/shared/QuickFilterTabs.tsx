@@ -33,20 +33,20 @@ export function QuickFilterTabs({ options, value, onChange, className }: QuickFi
                         aria-selected={isActive}
                         onClick={() => onChange(opt.value)}
                         className={cn(
-                            'inline-flex items-center gap-1.5 h-9 sm:h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0',
+                            'inline-flex items-center gap-1.5 h-9 sm:h-8 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0',
                             isActive
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-card text-foreground border-border hover:bg-accent hover:text-accent-foreground'
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-muted/70 text-muted-foreground border-transparent hover:bg-muted hover:text-foreground'
                         )}
                     >
                         <span>{opt.label}</span>
                         {typeof opt.count === 'number' && (
                             <span
                                 className={cn(
-                                    'px-1.5 py-0.5 rounded text-[11px] leading-none font-mono',
+                                    'px-1.5 py-0.5 rounded-full text-[11px] leading-none font-mono',
                                     isActive
                                         ? 'bg-primary-foreground/20 text-primary-foreground'
-                                        : 'bg-muted text-muted-foreground'
+                                        : 'bg-background/80 text-muted-foreground'
                                 )}
                             >
                                 {opt.count}

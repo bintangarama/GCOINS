@@ -4,7 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
+import { google, local } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -13,7 +13,22 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
+                local('General Sans', {
+                    variants: [
+                        {
+                            src: 'resources/fonts/general-sans-500.woff2',
+                            weight: 500,
+                        },
+                        {
+                            src: 'resources/fonts/general-sans-600.woff2',
+                            weight: 600,
+                        },
+                    ],
+                }),
+                google('DM Sans', {
+                    weights: [400, 500, 600],
+                }),
+                google('JetBrains Mono', {
                     weights: [400, 500, 600],
                 }),
             ],
