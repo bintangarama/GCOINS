@@ -43,7 +43,7 @@ import { rememberListUrl, resolveRememberedListUrl } from '@/lib/list-url-memory
 import { useAppearance } from '@/hooks/use-appearance';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { cn } from '@/lib/utils';
-import { PageProps, REQUESTER_ROLES, Role } from '@/types/auth';
+import { isRequesterRole, PageProps, REQUESTER_ROLES, Role } from '@/types/auth';
 import type { BreadcrumbItem } from '@/types/navigation';
 
 import { dashboard, logout } from '@/routes';
@@ -135,7 +135,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
             title: 'Bon Kas Kecil',
             items: [
                 {
-                    label: 'Daftar Bon',
+                    label: isRequesterRole(user?.role) ? 'Bon Saya' : 'Daftar Bon',
                     href: '/vouchers',
                     icon: Receipt,
                     active:

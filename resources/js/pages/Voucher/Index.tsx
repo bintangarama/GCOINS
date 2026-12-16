@@ -48,7 +48,7 @@ import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
 import { PaginatedVouchers, PettyCashCategoryItem } from '@/types/voucher';
-import { PageProps, User } from '@/types/auth';
+import { isRequesterRole, PageProps, User } from '@/types/auth';
 
 interface VoucherIndexProps {
     vouchers: PaginatedVouchers;
@@ -74,10 +74,14 @@ export default function VoucherIndexPage({
 }: VoucherIndexProps) {
     const { auth } = usePage<PageProps>().props;
     const currentUser = auth.user;
+    const isRequester = isRequesterRole(currentUser?.role);
+    const canCreateRole = Boolean(currentUser && (isRequester || ['SS', 'SAC'].includes(currentUser.role)));
+    const canViewSettlementRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));
     const canApproveRole = Boolean(currentUser && ['SS', 'SAC', 'SM'].includes(currentUser.role));
     const canExportRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));
     const canReissueBulkRole = Boolean(currentUser && ['SAC', 'SM'].includes(currentUser.role));
     const canDisburseRole = Boolean(currentUser && currentUser.role === 'SAC');
+    const canSelectRows = canApproveRole || canExportRole || canReissueBulkRole || canDisburseRole;
 
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || 'ALL');
@@ -230,7 +234,7 @@ export default function VoucherIndexPage({
                 search: search || undefined,
                 status: status !== 'ALL' ? status : undefined,
                 category: category !== 'ALL' ? category : undefined,
-                requester_id: requesterId !== 'ALL' ? requesterId : undefined,
+                requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: field,
@@ -252,7 +256,7 @@ export default function VoucherIndexPage({
                 search: search || undefined,
                 status: status !== 'ALL' ? status : undefined,
                 category: category !== 'ALL' ? category : undefined,
-                requester_id: requesterId !== 'ALL' ? requesterId : undefined,
+                requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: filters.sort || undefined,
@@ -286,7 +290,7 @@ export default function VoucherIndexPage({
                 search: search || undefined,
                 status: nextStatus !== 'ALL' ? nextStatus : undefined,
                 category: category !== 'ALL' ? category : undefined,
-                requester_id: requesterId !== 'ALL' ? requesterId : undefined,
+                requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: filters.sort || undefined,
@@ -308,13 +312,17 @@ export default function VoucherIndexPage({
 
     return (
         <AppLayout>
-            <Head title="Daftar Bon Kas Kecil" />
+            <Head title={isRequester ? 'Bon Saya' : 'Daftar Bon Kas Kecil'} />
 
             <div className={selectedIds.length > 0 ? 'flex flex-col gap-5 pb-24' : 'flex flex-col gap-5'}>
                 <PageHeader
-                    title="Daftar Bon Kas Kecil"
+                    title={isRequester ? 'Bon Saya' : 'Daftar Bon Kas Kecil'}
                     icon={Receipt}
-                    description="Pengajuan, persetujuan, dan pencairan bon kas kecil"
+                    description={
+                        isRequester
+                            ? 'Riwayat pengajuan, status persetujuan, dan pencairan bon Anda'
+                            : 'Pengajuan, persetujuan, dan pencairan bon kas kecil'
+                    }
                 >
                     {canExportRole && (
                         <Button asChild variant="outline" size="sm" className="gap-1.5 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold shadow-xs">
@@ -334,12 +342,14 @@ export default function VoucherIndexPage({
                             </a>
                         </Button>
                     )}
-                    <Button asChild size="sm" className="gap-2 shadow-xs">
-                        <Link href="/vouchers/create">
-                            <Plus className="size-4" />
-                            Ajukan Bon Baru
-                        </Link>
-                    </Button>
+                    {canCreateRole && (
+                        <Button asChild size="sm" className="gap-2 shadow-xs">
+                            <Link href="/vouchers/create">
+                                <Plus className="size-4" />
+                                Ajukan Bon Baru
+                            </Link>
+                        </Button>
+                    )}
                 </PageHeader>
 
                 {/* Quick Status Tabs */}
@@ -367,7 +377,7 @@ export default function VoucherIndexPage({
                     searchPlaceholder="Cari nomor bon atau keperluan..."
                     activeFilterCount={
                         (category !== 'ALL' ? 1 : 0) +
-                        (requesterId !== 'ALL' ? 1 : 0) +
+                        (!isRequester && requesterId !== 'ALL' ? 1 : 0) +
                         (dateFrom ? 1 : 0) +
                         (dateTo ? 1 : 0)
                     }
@@ -375,7 +385,7 @@ export default function VoucherIndexPage({
                         search ||
                             status !== 'ALL' ||
                             category !== 'ALL' ||
-                            requesterId !== 'ALL' ||
+                            (!isRequester && requesterId !== 'ALL') ||
                             dateFrom ||
                             dateTo
                     )}
@@ -592,13 +602,15 @@ export default function VoucherIndexPage({
                         <DataTable>
                             <DataTableHead>
                                 <tr>
-                                    <DataTableHeaderCell className="w-10 px-3">
-                                        <Checkbox
-                                            checked={isAllSelected}
-                                            onCheckedChange={handleSelectAll}
-                                            aria-label="Pilih semua baris"
-                                        />
-                                    </DataTableHeaderCell>
+                                    {canSelectRows && (
+                                        <DataTableHeaderCell className="w-10 px-3">
+                                            <Checkbox
+                                                checked={isAllSelected}
+                                                onCheckedChange={handleSelectAll}
+                                                aria-label="Pilih semua baris"
+                                            />
+                                        </DataTableHeaderCell>
+                                    )}
                                     <DataTableHeaderCell
                                         sortable
                                         sortField="voucher_number"
@@ -617,7 +629,7 @@ export default function VoucherIndexPage({
                                     >
                                         Tanggal
                                     </DataTableHeaderCell>
-                                    <DataTableHeaderCell>Pemohon</DataTableHeaderCell>
+                                    {!isRequester && <DataTableHeaderCell>Pemohon</DataTableHeaderCell>}
                                     <DataTableHeaderCell
                                         sortable
                                         sortField="category"
@@ -654,10 +666,14 @@ export default function VoucherIndexPage({
                             <DataTableBody>
                                 {vouchers.data.length === 0 ? (
                                     <DataTableEmpty
-                                        colSpan={9}
+                                        colSpan={(canSelectRows ? 1 : 0) + (!isRequester ? 1 : 0) + 7}
                                         icon={<Receipt className="w-10 h-10 stroke-1" />}
-                                        message="Belum ada data bon kas kecil"
-                                        description="Sesuaikan filter pencarian atau buat pengajuan bon kas kecil baru."
+                                        message={isRequester ? 'Belum ada pengajuan bon Anda' : 'Belum ada data bon kas kecil'}
+                                        description={
+                                            canCreateRole
+                                                ? 'Sesuaikan filter pencarian atau buat pengajuan bon kas kecil baru.'
+                                                : 'Sesuaikan filter pencarian untuk melihat data bon lainnya.'
+                                        }
                                         action={
                                             <div className="flex items-center gap-2 mt-1">
                                                 {(filters.search || filters.status || filters.category || filters.requester_id || filters.date_from || filters.date_to) && (
@@ -665,27 +681,31 @@ export default function VoucherIndexPage({
                                                         Reset Filter
                                                     </Button>
                                                 )}
+                                                {canCreateRole && (
                                                     <Button asChild size="sm" className="text-xs h-9 gap-1.5">
                                                         <Link href="/vouchers/create">
                                                             <Plus className="size-3.5" />
                                                             Ajukan Bon Baru
                                                         </Link>
                                                     </Button>
+                                                )}
                                             </div>
                                         }
                                     />
                                 ) : (
                                     vouchers.data.map((v) => {
-                                        const isSelected = selectedIds.includes(v.id);
+                                        const isSelected = canSelectRows && selectedIds.includes(v.id);
                                         return (
                                             <DataTableRow key={v.id} selected={isSelected}>
-                                                <DataTableCell className="w-10 px-3">
-                                                    <Checkbox
-                                                        checked={isSelected}
-                                                        onCheckedChange={() => handleToggleRow(v.id)}
-                                                        aria-label={`Pilih bon ${v.voucher_number}`}
-                                                    />
-                                                </DataTableCell>
+                                                {canSelectRows && (
+                                                    <DataTableCell className="w-10 px-3">
+                                                        <Checkbox
+                                                            checked={isSelected}
+                                                            onCheckedChange={() => handleToggleRow(v.id)}
+                                                            aria-label={`Pilih bon ${v.voucher_number}`}
+                                                        />
+                                                    </DataTableCell>
+                                                )}
                                                 <DataTableCell className="font-mono font-semibold text-primary">
                                                     <div>{v.voucher_number}</div>
                                                     {v.active_reissue && (
@@ -714,12 +734,14 @@ export default function VoucherIndexPage({
                                                         year: 'numeric',
                                                     })}
                                                 </DataTableCell>
-                                                <DataTableCell>
-                                                    <div className="font-medium text-foreground">{v.requester?.name || '-'}</div>
-                                                    <div className="text-[10px] text-muted-foreground font-mono">
-                                                        {v.requester?.nik} ({v.requester?.role})
-                                                    </div>
-                                                </DataTableCell>
+                                                {!isRequester && (
+                                                    <DataTableCell>
+                                                        <div className="font-medium text-foreground">{v.requester?.name || '-'}</div>
+                                                        <div className="text-[10px] text-muted-foreground font-mono">
+                                                            {v.requester?.nik} ({v.requester?.role})
+                                                        </div>
+                                                    </DataTableCell>
+                                                )}
                                                 <DataTableCell>
                                                     <span className="font-mono text-[11px] bg-muted px-2 py-0.5 rounded">
                                                         {v.category}
@@ -735,16 +757,25 @@ export default function VoucherIndexPage({
                                                     <div className="flex flex-col items-center gap-0.5">
                                                         <StatusBadge status={v.status} />
                                                         {v.status === 'DISBURSED' && v.settlement && (
-                                                            <Link
-                                                                href={`/vouchers/settlements/${v.settlement.id}`}
-                                                                className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
-                                                                title={`Tergabung dalam rekap ${v.settlement.settlement_number} (Menunggu Cair Pusat)`}
-                                                            >
-                                                                Menunggu cair ·{' '}
-                                                                <span className="font-mono text-foreground/80">
-                                                                    {v.settlement.settlement_number}
+                                                            canViewSettlementRole ? (
+                                                                <Link
+                                                                    href={`/vouchers/settlements/${v.settlement.id}`}
+                                                                    className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
+                                                                    title={`Tergabung dalam rekap ${v.settlement.settlement_number} (Menunggu Cair Pusat)`}
+                                                                >
+                                                                    Menunggu cair ·{' '}
+                                                                    <span className="font-mono text-foreground/80">
+                                                                        {v.settlement.settlement_number}
+                                                                    </span>
+                                                                </Link>
+                                                            ) : (
+                                                                <span className="text-[11px] text-muted-foreground">
+                                                                    Menunggu cair ·{' '}
+                                                                    <span className="font-mono text-foreground/80">
+                                                                        {v.settlement.settlement_number}
+                                                                    </span>
                                                                 </span>
-                                                            </Link>
+                                                            )
                                                         )}
                                                     </div>
                                                 </DataTableCell>
@@ -776,7 +807,7 @@ export default function VoucherIndexPage({
 
                     {/* Mobile & Tablet Card List View (< lg) */}
                     <div className="lg:hidden flex flex-col gap-2">
-                        {vouchers.data.length > 0 && (
+                        {canSelectRows && vouchers.data.length > 0 && (
                             <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
                                 <label className="inline-flex items-center gap-2 cursor-pointer py-1">
                                     <Checkbox
@@ -792,40 +823,50 @@ export default function VoucherIndexPage({
                         {vouchers.data.length === 0 ? (
                             <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
                                 <Receipt className="size-10 stroke-1 text-muted-foreground/60 mb-1" />
-                                <p className="text-sm font-semibold text-foreground">Belum ada data bon kas kecil</p>
-                                <p className="text-xs text-muted-foreground">Coba sesuaikan filter pencarian atau ajukan bon baru.</p>
+                                <p className="text-sm font-semibold text-foreground">
+                                    {isRequester ? 'Belum ada pengajuan bon Anda' : 'Belum ada data bon kas kecil'}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {canCreateRole
+                                        ? 'Coba sesuaikan filter pencarian atau ajukan bon baru.'
+                                        : 'Coba sesuaikan filter pencarian untuk melihat data bon lainnya.'}
+                                </p>
                                 <div className="flex items-center gap-2 mt-3">
                                     {(filters.search || filters.status || filters.category || filters.requester_id || filters.date_from || filters.date_to) && (
                                         <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-10">
                                             Reset Filter
                                         </Button>
                                     )}
-                                    <Button asChild size="sm" className="text-xs h-10 gap-1.5">
-                                        <Link href="/vouchers/create">
-                                            <Plus className="size-3.5" />
-                                            Ajukan Bon Baru
-                                        </Link>
-                                    </Button>
+                                    {canCreateRole && (
+                                        <Button asChild size="sm" className="text-xs h-10 gap-1.5">
+                                            <Link href="/vouchers/create">
+                                                <Plus className="size-3.5" />
+                                                Ajukan Bon Baru
+                                            </Link>
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
                         ) : (
                             <DataTableMobileList breakpoint="lg">
                                 {vouchers.data.map((v) => {
-                                    const isSelected = selectedIds.includes(v.id);
+                                    const isSelected = canSelectRows && selectedIds.includes(v.id);
                                     return (
                                         <DataTableMobileCard
                                             key={v.id}
                                             selected={isSelected}
-                                            onClick={() => handleToggleRow(v.id)}
+                                            onClick={canSelectRows ? () => handleToggleRow(v.id) : undefined}
                                         >
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex items-start gap-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                                                    <Checkbox
-                                                        checked={isSelected}
-                                                        onCheckedChange={() => handleToggleRow(v.id)}
-                                                        aria-label={`Pilih bon ${v.voucher_number}`}
-                                                        className="mt-0.5"
-                                                    />
+                                                    {canSelectRows && (
+                                                        <Checkbox
+                                                            checked={isSelected}
+                                                            onCheckedChange={() => handleToggleRow(v.id)}
+                                                            aria-label={`Pilih bon ${v.voucher_number}`}
+                                                            className="mt-0.5"
+                                                        />
+                                                    )}
                                                     <div className="min-w-0">
                                                         <Link
                                                             href={`/vouchers/${v.id}`}
@@ -854,22 +895,37 @@ export default function VoucherIndexPage({
                                                 <div className="flex flex-col items-end gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                                                     <StatusBadge status={v.status} />
                                                     {v.status === 'DISBURSED' && v.settlement && (
-                                                        <Link
-                                                            href={`/vouchers/settlements/${v.settlement.id}`}
-                                                            className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
-                                                        >
-                                                            Menunggu cair ·{' '}
-                                                            <span className="font-mono text-foreground/80">
-                                                                {v.settlement.settlement_number}
+                                                        canViewSettlementRole ? (
+                                                            <Link
+                                                                href={`/vouchers/settlements/${v.settlement.id}`}
+                                                                className="text-[11px] text-muted-foreground hover:text-primary transition-colors"
+                                                            >
+                                                                Menunggu cair ·{' '}
+                                                                <span className="font-mono text-foreground/80">
+                                                                    {v.settlement.settlement_number}
+                                                                </span>
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="text-[11px] text-muted-foreground">
+                                                                Menunggu cair ·{' '}
+                                                                <span className="font-mono text-foreground/80">
+                                                                    {v.settlement.settlement_number}
+                                                                </span>
                                                             </span>
-                                                        </Link>
+                                                        )
                                                     )}
                                                 </div>
                                             </div>
                                             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                                <span className="font-medium text-foreground truncate">{v.requester?.name || '-'}</span>
+                                                {!isRequester ? (
+                                                    <span className="font-medium text-foreground truncate">{v.requester?.name || '-'}</span>
+                                                ) : (
+                                                    <span className="font-medium text-foreground truncate">
+                                                        {getCategoryLabel(v.category, categories)}
+                                                    </span>
+                                                )}
                                                 <span className="shrink-0">
-                                                    {getCategoryLabel(v.category, categories)} ·{' '}
+                                                    {!isRequester && `${getCategoryLabel(v.category, categories)} · `}
                                                     {new Date(v.receipt_date || v.created_at).toLocaleDateString('id-ID', {
                                                         day: 'numeric',
                                                         month: 'short',

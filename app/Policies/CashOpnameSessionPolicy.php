@@ -9,14 +9,16 @@ class CashOpnameSessionPolicy
 {
     /**
      * Determine whether the user can view any opname sessions.
+     * Roles: SAC, SS, SM, SYSTEM_ADMIN (docs/04-users-and-roles.md).
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, User::ALL_ROLES, true);
+        return in_array($user->role, ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'], true);
     }
 
     /**
      * Determine whether the user can view the specific session.
+     * Roles: SAC, SS, SM (same store), SYSTEM_ADMIN (cross-store).
      */
     public function view(User $user, CashOpnameSession $session): bool
     {
@@ -24,7 +26,8 @@ class CashOpnameSessionPolicy
             return true;
         }
 
-        return $user->store_id === $session->store_id;
+        return in_array($user->role, ['SAC', 'SS', 'SM'], true)
+            && $user->store_id === $session->store_id;
     }
 
     /**

@@ -66,6 +66,8 @@ class VoucherController extends Controller
         Gate::authorize('viewAny', PettyCashVoucher::class);
 
         $currentUser = $request->user();
+        $isRequester = $currentUser->isRequesterRole();
+
         $query = PettyCashVoucher::with([
             'requester',
             'approvedBy',
@@ -75,6 +77,16 @@ class VoucherController extends Controller
             'activeReissue:id,voucher_number,status,reissued_from_voucher_id',
         ]);
 
+        if ($isRequester) {
+            $query->where('requester_id', $currentUser->id);
+        } elseif ($currentUser->role !== 'SYSTEM_ADMIN') {
+            $query->where(function ($q) use ($currentUser) {
+                $q->where('status', '!=', PettyCashVoucher::STATUS_DRAFT)
+                    ->orWhere('requester_id', $currentUser->id)
+                    ->orWhereNotNull('reissued_from_voucher_id');
+            });
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
@@ -83,7 +95,7 @@ class VoucherController extends Controller
             $query->where('category', $request->input('category'));
         }
 
-        if ($request->filled('requester_id')) {
+        if (! $isRequester && $request->filled('requester_id')) {
             $query->where('requester_id', $request->input('requester_id'));
         }
 
@@ -137,10 +149,12 @@ class VoucherController extends Controller
         $perPage = $this->resolvePerPage($request);
         $vouchers = $query->paginate($perPage)->withQueryString();
 
-        $requesters = User::where('store_id', $currentUser->store_id)
-            ->where('is_active', true)
-            ->select('id', 'name', 'nik', 'role')
-            ->get();
+        $requesters = $isRequester
+            ? collect()
+            : User::where('store_id', $currentUser->store_id)
+                ->where('is_active', true)
+                ->select('id', 'name', 'nik', 'role')
+                ->get();
 
         $categories = PettyCashCategory::forStore($currentUser->store_id)
             ->active()
@@ -159,7 +173,9 @@ class VoucherController extends Controller
         return Inertia::render('Voucher/Index', [
             'vouchers' => $vouchers,
             'filters' => array_merge(
-                $request->only(['status', 'category', 'requester_id', 'date_from', 'date_to', 'search']),
+                $request->only($isRequester
+                    ? ['status', 'category', 'date_from', 'date_to', 'search']
+                    : ['status', 'category', 'requester_id', 'date_from', 'date_to', 'search']),
                 ['sort' => $sort, 'direction' => $direction]
             ),
             'categories' => $categories,

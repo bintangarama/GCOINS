@@ -26,10 +26,11 @@ class DashboardController extends Controller
         /** @var User $user */
         $user = $request->user();
         $storeId = $user->store_id;
+        $canViewStoreFinancials = ! $user->isRequesterRole();
 
         // Imprest fund from store opname config
         $imprestCents = 0;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $config = StoreOpnameConfig::where('store_id', $storeId)
                 ->where('opname_type', 'KAS_KECIL')
                 ->where('is_active', true)
@@ -40,7 +41,7 @@ class DashboardController extends Controller
         // Pending vouchers count (SUBMITTED status, needing approval) & ready-to-disburse count (APPROVED_SS)
         $pendingVouchersCount = 0;
         $readyDisburseCount = 0;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $pendingVouchersCount = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_SUBMITTED)
                 ->count();
             $readyDisburseCount = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_APPROVED_SS)
@@ -51,7 +52,7 @@ class DashboardController extends Controller
         $pendingOutflowsCount = 0;
         $totalBriAllocationCents = 0;
         $activeBriEntitiesCount = 0;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $pendingOutflowsCount = BriFundPosting::where('status', BriFundPosting::STATUS_PENDING_SS)
                 ->count();
             $categoryBalances = $this->briBalanceService->getAllCategoryBalances($storeId);
@@ -64,7 +65,7 @@ class DashboardController extends Controller
 
         // Last opname session
         $lastOpname = null;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $session = CashOpnameSession::latest('created_at')->first();
             if ($session) {
                 $sessionDate = $session->date ?? $session->created_at;
@@ -84,7 +85,7 @@ class DashboardController extends Controller
 
         // Recent activity feed (last 5 audit logs for this store)
         $recentActivity = [];
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $recentActivity = AuditLog::where('store_id', $storeId)
                 ->with('performedBy:id,name,nik')
                 ->latest('created_at')
@@ -107,7 +108,7 @@ class DashboardController extends Controller
         $unsettledVouchersCount = 0;
         $pendingReimbursementCents = 0;
         $pendingReimbursementSettlementsCount = 0;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $unsettledQuery = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
                 ->whereNull('settlement_id');
             $disbursedPendingSettlementCents = (int) (clone $unsettledQuery)->sum('amount_cents');
@@ -127,7 +128,7 @@ class DashboardController extends Controller
 
         // Today's opname session check, falling back to any still-open (unapproved) session so Dashboard stays in sync with /opname/active
         $todayOpname = null;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $todaySession = CashOpnameSession::where(function ($query) {
                 $query->whereDate('date', today())
                     ->orWhereDate('created_at', today());
@@ -164,7 +165,7 @@ class DashboardController extends Controller
         // Aging vouchers (> 3 days disbursed without settlement)
         $agingVouchersCount = 0;
         $agingVouchersAmountCents = 0;
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $agingQuery = PettyCashVoucher::where('status', PettyCashVoucher::STATUS_DISBURSED)
                 ->whereNull('settlement_id')
                 ->where('created_at', '<', now()->subDays(3));
@@ -175,7 +176,7 @@ class DashboardController extends Controller
 
         // Category breakdown of spending for current month
         $categoryBreakdown = [];
-        if ($storeId) {
+        if ($storeId && $canViewStoreFinancials) {
             $monthVouchers = PettyCashVoucher::whereIn('status', [
                 PettyCashVoucher::STATUS_DISBURSED,
                 PettyCashVoucher::STATUS_SETTLED,

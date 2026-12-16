@@ -65,6 +65,9 @@ interface VoucherShowProps {
 export default function VoucherShowPage({ voucher, categories = [], can }: VoucherShowProps) {
     const { auth } = usePage<PageProps>().props;
     const currentUser = auth.user;
+    const canViewSettlement = Boolean(
+        currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role)
+    );
     const isOwnSubmittedVoucher =
         voucher.status === 'SUBMITTED' &&
         Boolean(currentUser && currentUser.id === voucher.requester_id && ['SS', 'SAC', 'SM'].includes(currentUser.role));
@@ -354,21 +357,29 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                         icon={Clock}
                         title="Dalam Rekap · Menunggu Cair Pusat"
                         action={
-                            <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1">
-                                <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
-                                    Buka Rekap
-                                    <ArrowRight className="size-3" />
-                                </Link>
-                            </Button>
+                            canViewSettlement ? (
+                                <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 text-xs gap-1">
+                                    <Link href={`/vouchers/settlements/${voucher.settlement.id}`}>
+                                        Buka Rekap
+                                        <ArrowRight className="size-3" />
+                                    </Link>
+                                </Button>
+                            ) : undefined
                         }
                     >
                         Tergabung dalam rekap{' '}
-                        <Link
-                            href={`/vouchers/settlements/${voucher.settlement.id}`}
-                            className="font-mono font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                        >
-                            {voucher.settlement.settlement_number}
-                        </Link>
+                        {canViewSettlement ? (
+                            <Link
+                                href={`/vouchers/settlements/${voucher.settlement.id}`}
+                                className="font-mono font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                            >
+                                {voucher.settlement.settlement_number}
+                            </Link>
+                        ) : (
+                            <span className="font-mono font-medium text-foreground">
+                                {voucher.settlement.settlement_number}
+                            </span>
+                        )}
                         . Perubahan kategori dan pembatalan terkunci hingga pencairan pusat dikonfirmasi.
                     </NoticeBanner>
                 )}

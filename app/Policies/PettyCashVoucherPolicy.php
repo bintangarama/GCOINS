@@ -17,6 +17,8 @@ class PettyCashVoucherPolicy
 
     /**
      * Determine whether the user can view the specific voucher.
+     * Requester roles (SOA, ME, CS, BM) may only view their own vouchers.
+     * Ordinary (non-reissued) DRAFT vouchers remain private to their owner.
      */
     public function view(User $user, PettyCashVoucher $voucher): bool
     {
@@ -24,7 +26,19 @@ class PettyCashVoucherPolicy
             return true;
         }
 
-        return $user->store_id === $voucher->store_id;
+        if ($user->store_id !== $voucher->store_id) {
+            return false;
+        }
+
+        if ($user->isRequesterRole()) {
+            return $voucher->requester_id === $user->id;
+        }
+
+        if ($voucher->status === PettyCashVoucher::STATUS_DRAFT && $voucher->reissued_from_voucher_id === null) {
+            return $voucher->requester_id === $user->id;
+        }
+
+        return true;
     }
 
     /**

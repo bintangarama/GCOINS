@@ -138,6 +138,8 @@ class OpnameController extends Controller
      */
     public function active(Request $request): Response
     {
+        Gate::authorize('viewAny', CashOpnameSession::class);
+
         $user = $request->user();
         $storeId = $user->store_id;
 

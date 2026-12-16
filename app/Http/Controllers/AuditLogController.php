@@ -77,9 +77,14 @@ class AuditLogController extends Controller
         $perPage = $this->resolvePerPage($request);
         $logs = $query->paginate($perPage)->withQueryString();
 
-        // Distinct actions and entity names for filter dropdowns
-        $availableActions = AuditLog::select('action')->distinct()->orderBy('action')->pluck('action');
-        $availableEntities = AuditLog::select('entity_name')->distinct()->orderBy('entity_name')->pluck('entity_name');
+        // Distinct actions and entity names for filter dropdowns (scoped to store for non-SYSTEM_ADMIN)
+        $dropdownQuery = AuditLog::query();
+        if ($user->role !== 'SYSTEM_ADMIN') {
+            $dropdownQuery->where('store_id', $user->store_id);
+        }
+
+        $availableActions = (clone $dropdownQuery)->select('action')->distinct()->orderBy('action')->pluck('action');
+        $availableEntities = (clone $dropdownQuery)->select('entity_name')->distinct()->orderBy('entity_name')->pluck('entity_name');
 
         return Inertia::render('Admin/AuditLogs', [
             'logs' => $logs,
