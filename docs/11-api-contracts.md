@@ -113,11 +113,14 @@ These are used in flash messages and policy rejections:
 | POST | `/opname/resolutions/{resolution}/approve` | `OpnameController@approveResolution` | Approve resolution (tier limit enforced) |
 | POST | `/opname/resolutions/{resolution}/reject` | `OpnameController@rejectResolution` | Reject resolution (reason mandatory) |
 | POST | `/opname/{session}/signed-ba` | `OpnameController@uploadSignedBa` | Upload signed physical BACO |
-| POST | `/opname/{session}/submit` | `OpnameController@submit` | Submit to SS (Z-report guard for KAS_BESAR) |
-| POST | `/opname/{session}/verify` | `OpnameController@verify` | SS witness verification |
-| POST | `/opname/{session}/reject-ss` | `OpnameController@rejectSs` | SS reject to draft |
-| POST | `/opname/{session}/sign-off` | `OpnameController@signOff` | SM sign-off (immutable snapshot lock) |
-| POST | `/opname/{session}/reject-sm` | `OpnameController@rejectSm` | SM reject to draft |
+| PUT | `/opname/{session}/cash-holder` | `OpnameController@updateCashHolder` | Assign/update Cash Holder / PIC (SS) during DRAFT |
+| POST | `/opname/{session}/submit` | `OpnameController@submit` | Submit to designated PIC (SS) (PIC & Z-report guard enforced) |
+| POST | `/opname/{session}/confirm-pic` | `OpnameController@confirmPic` | Stage 2: Designated PIC (SS) confirmation (`SUBMITTED → CONFIRMED_PIC`) |
+| POST | `/opname/{session}/reject-pic` | `OpnameController@rejectPic` | Stage 2: Designated PIC (SS) reject to draft |
+| POST | `/opname/{session}/verify` | `OpnameController@verify` | Stage 3: Another SS (`!= cash_holder_id`) approval (`CONFIRMED_PIC → VERIFIED_SS`) |
+| POST | `/opname/{session}/reject-ss` | `OpnameController@rejectSs` | Stage 3: Another SS reject to draft (clears PIC confirmation) |
+| POST | `/opname/{session}/sign-off` | `OpnameController@signOff` | Stage 4: SM Mengetahui & sign-off (immutable snapshot lock) |
+| POST | `/opname/{session}/reject-sm` | `OpnameController@rejectSm` | Stage 4: SM reject to draft (clears PIC & SS approvals) |
 | GET | `/opname/{session}/report` | `OpnameController@report` | Print-friendly A4 BACO view |
 | GET | `/opname/{session}/export-excel` | `OpnameController@exportExcel` | Download BACO Excel .xlsx |
 

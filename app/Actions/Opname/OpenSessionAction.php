@@ -62,6 +62,7 @@ class OpenSessionAction
                 ->where('opname_type', $opnameType)
                 ->whereIn('status', [
                     CashOpnameSession::STATUS_SUBMITTED,
+                    CashOpnameSession::STATUS_CONFIRMED_PIC,
                     CashOpnameSession::STATUS_VERIFIED_SS,
                 ])
                 ->first();
@@ -110,6 +111,7 @@ class OpenSessionAction
                     'itemCounts.itemDefinition',
                     'subLedger',
                     'createdBy',
+                    'cashHolder',
                 ]);
             }
 
@@ -271,6 +273,7 @@ class OpenSessionAction
                 'itemCounts.itemDefinition',
                 'subLedger',
                 'createdBy',
+                'cashHolder',
             ]);
         });
     }

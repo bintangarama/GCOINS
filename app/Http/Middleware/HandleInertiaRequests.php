@@ -88,7 +88,12 @@ class HandleInertiaRequests extends Middleware
                     : 0,
                 'actionable_opnames' => match ($user->role) {
                     'SAC' => CashOpnameSession::where('status', CashOpnameSession::STATUS_DRAFT)->count(),
-                    'SS' => CashOpnameSession::where('status', CashOpnameSession::STATUS_SUBMITTED)->count(),
+                    'SS' => CashOpnameSession::where(function ($q) use ($user) {
+                        $q->where(fn ($sub) => $sub->where('status', CashOpnameSession::STATUS_SUBMITTED)
+                            ->where('cash_holder_id', $user->id))
+                            ->orWhere(fn ($sub) => $sub->where('status', CashOpnameSession::STATUS_CONFIRMED_PIC)
+                                ->where(fn ($w) => $w->whereNull('cash_holder_id')->orWhere('cash_holder_id', '!=', $user->id)));
+                    })->count(),
                     'SM' => CashOpnameSession::where('status', CashOpnameSession::STATUS_VERIFIED_SS)->count(),
                     default => 0,
                 },

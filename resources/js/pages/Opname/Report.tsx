@@ -19,8 +19,10 @@ import { CashOpnameSession, DisbursedVoucher } from '@/types/opname';
 
 const REPORT_STATUS_LABELS: Record<string, string> = {
     DRAFT: 'Draf',
-    SUBMITTED: 'Menunggu Verifikasi Saksi',
-    VERIFIED_SS: 'Terverifikasi Saksi',
+    SUBMITTED: 'Menunggu Konfirmasi PIC',
+    CONFIRMED_PIC: 'Menunggu Persetujuan SS',
+    VERIFIED_SS: 'Menunggu Mengetahui SM',
+    APPROVED: 'Disetujui Final',
     APPROVED_SM: 'Disetujui Store Manager',
     FINALIZED: 'Selesai & Terkunci',
 };
@@ -586,57 +588,73 @@ export default function OpnameReportPage({
                         )}
                     </section>
 
-                    {/* Section 5: Sign-Off (Formal 3-Column Signature Table) */}
+                    {/* Section 5: Sign-Off (Formal 4-Column Signature Table) */}
                     <section className="mt-6 border border-slate-300 print-keep">
                         <div className="bg-slate-200 text-slate-900 font-bold px-2 py-1 text-xs uppercase tracking-wide border-b border-slate-300 text-center">
-                            5. Pengesahan & Tanda Tangan Berita Acara
+                            5. Pengesahan &amp; Tanda Tangan Berita Acara
                         </div>
-                        <div className="grid grid-cols-3 divide-x divide-slate-300 text-center text-xs">
-                            {/* Column 1: Kasir / SAC */}
-                            <div className="flex flex-col justify-between p-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300 text-center text-xs">
+                            {/* Column 1: Dibuat Oleh (SAC) */}
+                            <div className="flex flex-col justify-between p-2.5">
                                 <div>
                                     <div className="font-bold text-slate-800">Dibuat Oleh,</div>
-                                    <div className="text-[10px] text-slate-500 font-semibold">(Kasir / SAC Toko)</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold">(Kasir / SAC)</div>
                                 </div>
-                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[11px] border-b border-dashed border-slate-300 my-2">
+                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[10px] border-b border-dashed border-slate-300 my-2">
                                     (Tanda Tangan Basah)
                                 </div>
-                                <div className="text-left space-y-0.5 text-[11px]">
-                                    <div><strong>Nama:</strong> {session.created_by?.name || '..................................'}</div>
-                                    <div><strong>NIK:</strong> {session.created_by?.nik || '..................................'}</div>
-                                    <div className="text-slate-500 text-[10px]"><strong>Waktu:</strong> {formatDateTime(session.created_at)}</div>
+                                <div className="text-left space-y-0.5 text-[10px]">
+                                    <div className="break-words"><strong>Nama:</strong> {session.created_by?.name || '............................'}</div>
+                                    <div><strong>NIK:</strong> {session.created_by?.nik || '............................'}</div>
+                                    <div className="text-slate-500 text-[9px]"><strong>Waktu:</strong> {formatDateTime(session.created_at)}</div>
                                 </div>
                             </div>
 
-                            {/* Column 2: Saksi / SS */}
-                            <div className="flex flex-col justify-between p-3">
+                            {/* Column 2: Pemegang Kas (PIC / SS) */}
+                            <div className="flex flex-col justify-between p-2.5">
                                 <div>
-                                    <div className="font-bold text-slate-800">Diverifikasi Saksi,</div>
-                                    <div className="text-[10px] text-slate-500 font-semibold">(Sales Superintendent / SS)</div>
+                                    <div className="font-bold text-slate-800">Pemegang Kas,</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold">(PIC / SS)</div>
                                 </div>
-                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[11px] border-b border-dashed border-slate-300 my-2">
+                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[10px] border-b border-dashed border-slate-300 my-2">
                                     (Tanda Tangan Basah)
                                 </div>
-                                <div className="text-left space-y-0.5 text-[11px]">
-                                    <div><strong>Nama:</strong> {session.verified_by_ss?.name || '..................................'}</div>
-                                    <div><strong>NIK:</strong> {session.verified_by_ss?.nik || '..................................'}</div>
-                                    <div className="text-slate-500 text-[10px]"><strong>Waktu:</strong> {formatDateTime(session.verified_ss_at)}</div>
+                                <div className="text-left space-y-0.5 text-[10px]">
+                                    <div className="break-words"><strong>Nama:</strong> {session.cash_holder?.name || '............................'}</div>
+                                    <div><strong>NIK:</strong> {session.cash_holder?.nik || '............................'}</div>
+                                    <div className="text-slate-500 text-[9px]"><strong>Waktu:</strong> {formatDateTime(session.confirmed_pic_at)}</div>
                                 </div>
                             </div>
 
-                            {/* Column 3: Store Manager / SM */}
-                            <div className="flex flex-col justify-between p-3">
+                            {/* Column 3: Disetujui (SS) */}
+                            <div className="flex flex-col justify-between p-2.5">
                                 <div>
-                                    <div className="font-bold text-slate-800">Disetujui Final,</div>
+                                    <div className="font-bold text-slate-800">Disetujui,</div>
+                                    <div className="text-[10px] text-slate-500 font-semibold">(Supervisor / SS)</div>
+                                </div>
+                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[10px] border-b border-dashed border-slate-300 my-2">
+                                    (Tanda Tangan Basah)
+                                </div>
+                                <div className="text-left space-y-0.5 text-[10px]">
+                                    <div className="break-words"><strong>Nama:</strong> {session.verified_by_ss?.name || '............................'}</div>
+                                    <div><strong>NIK:</strong> {session.verified_by_ss?.nik || '............................'}</div>
+                                    <div className="text-slate-500 text-[9px]"><strong>Waktu:</strong> {formatDateTime(session.verified_ss_at)}</div>
+                                </div>
+                            </div>
+
+                            {/* Column 4: Mengetahui (SM) */}
+                            <div className="flex flex-col justify-between p-2.5">
+                                <div>
+                                    <div className="font-bold text-slate-800">Mengetahui,</div>
                                     <div className="text-[10px] text-slate-500 font-semibold">(Store Manager / SM)</div>
                                 </div>
-                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[11px] border-b border-dashed border-slate-300 my-2">
+                                <div className="h-20 flex items-center justify-center text-slate-300 italic text-[10px] border-b border-dashed border-slate-300 my-2">
                                     (Tanda Tangan Basah)
                                 </div>
-                                <div className="text-left space-y-0.5 text-[11px]">
-                                    <div><strong>Nama:</strong> {session.approved_by_sm?.name || '..................................'}</div>
-                                    <div><strong>NIK:</strong> {session.approved_by_sm?.nik || '..................................'}</div>
-                                    <div className="text-slate-500 text-[10px]"><strong>Waktu:</strong> {formatDateTime(session.approved_sm_at)}</div>
+                                <div className="text-left space-y-0.5 text-[10px]">
+                                    <div className="break-words"><strong>Nama:</strong> {session.approved_by_sm?.name || '............................'}</div>
+                                    <div><strong>NIK:</strong> {session.approved_by_sm?.nik || '............................'}</div>
+                                    <div className="text-slate-500 text-[9px]"><strong>Waktu:</strong> {formatDateTime(session.approved_sm_at)}</div>
                                 </div>
                             </div>
                         </div>
@@ -675,7 +693,7 @@ export default function OpnameReportPage({
                                 Unggah Scan Berita Acara Basah
                             </DialogTitle>
                             <DialogDescription className="text-xs">
-                                Unggah berkas dokumen Berita Acara fisik yang telah dibubuhi tanda tangan basah oleh Kasir, Saksi (SS), dan Store Manager (SM).
+                                Unggah berkas dokumen Berita Acara fisik yang telah dibubuhi tanda tangan basah oleh Kasir (SAC), Pemegang Kas (PIC), Supervisor (SS), dan Store Manager (SM).
                             </DialogDescription>
                         </DialogHeader>
 

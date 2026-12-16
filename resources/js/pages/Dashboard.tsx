@@ -26,7 +26,7 @@ import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge, getRoleLabel } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameStatusKey, getRoleLabel } from '@/components/shared/StatusBadge';
 import { isRequesterRole, PageProps, REQUESTER_ROLES, Role } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -194,10 +194,16 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
             CONFIRM_SETTLEMENT_REIMBURSEMENT: 'Mengonfirmasi dana cair pusat',
             CANCEL_SETTLEMENT_RECAP: 'Membatalkan rekap kas kecil',
             OPEN_OPNAME_SESSION: 'Membuka sesi cash opname',
-            SUBMIT_OPNAME_SESSION: 'Mengajukan verifikasi opname',
-            VERIFY_OPNAME_SESSION: 'Memverifikasi sesi opname',
-            APPROVE_OPNAME_SESSION: 'Menyetujui final sesi opname',
+            UPDATE_CASH_HOLDER: 'Menentukan Pemegang Kas (PIC)',
+            SUBMIT_OPNAME_SESSION: 'Mengajukan sesi opname ke PIC',
+            SUBMIT_SESSION: 'Mengajukan sesi opname ke PIC',
+            CONFIRM_PIC_SESSION: 'Konfirmasi Pemegang Kas (PIC)',
+            VERIFY_OPNAME_SESSION: 'Menyetujui sesi opname (SS)',
+            VERIFY_SESSION_SS: 'Menyetujui sesi opname (SS)',
+            APPROVE_OPNAME_SESSION: 'Menyetujui final sesi opname (SM)',
+            SIGN_OFF_SM: 'Menyetujui final sesi opname (SM)',
             REJECT_OPNAME_SESSION: 'Mengembalikan sesi opname',
+            REJECT_OPNAME: 'Mengembalikan sesi opname',
             CREATE_BRI_INFLOW: 'Mencatat dana masuk BRI',
             CREATE_BRI_OUTFLOW: 'Mencatat pengeluaran BRI',
             APPROVE_BRI_OUTFLOW: 'Menyetujui pengeluaran BRI',
@@ -303,7 +309,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                 ? `Sesi Cash Opname Masih Terbuka: ${data.today_opname.session_number}`
                                                 : `Sesi Cash Opname Hari Ini: ${data.today_opname.session_number}`}
                                         </span>
-                                        <StatusBadge status={data.today_opname.status} />
+                                        <StatusBadge status={getOpnameStatusKey(data.today_opname.status)} />
                                         <StatusBadge status={data.today_opname.variance_status} />
                                     </span>
                                 }
@@ -314,7 +320,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         variant={data.today_opname.status === 'APPROVED' ? 'outline' : 'default'}
                                         className="text-xs h-9"
                                     >
-                                        <Link href="/opname/active">
+                                        <Link href={`/opname/active?type=${encodeURIComponent(data.today_opname.opname_type || 'KAS_KECIL')}`}>
                                             {data.today_opname.status === 'APPROVED' ? 'Lihat Sesi Opname' : 'Lanjutkan Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
@@ -324,12 +330,14 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                 {data.today_opname.status === 'APPROVED'
                                     ? 'Sesi opname hari ini telah disetujui Store Manager dan dikunci.'
                                     : data.today_opname.status === 'VERIFIED_SS'
-                                      ? 'Sudah diverifikasi Supervisor (SS), menunggu persetujuan akhir Store Manager.'
-                                      : data.today_opname.status === 'SUBMITTED'
-                                        ? 'Sudah diajukan Kasir, menunggu verifikasi fisik oleh Supervisor (SS).'
-                                        : data.today_opname.date_formatted
-                                          ? `Sesi tanggal ${data.today_opname.date_formatted} sedang dalam pengisian pecahan fisik.`
-                                          : 'Sesi sedang dalam pengisian pecahan fisik.'}
+                                      ? 'Sudah disetujui Supervisor (SS), menunggu pengesahan akhir Store Manager.'
+                                      : data.today_opname.status === 'CONFIRMED_PIC'
+                                        ? 'Sudah dikonfirmasi Pemegang Kas (PIC), menunggu persetujuan Supervisor (SS) lain.'
+                                        : data.today_opname.status === 'SUBMITTED'
+                                          ? 'Sudah diajukan Kasir, menunggu konfirmasi Pemegang Kas (PIC).'
+                                          : data.today_opname.date_formatted
+                                            ? `Sesi tanggal ${data.today_opname.date_formatted} sedang dalam pengisian pecahan fisik.`
+                                            : 'Sesi sedang dalam pengisian pecahan fisik.'}
                             </NoticeBanner>
                         ) : (
                             <NoticeBanner

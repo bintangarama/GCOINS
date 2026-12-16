@@ -10,6 +10,7 @@ use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Color;
@@ -177,7 +178,7 @@ class VoucherRecapExport implements Export, WithEvents, WithTitle
             $counter = 1;
             foreach ($vouchers as $v) {
                 $sheet->setCellValue("A{$row}", $counter++);
-                $sheet->setCellValue("B{$row}", $v->voucher_number);
+                $sheet->setCellValueExplicit("B{$row}", (string) $v->voucher_number, DataType::TYPE_STRING);
                 $sheet->setCellValue("C{$row}", $v->receipt_date ? $v->receipt_date->format('d/m/Y') : ($v->created_at ? $v->created_at->format('d/m/Y') : '-'));
                 $sheet->setCellValue("D{$row}", $v->requester?->name ?? '-');
                 $sheet->setCellValue("E{$row}", $v->requester?->nik ?? '-');

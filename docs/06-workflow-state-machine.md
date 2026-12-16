@@ -108,12 +108,15 @@ stateDiagram-v2
         SyncBRI --> LiveVariance: Review live variance\npreview
     }
 
-    DRAFT --> SUBMITTED: SAC submits for\nSS verification
-    SUBMITTED --> VERIFIED_SS: SS witnesses physical cash\n& signs off
-    SUBMITTED --> DRAFT: SS rejects\n(physical count mismatch)
+    DRAFT --> SUBMITTED: SAC assigns PIC (SS)\n& submits for PIC confirmation
+    SUBMITTED --> CONFIRMED_PIC: Designated PIC (SS) confirms\nas Cash Holder
+    SUBMITTED --> DRAFT: Designated PIC (SS) rejects\n(physical count mismatch)
 
-    VERIFIED_SS --> APPROVED: SM reviews & signs off\n(final approval)
-    VERIFIED_SS --> DRAFT: SM rejects\n(reconciliation issues)
+    CONFIRMED_PIC --> VERIFIED_SS: Another SS (id != cash_holder_id)\napproves opname
+    CONFIRMED_PIC --> DRAFT: Another SS rejects\n(clears PIC confirmation)
+
+    VERIFIED_SS --> APPROVED: SM reviews & signs off\n(Mengetahui & final lock)
+    VERIFIED_SS --> DRAFT: SM rejects\n(clears PIC & SS approvals)
 
     state APPROVED {
         [*] --> LOCKED: All values frozen\n(immutable snapshot)
@@ -125,12 +128,14 @@ stateDiagram-v2
 
 | From | To | Actor | Conditions | Side Effects |
 |---|---|---|---|---|
-| - | DRAFT | SAC | No existing active draft for type & date | Init items, fetch last approved variance |
-| DRAFT | SUBMITTED | SAC | All items counted. If KAS_BESAR: min 1 Z-Report & photo proof attached | Notify SS, lock draft |
-| SUBMITTED | VERIFIED_SS | SS | Physical safe verification completed | Set verified_by_ss, verified_ss_at |
-| SUBMITTED | DRAFT | SS | Count mismatch | Reason text mandatory, return to SAC |
-| VERIFIED_SS | APPROVED | SM | confirm_understanding = true | **LOCK ALL DATA (Immutable Snapshot)**, set approved_sm_at, record final outstanding variance |
-| VERIFIED_SS | DRAFT | SM | Reconciliation issues | Reason text mandatory, return to SAC |
+| - | DRAFT | SAC | No existing active session (`DRAFT`/`SUBMITTED`/`CONFIRMED_PIC`/`VERIFIED_SS`) for type | Init items, fetch last approved variance |
+| DRAFT | SUBMITTED | SAC | Active store `SS` assigned as `cash_holder_id`; all items counted. If KAS_BESAR: min 1 Z-Report & photo proof attached | Clear `confirmed_pic_at`, notify designated PIC (`toUser`), lock draft |
+| SUBMITTED | CONFIRMED_PIC | Designated PIC (SS) | `actor.id == session.cash_holder_id` | Set `confirmed_pic_at`, log `CONFIRM_PIC_SESSION`, notify other active SS users (`excludeUserId = actor.id`) |
+| SUBMITTED | DRAFT | Designated PIC (SS) or SM (escape hatch) | Reason text mandatory (legacy fallback: any store SS if `cash_holder_id` is null) | Clear `confirmed_pic_at`, log `REJECT_OPNAME`, notify SAC |
+| CONFIRMED_PIC | VERIFIED_SS | Distinct SS (`!= cash_holder_id`) | Strict SoD enforced (`actor.id != session.cash_holder_id`) | Set `verified_by_ss_id`, `verified_ss_at`, log `VERIFY_SESSION_SS`, notify SM |
+| CONFIRMED_PIC | DRAFT | Distinct SS (`!= cash_holder_id`) or SM (escape hatch) | Reason text mandatory | Clear `confirmed_pic_at`, log `REJECT_OPNAME`, notify SAC |
+| VERIFIED_SS | APPROVED | SM | `confirm_understanding = true` | **LOCK ALL DATA (Immutable Snapshot including `cash_holder`)**, set `approved_by_sm_id`, `approved_sm_at`, record final outstanding variance |
+| VERIFIED_SS | DRAFT | SM | Reason text mandatory | Clear `confirmed_pic_at`, `verified_by_ss_id`, `verified_ss_at`, log `REJECT_OPNAME`, notify SAC |
 
 ---
 

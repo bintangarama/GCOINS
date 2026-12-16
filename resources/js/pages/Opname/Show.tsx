@@ -31,7 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameStatusKey } from '@/components/shared/StatusBadge';
 import { formatMoney } from '@/lib/money';
 import { CashOpnameSession, DisbursedVoucher } from '@/types/opname';
 import { BriCategoryBalances, BriEntityBalance } from '@/types/bri';
@@ -43,6 +43,8 @@ interface OpnameShowProps {
     briEntities?: BriEntityBalance[];
     permissions?: {
         canSubmit?: boolean;
+        canConfirmPic?: boolean;
+        canRejectPic?: boolean;
         canVerify?: boolean;
         canRejectSs?: boolean;
         canSignOff?: boolean;
@@ -166,7 +168,7 @@ export default function OpnameShowPage({
                     backLabel="Riwayat Opname"
                     badge={
                         <div className="flex items-center gap-1.5 flex-wrap">
-                            <StatusBadge status={session.status} />
+                            <StatusBadge status={getOpnameStatusKey(session.status)} />
                             {isLocked && (
                                 <Badge variant="outline" className="border-emerald-500 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 gap-1 text-xs">
                                     <Lock className="size-3" />
@@ -194,7 +196,7 @@ export default function OpnameShowPage({
                     )}
                     {session.status !== 'APPROVED' && (
                         <Button asChild size="sm">
-                            <Link href="/opname/active">
+                            <Link href={`/opname/active?type=${encodeURIComponent(session.opname_type || 'KAS_KECIL')}`}>
                                 <Coins className="size-4 mr-1.5" />
                                 Buka Sesi Aktif
                             </Link>
@@ -286,15 +288,15 @@ export default function OpnameShowPage({
                     </div>
                 )}
 
-                {/* Workflow Stepper & Signatures Timeline */}
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center gap-3">
+                {/* Workflow Stepper & Signatures Timeline (4-Stage BACO) */}
+                <div className="bg-card p-5 rounded-xl border border-border space-y-4">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="p-3 rounded-lg border border-border bg-muted/30 flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                                 <Check className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
-                                <div className="text-xs font-bold truncate text-foreground">1. Draft Persiapan</div>
+                                <div className="text-xs font-bold truncate text-foreground">1. Dibuat (SAC)</div>
                                 <div className="text-[11px] text-muted-foreground truncate">{session.created_by?.name || 'SAC'}</div>
                             </div>
                         </div>
@@ -302,74 +304,78 @@ export default function OpnameShowPage({
                         <div className={`p-3 rounded-lg border flex items-center gap-3 ${
                             session.status === 'SUBMITTED'
                                 ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-400'
-                                : session.status === 'VERIFIED_SS' || session.status === 'APPROVED'
-                                ? 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30'
-                                : 'border-slate-200 dark:border-slate-800 opacity-60'
+                                : ['CONFIRMED_PIC', 'VERIFIED_SS', 'APPROVED'].includes(session.status)
+                                ? 'border-border bg-muted/30'
+                                : 'border-border opacity-60'
                         }`}>
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                                session.status === 'VERIFIED_SS' || session.status === 'APPROVED'
+                                ['CONFIRMED_PIC', 'VERIFIED_SS', 'APPROVED'].includes(session.status)
                                     ? 'bg-emerald-600 text-white'
                                     : session.status === 'SUBMITTED'
                                     ? 'bg-amber-500 text-white'
-                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                                    : 'bg-muted text-muted-foreground'
                             }`}>
-                                {session.status === 'VERIFIED_SS' || session.status === 'APPROVED' ? <Check className="w-4 h-4" /> : '2'}
+                                {['CONFIRMED_PIC', 'VERIFIED_SS', 'APPROVED'].includes(session.status) ? <Check className="w-4 h-4" /> : '2'}
                             </div>
                             <div className="min-w-0">
-                                <div className="text-xs font-bold truncate text-foreground">2. Verifikasi Saksi</div>
-                                <div className="text-[11px] text-muted-foreground truncate">{session.verified_by_ss?.name || 'SS Saksi'}</div>
+                                <div className="text-xs font-bold truncate text-foreground">2. Pemegang Kas (PIC)</div>
+                                <div className="text-[11px] text-muted-foreground truncate">{session.cash_holder?.name || 'PIC (SS)'}</div>
                             </div>
                         </div>
 
                         <div className={`p-3 rounded-lg border flex items-center gap-3 ${
-                            session.status === 'VERIFIED_SS'
-                                ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 ring-1 ring-indigo-400'
-                                : session.status === 'APPROVED'
-                                ? 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30'
-                                : 'border-slate-200 dark:border-slate-800 opacity-60'
+                            session.status === 'CONFIRMED_PIC'
+                                ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-400'
+                                : ['VERIFIED_SS', 'APPROVED'].includes(session.status)
+                                ? 'border-border bg-muted/30'
+                                : 'border-border opacity-60'
                         }`}>
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                                session.status === 'APPROVED'
+                                ['VERIFIED_SS', 'APPROVED'].includes(session.status)
                                     ? 'bg-emerald-600 text-white'
-                                    : session.status === 'VERIFIED_SS'
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                                    : session.status === 'CONFIRMED_PIC'
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-muted text-muted-foreground'
                             }`}>
-                                {session.status === 'APPROVED' ? <Check className="w-4 h-4" /> : '3'}
+                                {['VERIFIED_SS', 'APPROVED'].includes(session.status) ? <Check className="w-4 h-4" /> : '3'}
                             </div>
                             <div className="min-w-0">
-                                <div className="text-xs font-bold truncate text-foreground">3. Final Sign-Off</div>
-                                <div className="text-[11px] text-muted-foreground truncate">{session.approved_by_sm?.name || 'Store Manager'}</div>
+                                <div className="text-xs font-bold truncate text-foreground">3. Disetujui (SS)</div>
+                                <div className="text-[11px] text-muted-foreground truncate">{session.verified_by_ss?.name || 'Supervisor (SS)'}</div>
                             </div>
                         </div>
 
                         <div className={`p-3 rounded-lg border flex items-center gap-3 ${
                             session.status === 'APPROVED'
                                 ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
-                                : 'border-slate-200 dark:border-slate-800 opacity-60'
+                                : session.status === 'VERIFIED_SS'
+                                ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 ring-1 ring-indigo-400'
+                                : 'border-border opacity-60'
                         }`}>
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                                 session.status === 'APPROVED'
                                     ? 'bg-emerald-600 text-white'
-                                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                                    : session.status === 'VERIFIED_SS'
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-muted text-muted-foreground'
                             }`}>
-                                <Lock className="w-4 h-4" />
+                                {session.status === 'APPROVED' ? <Lock className="w-4 h-4" /> : '4'}
                             </div>
                             <div className="min-w-0">
-                                <div className="text-xs font-bold truncate text-foreground">4. Terkunci</div>
-                                <div className="text-[11px] text-muted-foreground truncate">Immutable Snapshot</div>
+                                <div className="text-xs font-bold truncate text-foreground">4. Mengetahui (SM)</div>
+                                <div className="text-[11px] text-muted-foreground truncate">{session.approved_by_sm?.name || 'Store Manager'}</div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Stakeholders Signatures Detail */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    {/* Stakeholders Signatures Detail (4-Column BACO) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-border text-xs">
                         <div className="flex items-start gap-2.5">
                             <div className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 shrink-0">
                                 <UserIcon className="w-4 h-4" />
                             </div>
                             <div>
-                                <div className="text-muted-foreground text-[11px]">Pembuat Sesi (Kasir / SAC):</div>
+                                <div className="text-muted-foreground text-[11px]">Dibuat Oleh (SAC):</div>
                                 <div className="font-semibold text-foreground">
                                     {session.created_by?.name || 'SAC Kasir'} {session.created_by?.nik ? `(${session.created_by.nik})` : ''}
                                 </div>
@@ -381,19 +387,38 @@ export default function OpnameShowPage({
 
                         <div className="flex items-start gap-2.5">
                             <div className={`p-1.5 rounded-md shrink-0 ${
-                                session.verified_by_ss_id
+                                session.confirmed_pic_at
                                     ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                    : 'bg-muted text-muted-foreground'
                             }`}>
                                 <CheckCircle2 className="w-4 h-4" />
                             </div>
                             <div>
-                                <div className="text-muted-foreground text-[11px]">Saksi Fisik Brankas (SS):</div>
+                                <div className="text-muted-foreground text-[11px]">Pemegang Kas (PIC · SS):</div>
                                 <div className="font-semibold text-foreground">
-                                    {session.verified_by_ss?.name ? `${session.verified_by_ss.name} (${session.verified_by_ss.nik})` : 'Belum Diverifikasi'}
+                                    {session.cash_holder?.name ? `${session.cash_holder.name} (${session.cash_holder.nik})` : 'Belum Ditentukan'}
                                 </div>
                                 <div className="text-[11px] text-muted-foreground">
-                                    {session.verified_ss_at ? `Diverifikasi: ${formatDate(session.verified_ss_at)}` : session.status === 'SUBMITTED' ? 'Menunggu Verifikasi SS' : '-'}
+                                    {session.confirmed_pic_at ? `Dikonfirmasi: ${formatDate(session.confirmed_pic_at)}` : session.status === 'SUBMITTED' ? 'Menunggu Konfirmasi PIC' : '-'}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-2.5">
+                            <div className={`p-1.5 rounded-md shrink-0 ${
+                                session.verified_by_ss_id
+                                    ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
+                                    : 'bg-muted text-muted-foreground'
+                            }`}>
+                                <CheckCircle2 className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <div className="text-muted-foreground text-[11px]">Disetujui (SS):</div>
+                                <div className="font-semibold text-foreground">
+                                    {session.verified_by_ss?.name ? `${session.verified_by_ss.name} (${session.verified_by_ss.nik})` : 'Belum Disetujui'}
+                                </div>
+                                <div className="text-[11px] text-muted-foreground">
+                                    {session.verified_ss_at ? `Disetujui: ${formatDate(session.verified_ss_at)}` : session.status === 'CONFIRMED_PIC' ? 'Menunggu Persetujuan SS' : '-'}
                                 </div>
                             </div>
                         </div>
@@ -402,17 +427,17 @@ export default function OpnameShowPage({
                             <div className={`p-1.5 rounded-md shrink-0 ${
                                 session.approved_by_sm_id
                                     ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                    : 'bg-muted text-muted-foreground'
                             }`}>
                                 <ShieldCheck className="w-4 h-4" />
                             </div>
                             <div>
-                                <div className="text-muted-foreground text-[11px]">Penyetujuan Final (SM):</div>
+                                <div className="text-muted-foreground text-[11px]">Mengetahui (SM):</div>
                                 <div className="font-semibold text-foreground">
                                     {session.approved_by_sm?.name ? `${session.approved_by_sm.name} (${session.approved_by_sm.nik})` : 'Belum Disetujui'}
                                 </div>
                                 <div className="text-[11px] text-muted-foreground">
-                                    {session.approved_sm_at ? `Disetujui: ${formatDate(session.approved_sm_at)}` : session.status === 'VERIFIED_SS' ? 'Menunggu Sign-off SM' : '-'}
+                                    {session.approved_sm_at ? `Disetujui: ${formatDate(session.approved_sm_at)}` : session.status === 'VERIFIED_SS' ? 'Menunggu Mengetahui SM' : '-'}
                                 </div>
                             </div>
                         </div>
@@ -440,7 +465,7 @@ export default function OpnameShowPage({
                                             </CardDescription>
                                         </div>
                                     </div>
-                                    <StatusBadge status={session.status} />
+                                    <StatusBadge status={getOpnameStatusKey(session.status)} />
                                 </div>
                             </CardHeader>
                             <CardContent className="p-4 space-y-3 text-xs">
@@ -912,7 +937,7 @@ export default function OpnameShowPage({
                                 Unggah Scan Berita Acara Basah
                             </DialogTitle>
                             <DialogDescription className="text-xs">
-                                Unggah berkas dokumen Berita Acara fisik yang telah dibubuhi tanda tangan basah oleh Kasir, Saksi (SS), dan Store Manager (SM).
+                                Unggah berkas dokumen Berita Acara fisik yang telah dibubuhi tanda tangan basah oleh Kasir (SAC), Pemegang Kas (PIC), Supervisor (SS), dan Store Manager (SM).
                             </DialogDescription>
                         </DialogHeader>
 

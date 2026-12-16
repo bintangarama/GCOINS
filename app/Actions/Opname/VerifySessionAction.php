@@ -32,14 +32,19 @@ class VerifySessionAction
             Auth::setUser($actor);
         }
 
-        // Rule 9: Valid state transition SUBMITTED -> VERIFIED_SS
-        if ($session->status !== CashOpnameSession::STATUS_SUBMITTED) {
-            throw new DomainException('Hanya sesi berstatus SUBMITTED yang dapat diverifikasi oleh saksi.');
+        // Rule 9: Valid state transition CONFIRMED_PIC -> VERIFIED_SS
+        if ($session->status !== CashOpnameSession::STATUS_CONFIRMED_PIC) {
+            throw new DomainException('Hanya sesi yang sudah dikonfirmasi Pemegang Kas (PIC) yang dapat disetujui oleh Supervisor (SS).');
         }
 
         // Role check: SS only and same store
         if ($actor->role !== 'SS' || $actor->store_id !== $session->store_id) {
-            throw new AuthorizationException('Hanya Sales Superintendent (SS) yang dapat memverifikasi cash opname sebagai saksi.');
+            throw new AuthorizationException('Hanya Sales Superintendent (SS) yang dapat menyetujui sesi cash opname.');
+        }
+
+        // Strict Segregation of Duties: Approver SS must be a different person than Cash Holder / PIC (SS)
+        if ($session->cash_holder_id !== null && $actor->id === $session->cash_holder_id) {
+            throw new AuthorizationException('Pemegang Kas (PIC) tidak dapat menyetujui sesi opname miliknya sendiri. Persetujuan harus dilakukan oleh Supervisor (SS) lain.');
         }
 
         return DB::transaction(function () use ($session, $actor, $ipAddress) {
@@ -68,8 +73,8 @@ class VerifySessionAction
                 $session->store_id,
                 ['SM'],
                 'OPNAME_VERIFIED_SS',
-                'Verifikasi Saksi Cash Opname Selesai',
-                "Sesi Cash Opname {$session->opname_number} telah diverifikasi oleh {$actor->name} (SS) dan menunggu persetujuan (sign-off) Store Manager.",
+                'Persetujuan Supervisor (SS) Selesai',
+                "Sesi Cash Opname {$session->opname_number} telah disetujui oleh {$actor->name} (SS) dan menunggu pengesahan akhir (Mengetahui) Store Manager.",
                 'CASH_OPNAME_SESSION',
                 $session->id
             );
@@ -78,6 +83,7 @@ class VerifySessionAction
                 'itemCounts.itemDefinition',
                 'subLedger.customAllocations',
                 'createdBy',
+                'cashHolder',
                 'verifiedBySs',
             ]);
         });

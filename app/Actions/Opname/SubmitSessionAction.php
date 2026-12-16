@@ -11,6 +11,7 @@ use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SubmitSessionAction
 {
@@ -20,15 +21,17 @@ class SubmitSessionAction
     ) {}
 
     /**
-     * Submit an opname session for SS verification.
+     * Submit an opname session to the designated Cash Holder / PIC (SS) for Stage 2 confirmation.
      *
      * @throws DomainException
      * @throws AuthorizationException
+     * @throws ValidationException
      */
     public function execute(
         CashOpnameSession $session,
         User $actor,
-        ?string $ipAddress = null
+        ?string $ipAddress = null,
+        ?string $cashHolderId = null
     ): CashOpnameSession {
         if (! Auth::check()) {
             Auth::setUser($actor);
@@ -44,7 +47,26 @@ class SubmitSessionAction
             throw new AuthorizationException('Hanya petugas SAC yang dapat mengajukan sesi cash opname.');
         }
 
-        return DB::transaction(function () use ($session, $actor, $ipAddress) {
+        $targetCashHolderId = $cashHolderId ?? $session->cash_holder_id;
+        if (empty($targetCashHolderId)) {
+            throw ValidationException::withMessages([
+                'cash_holder_id' => 'Pemegang Kas (PIC — SS) wajib dipilih sebelum mengajukan sesi opname.',
+            ]);
+        }
+
+        $cashHolder = User::where('id', $targetCashHolderId)
+            ->where('store_id', $session->store_id)
+            ->where('role', 'SS')
+            ->where('is_active', true)
+            ->first();
+
+        if (! $cashHolder) {
+            throw ValidationException::withMessages([
+                'cash_holder_id' => 'Pemegang Kas (PIC) harus merupakan Supervisor (SS) aktif pada toko ini.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($session, $actor, $cashHolder, $ipAddress) {
             $reconciler = $this->reconcilerFactory->make($session->opname_type);
             $reconciler->assertReadyForSubmission($session);
 
@@ -52,6 +74,8 @@ class SubmitSessionAction
 
             $session->update([
                 'status' => CashOpnameSession::STATUS_SUBMITTED,
+                'cash_holder_id' => $cashHolder->id,
+                'confirmed_pic_at' => null,
             ]);
 
             // Audit Log
@@ -66,13 +90,12 @@ class SubmitSessionAction
                 'ip_address' => $ipAddress,
             ]);
 
-            // In-app notification to SS
-            $this->notificationAction->toStoreRoles(
-                $session->store_id,
-                ['SS'],
+            // Notify specifically the designated Cash Holder / PIC (SS)
+            $this->notificationAction->toUser(
+                $cashHolder,
                 'OPNAME_SUBMITTED',
-                'Pengajuan Verifikasi Cash Opname',
-                "Sesi Cash Opname {$session->opname_number} telah diajukan oleh {$actor->name} dan menunggu verifikasi saksi fisik brankas.",
+                'Konfirmasi Pemegang Kas (PIC) Cash Opname',
+                "Sesi Cash Opname {$session->opname_number} telah diajukan oleh {$actor->name} dan menunggu konfirmasi Anda sebagai Pemegang Kas (PIC).",
                 'CASH_OPNAME_SESSION',
                 $session->id
             );
@@ -81,6 +104,7 @@ class SubmitSessionAction
                 'itemCounts.itemDefinition',
                 'subLedger.customAllocations',
                 'createdBy',
+                'cashHolder',
             ]);
         });
     }

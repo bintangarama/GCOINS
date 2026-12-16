@@ -282,25 +282,33 @@
   - Write-off > Rp 1.000.000: **WAJIB SM** (Store Manager)
 - Resolusi yang disetujui (`APPROVED`) langsung menambah `cumulative_resolved_cents` dan menetralkan outstanding variance
 
-### FR-OPN-06: Submit to Supervisor
+### FR-OPN-06: Submit to Cash Holder / PIC (Stage 1 → 2)
 - Role: SAC
-- Validasi: semua item telah diisi. Jika `KAS_BESAR`, minimal 1 Z-report dan foto bukti fisik telah diunggah
+- Validasi: semua item telah diisi, **Pemegang Kas / PIC (`cash_holder_id`, user `SS` aktif di toko yang sama) wajib dipilih**. Jika `KAS_BESAR`, minimal 1 Z-report dan foto bukti fisik telah diunggah
 - Status: `DRAFT` → `SUBMITTED`
-- Triggers in-app notification ke SS
+- Triggers in-app notification langsung ke user PIC (`SS`) yang ditunjuk
 
-### FR-OPN-07: SS Verification (Witness)
-- Role: SS only
-- SS memverifikasi fisik uang di brankas cocok dengan input SAC
-- Status: `SUBMITTED` → `VERIFIED_SS`
+### FR-OPN-06B: Cash Holder / PIC Confirmation (Stage 2)
+- Role: SS yang ditunjuk sebagai `cash_holder_id` pada sesi tersebut
+- PIC mengonfirmasi kesesuaian perhitungan fisik kas bersama SAC
+- Status: `SUBMITTED` → `CONFIRMED_PIC`
+- Rekam `confirmed_pic_at` dan kirim notifikasi ke seluruh `SS` aktif lain (mengecualikan PIC)
+- Jika tidak sesuai: Reject (`reject-pic`) → kembali ke `DRAFT` dengan alasan wajib
+
+### FR-OPN-07: SS Approval — Distinct Supervisor (Stage 3)
+- Role: SS lain (`actor.id != session.cash_holder_id`, Strict SoD)
+- Supervisor (SS) penyetuju memeriksa ulang hasil opname yang telah dikonfirmasi PIC
+- Status: `CONFIRMED_PIC` → `VERIFIED_SS`
 - Rekam `verified_by_ss_id` dan `verified_ss_at`
-- Jika tidak sesuai: Reject → kembali ke `DRAFT` dengan alasan wajib
+- Jika tidak sesuai: Reject (`reject-ss`) → kembali ke `DRAFT` dengan alasan wajib (me-reset `confirmed_pic_at`)
 
-### FR-OPN-08: SM Sign-Off (Final Approval & Immutable Lock)
+### FR-OPN-08: SM Sign-Off — Mengetahui & Immutable Lock (Stage 4)
 - Role: SM only
 - SM meninjau rekonsiliasi, reference lines, foto bukti, dan resolusi selisih
 - Wajib mencentang persetujuan `confirm_understanding: true`
 - Status: `VERIFIED_SS` → `APPROVED`
-- **Permanent Lock**: Semua data item counts, reference lines, dan resolusi terkunci permanen
+- **Permanent Lock**: Semua data item counts, reference lines, metadata `cash_holder`, dan resolusi terkunci permanen
+- **Anti-Deadlock Escape Hatch**: SM juga berwenang menolak (`reject-sm`) sesi pada status `SUBMITTED`, `CONFIRMED_PIC`, maupun `VERIFIED_SS` kembali ke `DRAFT` apabila PIC atau SS berhalangan/dinonaktifkan
 - Outstanding variance yang belum selesai terbawa ke sesi berikutnya per tipe opname
 
 ### FR-OPN-09: Session History & Detail View
@@ -324,7 +332,8 @@
 - Native Excel formulas (=SUM, =C×D)
 - Accounting format: `"Rp "#,##0`
 - A4 portrait, narrow margins, fit-to-page
-- Sign-off section with names and NIKs
+- Sign-off section with 4 signature columns (`Dibuat Oleh = SAC`, `Pemegang Kas = PIC/SS`, `Disetujui = SS`, `Mengetahui = SM`) including names, NIKs, and timestamps
+- Voucher numbers written explicitly as `DataType::TYPE_STRING` so `YYMM-XX` codes (e.g., `2612-01`) are not coerced into Excel dates
 
 ### FR-RPT-02: Print View (HTML)
 - `@media print` optimized A4 layout

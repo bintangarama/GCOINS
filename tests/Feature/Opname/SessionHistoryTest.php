@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
@@ -67,6 +68,16 @@ beforeEach(function () {
         'is_active' => true,
     ]);
     $this->sacUser->syncRoles(['SAC']);
+
+    $this->picSsUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SS002',
+        'name' => 'PIC Pemegang Kas',
+        'role' => 'SS',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $this->picSsUser->syncRoles(['SS']);
 
     $this->ssUser = User::create([
         'store_id' => $this->store->id,
@@ -152,8 +163,9 @@ test('GET /opname/{session} renders session detail page with pockets and voucher
     ]);
 
     $session = app(OpenSessionAction::class)->execute($this->sacUser);
-    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    $verified = app(VerifySessionAction::class)->execute($submitted, $this->ssUser);
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $this->picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $this->picSsUser);
+    $verified = app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
     $approved = app(SignOffSessionAction::class)->execute($verified, [
         'confirm_understanding' => true,
         'notes' => 'Tutup buku opname kas kecil disetujui.',

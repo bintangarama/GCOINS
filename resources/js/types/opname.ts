@@ -75,7 +75,7 @@ export interface BriSubLedger {
     custom_allocations?: BriCustomAllocation[];
 }
 
-export type OpnameStatus = 'DRAFT' | 'SUBMITTED' | 'VERIFIED_SS' | 'APPROVED' | 'REJECTED';
+export type OpnameStatus = 'DRAFT' | 'SUBMITTED' | 'CONFIRMED_PIC' | 'VERIFIED_SS' | 'APPROVED' | 'REJECTED';
 export type VarianceStatus = 'BALANCED' | 'SURPLUS' | 'SHORTAGE';
 
 export interface DailyOpnameSummary {
@@ -110,6 +110,8 @@ export interface CashOpnameSession {
     outstanding_variance_cents?: number;
     variance_status: VarianceStatus;
     created_by_id: string;
+    cash_holder_id: string | null;
+    confirmed_pic_at: string | null;
     verified_by_ss_id: string | null;
     approved_by_sm_id: string | null;
     verified_ss_at: string | null;
@@ -121,8 +123,9 @@ export interface CashOpnameSession {
     created_at?: string;
     updated_at?: string;
     created_by?: { id: string; name: string; nik: string; role?: string };
-    verified_by_ss?: { id: string; name: string; nik: string; role?: string };
-    approved_by_sm?: { id: string; name: string; nik: string; role?: string };
+    cash_holder?: { id: string; name: string; nik: string; role?: string } | null;
+    verified_by_ss?: { id: string; name: string; nik: string; role?: string } | null;
+    approved_by_sm?: { id: string; name: string; nik: string; role?: string } | null;
     store?: { id: string; name: string; code: string; address?: string };
     item_counts?: OpnameItemCount[];
     sub_ledger?: BriSubLedger;

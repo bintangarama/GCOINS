@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
@@ -62,6 +63,16 @@ beforeEach(function () {
     ]);
     $this->sacUser->syncRoles(['SAC']);
 
+    $this->picSsUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SS002',
+        'name' => 'PIC Pemegang Kas',
+        'role' => 'SS',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $this->picSsUser->syncRoles(['SS']);
+
     $this->ssUser = User::create([
         'store_id' => $this->store->id,
         'nik' => 'SS001',
@@ -95,9 +106,10 @@ beforeEach(function () {
 
 test('SAC can upload physical signed BA scan on approved session', function () {
     $session = app(OpenSessionAction::class)->execute($this->sacUser);
-    app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    app(VerifySessionAction::class)->execute($session, $this->ssUser);
-    app(SignOffSessionAction::class)->execute($session, ['confirm_understanding' => true], $this->smUser);
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $this->picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $this->picSsUser);
+    $verified = app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
+    app(SignOffSessionAction::class)->execute($verified, ['confirm_understanding' => true], $this->smUser);
 
     $file = UploadedFile::fake()->create('signed-ba-scan.pdf', 500, 'application/pdf');
 
@@ -130,8 +142,9 @@ test('SAC can upload physical signed BA scan on approved session', function () {
 
 test('User cannot upload signed BA to another store session', function () {
     $session = app(OpenSessionAction::class)->execute($this->sacUser);
-    app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    app(VerifySessionAction::class)->execute($session, $this->ssUser);
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $this->picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $this->picSsUser);
+    app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
 
     $file = UploadedFile::fake()->create('signed-ba.jpg', 200, 'image/jpeg');
 
@@ -159,8 +172,9 @@ test('Upload signed BA fails on DRAFT session', function () {
 
 test('Upload signed BA validates file type and max size', function () {
     $session = app(OpenSessionAction::class)->execute($this->sacUser);
-    app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    app(VerifySessionAction::class)->execute($session, $this->ssUser);
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $this->picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $this->picSsUser);
+    app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
 
     // Invalid extension (.exe)
     $invalidFile = UploadedFile::fake()->create('malicious.exe', 100, 'application/x-msdownload');

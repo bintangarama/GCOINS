@@ -31,7 +31,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { StatusBadge, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameStatusKey, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
 import { QuickFilterTabs } from '@/components/shared/QuickFilterTabs';
 import { ResponsiveFilterBar } from '@/components/shared/ResponsiveFilterBar';
 import { Badge } from '@/components/ui/badge';
@@ -314,8 +314,9 @@ export default function OpnameIndexPage({
                                     <SelectContent>
                                         <SelectItem value="ALL">Semua Status</SelectItem>
                                         <SelectItem value="DRAFT">Draft</SelectItem>
-                                        <SelectItem value="SUBMITTED">Menunggu Verifikasi SS</SelectItem>
-                                        <SelectItem value="VERIFIED_SS">Terverifikasi SS</SelectItem>
+                                        <SelectItem value="SUBMITTED">Menunggu Konfirmasi PIC</SelectItem>
+                                        <SelectItem value="CONFIRMED_PIC">Menunggu Persetujuan SS</SelectItem>
+                                        <SelectItem value="VERIFIED_SS">Menunggu Mengetahui SM</SelectItem>
                                         <SelectItem value="APPROVED">Disetujui Final</SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -372,8 +373,9 @@ export default function OpnameIndexPage({
                                     <SelectContent>
                                         <SelectItem value="ALL">Semua Status</SelectItem>
                                         <SelectItem value="DRAFT">Draft</SelectItem>
-                                        <SelectItem value="SUBMITTED">Menunggu Verifikasi SS</SelectItem>
-                                        <SelectItem value="VERIFIED_SS">Terverifikasi SS</SelectItem>
+                                        <SelectItem value="SUBMITTED">Menunggu Konfirmasi PIC</SelectItem>
+                                        <SelectItem value="CONFIRMED_PIC">Menunggu Persetujuan SS</SelectItem>
+                                        <SelectItem value="VERIFIED_SS">Menunggu Mengetahui SM</SelectItem>
                                         <SelectItem value="APPROVED">Disetujui Final</SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -520,7 +522,8 @@ export default function OpnameIndexPage({
                                                     {session.created_by?.name || 'SAC'}
                                                 </div>
                                                 <div className="text-[10px] text-muted-foreground">
-                                                    {session.verified_by_ss ? `Saksi: ${session.verified_by_ss.name}` : 'Belum diverifikasi'}
+                                                    {session.cash_holder ? `PIC: ${session.cash_holder.name}` : 'PIC: -'}
+                                                    {session.verified_by_ss ? ` · SS: ${session.verified_by_ss.name}` : ''}
                                                 </div>
                                             </DataTableCell>
                                             <DataTableCell align="right" mono className="text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">
@@ -553,7 +556,7 @@ export default function OpnameIndexPage({
                                                 </span>
                                             </DataTableCell>
                                             <DataTableCell align="center" className="whitespace-nowrap">
-                                                <StatusBadge status={session.status} />
+                                                <StatusBadge status={getOpnameStatusKey(session.status)} />
                                             </DataTableCell>
                                             <DataTableCell align="center" className="whitespace-nowrap">
                                                 <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs text-primary hover:bg-primary/10 font-medium gap-1">

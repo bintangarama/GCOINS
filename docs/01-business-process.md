@@ -143,8 +143,8 @@ Sistem G-COINS mendukung 5 tipe cash count harian secara polimorfik tanpa skema 
 | Gift Voucher Gramedia | `GIFT_VOUCHER` | GVCH | `SerialStockReconciler` | Stok Fisik Lembar Voucher Gramedia vs. Kartu Stok / Rentang Nomor Seri |
 
 ### Karakteristik Bersama Semua Tipe:
-- Menggunakan siklus workflow yang sama: `DRAFT` → `SUBMITTED` → `VERIFIED_SS` → `APPROVED`.
-- Dual control penandatanganan: Kasir (SAC) → Saksi Fisik (SS) → Persetujuan Final (SM).
+- Menggunakan siklus workflow 4 tahap yang sama: `DRAFT` → `SUBMITTED` → `CONFIRMED_PIC` → `VERIFIED_SS` → `APPROVED`.
+- Pengesahan berjenjang 4 penandatangan BACO: Dibuat Oleh (`SAC`) → Pemegang Kas / PIC (`SS` ditunjuk) → Disetujui (`SS` lain, wajib berbeda orang) → Mengetahui (`SM`).
 - `CountGrid` generik dengan numpad traversal, autosave 800ms, dan dynamic item grouping.
 - Kunci permanen tidak dapat diubah setelah approval (`Rule 4: Immutable Snapshot`).
 - Ekspor Berita Acara (BACO) Excel & PDF cetak.

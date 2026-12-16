@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
@@ -54,6 +55,16 @@ beforeEach(function () {
     ]);
     $this->sacUser->syncRoles(['SAC']);
 
+    $this->picSsUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SS002',
+        'name' => 'PIC Pemegang Kas',
+        'role' => 'SS',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $this->picSsUser->syncRoles(['SS']);
+
     $this->ssUser = User::create([
         'store_id' => $this->store->id,
         'nik' => 'SS001',
@@ -78,6 +89,7 @@ beforeEach(function () {
 test('Outstanding Variance + Resolution Ledger eliminates oscillation across 4 real consecutive cycles', function () {
     $openAction = app(OpenSessionAction::class);
     $submitAction = app(SubmitSessionAction::class);
+    $confirmPicAction = app(ConfirmPicSessionAction::class);
     $verifyAction = app(VerifySessionAction::class);
     $signOffAction = app(SignOffSessionAction::class);
     $createResolutionAction = app(CreateResolutionAction::class);
@@ -100,8 +112,9 @@ test('Outstanding Variance + Resolution Ledger eliminates oscillation across 4 r
     $session1->variance_status = CashOpnameSession::VARIANCE_SHORTAGE;
     $session1->save();
 
-    $submitted1 = $submitAction->execute($session1, $this->sacUser);
-    $verified1 = $verifyAction->execute($submitted1, $this->ssUser);
+    $submitted1 = $submitAction->execute($session1, $this->sacUser, null, $this->picSsUser->id);
+    $confirmed1 = $confirmPicAction->execute($submitted1, $this->picSsUser);
+    $verified1 = $verifyAction->execute($confirmed1, $this->ssUser);
     $approved1 = $signOffAction->execute($verified1, ['confirm_understanding' => true], $this->smUser);
 
     expect($approved1->status)->toBe(CashOpnameSession::STATUS_APPROVED)
@@ -129,8 +142,9 @@ test('Outstanding Variance + Resolution Ledger eliminates oscillation across 4 r
     $session2->variance_status = CashOpnameSession::VARIANCE_SHORTAGE;
     $session2->save();
 
-    $submitted2 = $submitAction->execute($session2, $this->sacUser);
-    $verified2 = $verifyAction->execute($submitted2, $this->ssUser);
+    $submitted2 = $submitAction->execute($session2, $this->sacUser, null, $this->picSsUser->id);
+    $confirmed2 = $confirmPicAction->execute($submitted2, $this->picSsUser);
+    $verified2 = $verifyAction->execute($confirmed2, $this->ssUser);
     $approved2 = $signOffAction->execute($verified2, ['confirm_understanding' => true], $this->smUser);
 
     // Verifikasi kritis: Selisih TIDAK HILANG! Wajib tetap SHORTAGE Rp 100.000!
@@ -172,8 +186,9 @@ test('Outstanding Variance + Resolution Ledger eliminates oscillation across 4 r
         ->and($session3->outstanding_variance_cents)->toBe(0)
         ->and($session3->variance_status)->toBe(CashOpnameSession::VARIANCE_BALANCED);
 
-    $submitted3 = $submitAction->execute($session3, $this->sacUser);
-    $verified3 = $verifyAction->execute($submitted3, $this->ssUser);
+    $submitted3 = $submitAction->execute($session3, $this->sacUser, null, $this->picSsUser->id);
+    $confirmed3 = $confirmPicAction->execute($submitted3, $this->picSsUser);
+    $verified3 = $verifyAction->execute($confirmed3, $this->ssUser);
     $approved3 = $signOffAction->execute($verified3, ['confirm_understanding' => true], $this->smUser);
 
     expect($approved3->status)->toBe(CashOpnameSession::STATUS_APPROVED)
@@ -198,8 +213,9 @@ test('Outstanding Variance + Resolution Ledger eliminates oscillation across 4 r
     $session4->variance_status = CashOpnameSession::VARIANCE_BALANCED;
     $session4->save();
 
-    $submitted4 = $submitAction->execute($session4, $this->sacUser);
-    $verified4 = $verifyAction->execute($submitted4, $this->ssUser);
+    $submitted4 = $submitAction->execute($session4, $this->sacUser, null, $this->picSsUser->id);
+    $confirmed4 = $confirmPicAction->execute($submitted4, $this->picSsUser);
+    $verified4 = $verifyAction->execute($confirmed4, $this->ssUser);
     $approved4 = $signOffAction->execute($verified4, ['confirm_understanding' => true], $this->smUser);
 
     expect($approved4->status)->toBe(CashOpnameSession::STATUS_APPROVED)

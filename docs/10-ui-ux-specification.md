@@ -12,9 +12,10 @@
 ## 2. Design System
 
 ### Typography
-- Display / Heading (`h1`–`h3`, `CardTitle`, `DialogTitle`): **General Sans** (self-hosted via `laravel-vite-plugin/fonts`, fallback `DM Sans`) dengan letter-spacing `-0.02em`
-- Body / UI font: **DM Sans** (dimuat via `laravel-vite-plugin/fonts`) — bersih, modern, mudah dipindai
-- Monospace (angka finansial & kode): **JetBrains Mono** + utility `.num` (`font-variant-numeric: tabular-nums slashed-zero`) agar kolom angka selalu lurus vertikal
+- Seluruh 3 keluarga font **100% self-hosted** via `laravel-vite-plugin/fonts` (tanpa CDN eksternal) dengan skala bobot global terkalibrasi maksimal `600` (`400` body, `500` label/header/kontrol UI, `600` heading/KPI/`strong`):
+  - Display / Heading (`h1`–`h3`, `CardTitle`, `DialogTitle`): **General Sans** (`resources/fonts/general-sans-{500,600}.woff2`, fallback `DM Sans`) dengan letter-spacing `-0.02em`
+  - Body / UI font: **DM Sans** (`google()` bundle lokal) — bersih, modern, mudah dipindai
+  - Monospace (angka finansial & kode): **JetBrains Mono** + utility `.num` (`font-variant-numeric: tabular-nums slashed-zero`) agar kolom angka selalu lurus vertikal; `font-mono` hanya untuk kode dokumen/nominal (bukan kalimat bahasa Indonesia)
 
 ### Color Palette & Theme Tokens (Genesis — `/DESIGN.md`)
 
@@ -39,15 +40,19 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 - Zebra Striping: `even:bg-muted/20`
 - **PWA System Bar Sync**: Inline script di `app.blade.php` & `use-appearance.tsx` menyinkronkan `<meta name="theme-color">` secara live (`#ffffff` Light / `#0e1220` Dark) bersama `public/site.webmanifest` (`theme_color: "#FFFFFF"`, `background_color: "#FAFAFA"`).
 
-### Status Badge Colors (`StatusBadge.tsx` — Pill `rounded-full`)
+### Notice Banners (`NoticeBanner.tsx`) & Status Badges (`StatusBadge.tsx`)
+- **`NoticeBanner.tsx`**: Seluruh banner peringatan/status operasional menggunakan permukaan netral `bg-card border border-border` dengan strip aksen kiri internal `w-[3px]` di dalam `overflow-hidden` (tanpa *pastel-on-pastel* maupun lengkungan sudut `border-l-[3px]`). Callout informasi hanya ditampilkan ketika ada kondisi kontekstual nyata.
+- **`StatusBadge.tsx`**: Bentuk pill `rounded-full` dengan gaya **borderless soft tint + titik indikator `6px`** (`text-[11px] font-medium`, tanpa border tebal dan tanpa ikon Lucide berulang di setiap baris tabel). `<Badge variant="destructive">` mengikuti gaya borderless soft tint kontras tinggi di Light & Dark Mode.
 | Status | Color | Label Indonesia |
 |---|---|---|
 | DRAFT | Slate / Abu-abu | Draft |
-| SUBMITTED | Biru | Menunggu Persetujuan |
+| SUBMITTED | Biru | Menunggu Persetujuan *(Bon Kas Kecil)* |
+| OPNAME_SUBMITTED | Biru | Menunggu Konfirmasi PIC *(Cash Opname via `getOpnameStatusKey()`)* |
+| CONFIRMED_PIC | Amber | Menunggu Persetujuan SS *(Cash Opname)* |
 | PENDING_SS | Amber | Menunggu Persetujuan |
 | APPROVED_SS | Amber | Siap Dicairkan |
-| APPROVED | Emerald | Disetujui |
-| VERIFIED_SS | Teal / Indigo | Terverifikasi Saksi |
+| APPROVED | Emerald | Disetujui Final |
+| VERIFIED_SS | Indigo | Menunggu Mengetahui SM |
 | DISBURSED | Indigo | Sudah Dicairkan |
 | SETTLED | Emerald (gelap) | Selesai Direkap |
 | SETTLEMENT_SUBMITTED | Amber | Menunggu Cair Pusat |
@@ -63,7 +68,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 
 ### Workspace Optimization & Vertical Space Ergonomics
 1. **Sidebar Ringkas**: Header sidebar hanya menampilkan logo `GC` + `G-COINS` (tanpa sub-teks nama toko dan tanpa kartu profil duplikat di footer sidebar).
-2. **Topbar Bersih & Zero Layout-Shift**: Breadcrumb terintegrasi di kiri topbar, dan kanan topbar hanya berisi lonceng notifikasi + menu avatar profil (tanpa pill nama toko). Kedua `<DropdownMenu>` topbar menggunakan `modal={false}` dipadukan dengan `scrollbar-gutter: stable` agar klik dropdown tidak menggeser konten halaman di Windows.
+2. **Topbar Bersih, Breadcrumbs & PageHeader Rata Kiri**: Breadcrumb terintegrasi di kiri topbar tanpa ikon `Home` redundan, dan kanan topbar hanya berisi lonceng notifikasi + menu avatar profil (tanpa pill nama toko). Kedua `<DropdownMenu>` topbar menggunakan `modal={false}` dipadukan dengan `scrollbar-gutter: stable` agar klik dropdown tidak menggeser konten halaman di Windows. `PageHeader` tampil tanpa garis `border-b` ganda dan tanpa ikon dekoratif di samping `h1`; bila ada `backHref`, tautan kembali diletakkan sebagai baris eyebrow di atas `h1` agar judul selalu rata kiri lurus dengan konten di bawahnya.
 3. **Desktop Collapsible Sidebar**: Toggle tunggal di kiri topbar (`Ctrl+B` / `Cmd+B`), menyimpan preferensi di `localStorage`.
 4. **Satu Sistem Navigasi Mobile (`< 1024px`)**: Tidak menggunakan tombol hamburger ganda di topbar. Navigasi mobile sepenuhnya dikelola oleh `MobileBottomNav` (`h-16 + env(safe-area-inset-bottom)`) dengan tab **"Menu"** (untuk `SAC`/`SS`/`SM`/`SYSTEM_ADMIN`) yang membuka **Bottom Sheet** berisi daftar menu lanjutan; pemohon (`SOA`/`ME`/`CS`/`BM`) memiliki 4 tab langsung (`Beranda`, `Bon Saya`, `Ajukan`, `Profil`).
 5. **Actionable-Only Navigation Badges (`navBadges`)**: Badge jumlah antrean hanya ditampilkan pada menu yang memerlukan tindakan segera peran yang login (`Daftar Bon` siap cair/wajib pengembalian, `Antrean Persetujuan`, `Penyelesaian Bon`, `Riwayat Rekap` menunggu cair pusat, `Sesi Aktif` opname, `Antrean Persetujuan` BRI) — tidak pada arsip atau menu Administrasi.
@@ -139,7 +144,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 
 ### 4.2. Dashboard (`/dashboard`)
 - **Banner Status Cash Opname Terbuka / Harian**:
-  - Mendeteksi sesi opname hari ini, dan bila belum ada sesi hari ini namun masih ada sesi terbuka (`DRAFT`, `SUBMITTED`, `VERIFIED_SS`) dari tanggal sebelumnya, menampilkan banner *"Sesi Cash Opname Masih Terbuka"* + tombol *"Lanjutkan Opname"* agar selalu sinkron dengan `/opname/active`.
+  - Mendeteksi sesi opname hari ini, dan bila belum ada sesi hari ini namun masih ada sesi terbuka (`DRAFT`, `SUBMITTED`, `CONFIRMED_PIC`, `VERIFIED_SS`) dari tanggal sebelumnya, menampilkan banner *"Sesi Cash Opname Masih Terbuka"* + tombol *"Lanjutkan Opname"* (`/opname/active?type=...`) agar selalu sinkron dengan `/opname/active`.
 - **4 Interactive Synchronized KPI Cards (Peran Operasional: SAC / SS / SM)**:
   1. **Sisa Plafon Kas Kecil**: `Plafon - Total Bon Gantung` + progress bar `% terpakai` + referensi cepat `Fisik brankas opname` bila ada sesi aktif.
   2. **Bon Kas Kecil Gantung**: Total bon gantung aktif (`belum direkap + menunggu cair pusat`, 100% sinkron dengan $K_{\text{bon}}$ Opname), rincian belum rekap vs cair pusat, jumlah `menunggu ACC`, dan jumlah `siap cair` (khusus SAC).
@@ -233,7 +238,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 
 - **Top Indicator: Daily Closing Switcher (`<DailyClosingSwitcher>`)**
   - 5 interactive cards showing daily status: `KAS_KECIL`, `KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, `GIFT_VOUCHER`.
-  - Badges: `NOT_STARTED` (abu-abu), `DRAFT` (biru), `SUBMITTED` (amber), `VERIFIED_SS` (indigo), `APPROVED` (hijau).
+  - Badges (via `getOpnameStatusKey()`): `NOT_STARTED` (abu-abu), `DRAFT` (abu-abu), `OPNAME_SUBMITTED` / *Menunggu Konfirmasi PIC* (biru), `CONFIRMED_PIC` / *Menunggu Persetujuan SS* (amber), `VERIFIED_SS` / *Menunggu Mengetahui SM* (indigo), `APPROVED` (hijau).
   - One-click navigation and instant creation for unstarted sessions.
 
 - **Section 1: Generic Count Grid (`<CountGrid>`)**
@@ -362,6 +367,7 @@ Seluruh modul operasional (`Voucher`, `Opname`, `BriFund`, `Users`, `AuditLogs`)
 2. **`QuickFilterTabs.tsx`**: Strip pill-tab horizontal yang dapat digulir untuk perpindahan cepat status/tipe transaksi.
 3. **`WorkflowStepper.tsx`**: Bar progres multi-tahap untuk Detail Bon, Detail Rekap KKCL, dan Sesi Aktif Opname (termasuk cabang status ditolak/refund).
 4. **`DataTableMobileList`**: Mendukung prop `breakpoint?: 'sm' | 'md' | 'lg'` (default `'md'`) agar tidak pernah ada layar kosong di rentang tablet `640px–767px`.
+5. **`Pagination.tsx` & Radix `<Select>`**: `SelectContent` mempertahankan default `avoidCollisions = true` dan `Pagination` memakai `<SelectContent side="top">` agar opsi `20 / 50 / 100` selalu membuka penuh ke atas di tepi bawah layar. Tombol nomor halaman aktif tidak memakai `disabled` (diganti `aria-current="page"`, `tabIndex={-1}`, `pointer-events-none`) agar warna Primary Indigo (`#6366F1`) tetap pekat penuh.
 
 ### Notification Bell
 - Bell icon in topbar with unread count badge (red circle, positioned cleanly at `-top-0.5 -right-0.5`)
@@ -378,7 +384,7 @@ Seluruh modul operasional (`Voucher`, `Opname`, `BriFund`, `Users`, `AuditLogs`)
 |---|---|---|
 | Mobile | < 768px (`< md`) | `MobileBottomNav` (fixed) + Bottom Sheet `"Menu"`, `ResponsiveFilterBar` 1 baris + Filter Sheet, stacked cards |
 | Tablet | 768px – 1023px (`md`–`< lg`) | `MobileBottomNav` + Bottom Sheet `"Menu"`, inline filter card, tabel/kartu adaptif via `breakpoint="lg"` |
-| Desktop | ≥ 1024px (`lg+`) | Collapsible sidebar Deep Corporate Indigo, inline filter card, full data tables, sticky Opname bar |
+| Desktop | ≥ 1024px (`lg+`) | Collapsible sidebar (Light Clean `#FFFFFF` / Dark Midnight `#0E1220`), inline filter card, full data tables, sticky Opname bar |
 | Wide | ≥ 1440px | Wider content area, full columnar matrix view |
 
 ## 7. Print Styles

@@ -49,8 +49,10 @@ export const STATUS_META: Record<string, StatusMeta> = {
     NOT_STARTED: { label: 'Belum Dibuka', tone: 'neutral' },
     DRAFT: { label: 'Draft', tone: 'neutral', icon: FileEdit },
     SUBMITTED: { label: 'Menunggu Persetujuan', tone: 'info', icon: Clock },
+    OPNAME_SUBMITTED: { label: 'Menunggu Konfirmasi PIC', tone: 'info', icon: Clock },
+    CONFIRMED_PIC: { label: 'Menunggu Persetujuan SS', tone: 'warning', icon: UserCheck },
     PENDING_SS: { label: 'Menunggu Persetujuan', tone: 'warning', icon: Clock },
-    VERIFIED_SS: { label: 'Terverifikasi Supervisor', tone: 'progress', icon: UserCheck },
+    VERIFIED_SS: { label: 'Menunggu Mengetahui SM', tone: 'progress', icon: UserCheck },
     APPROVED: { label: 'Disetujui Final', tone: 'success', icon: CheckCircle2 },
     APPROVED_SS: { label: 'Siap Dicairkan', tone: 'warning', icon: CheckCircle2 },
     DISBURSED: { label: 'Sudah Dicairkan', tone: 'progress', icon: Coins },
@@ -113,6 +115,11 @@ export function getBriCategoryLabel(category?: string | null, customName?: strin
 
 export function getSettlementStatusKey(status?: string | null): StatusType {
     return status === 'SUBMITTED' ? 'SETTLEMENT_SUBMITTED' : 'SETTLEMENT_SETTLED';
+}
+
+export function getOpnameStatusKey(status?: string | null): StatusType {
+    if (status === 'SUBMITTED') return 'OPNAME_SUBMITTED';
+    return status ?? 'NOT_STARTED';
 }
 
 export function getCategoryLabel(

@@ -22,23 +22,29 @@ import { formatMoney } from '@/lib/money';
 interface MobileApprovalCardProps {
     session: CashOpnameSession;
     role: 'SS' | 'SM' | 'SAC' | string;
+    canConfirmPic?: boolean;
+    canRejectPic?: boolean;
     canVerify?: boolean;
     canSignOff?: boolean;
     canRejectSs?: boolean;
     canRejectSm?: boolean;
+    onConfirmPic?: () => void;
     onVerify: () => void;
     onSignOff: (confirmUnderstanding: boolean, notes?: string) => void;
-    onOpenRejectDialog: (role: 'SS' | 'SM') => void;
+    onOpenRejectDialog: (role: 'PIC' | 'SS' | 'SM') => void;
     disabled?: boolean;
 }
 
 export function MobileApprovalCard({
     session,
     role,
+    canConfirmPic = false,
+    canRejectPic = false,
     canVerify = false,
     canSignOff = false,
     canRejectSs = false,
     canRejectSm = false,
+    onConfirmPic,
     onVerify,
     onSignOff,
     onOpenRejectDialog,
@@ -46,10 +52,13 @@ export function MobileApprovalCard({
 }: MobileApprovalCardProps) {
     const [confirmUnderstanding, setConfirmUnderstanding] = useState(false);
 
+    const isPicAction = role === 'SS' && canConfirmPic;
+    const isPicRejectOnly = role === 'SS' && !canConfirmPic && canRejectPic;
     const isSsAction = role === 'SS' && canVerify;
     const isSmAction = role === 'SM' && canSignOff;
+    const isSmRejectOnly = role === 'SM' && !canSignOff && canRejectSm;
 
-    if (!isSsAction && !isSmAction) {
+    if (!isPicAction && !isPicRejectOnly && !isSsAction && !isSmAction && !isSmRejectOnly) {
         return null;
     }
 
@@ -67,7 +76,15 @@ export function MobileApprovalCard({
                         <div className="flex items-center gap-1.5">
                             <ShieldCheck className="h-4 w-4 text-primary" />
                             <span className="text-xs font-bold text-foreground">
-                                {isSsAction ? 'Verifikasi Saksi (SS)' : 'Persetujuan Final (SM)'}
+                                {isPicAction
+                                    ? 'Konfirmasi Pemegang Kas (PIC)'
+                                    : isPicRejectOnly
+                                    ? 'Tinjauan Pemegang Kas (PIC)'
+                                    : isSsAction
+                                    ? 'Persetujuan Supervisor (SS)'
+                                    : isSmRejectOnly
+                                    ? 'Kontrol Darurat (SM)'
+                                    : 'Mengetahui Final (SM)'}
                             </span>
                         </div>
                         <StatusBadge status={isBalanced ? 'BALANCED' : isSurplus ? 'SURPLUS' : 'SHORTAGE'} />
@@ -133,16 +150,30 @@ export function MobileApprovalCard({
 
                     {/* Action Buttons: 1 Tap Approval & Reject */}
                     <div className="flex items-center gap-2 pt-1">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={disabled}
-                            onClick={() => onOpenRejectDialog(isSsAction ? 'SS' : 'SM')}
-                            className="flex-1 h-11 text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
-                        >
-                            <XCircle className="h-4 w-4 mr-1 text-destructive" /> Tolak
-                        </Button>
+                        {(canRejectPic || canRejectSs || canRejectSm) && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={disabled}
+                                onClick={() => onOpenRejectDialog(isPicAction || isPicRejectOnly ? 'PIC' : isSsAction ? 'SS' : 'SM')}
+                                className="flex-1 h-11 text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+                            >
+                                <XCircle className="h-4 w-4 mr-1 text-destructive" /> {isPicRejectOnly || isSmRejectOnly ? 'Tolak ke Draft' : 'Tolak'}
+                            </Button>
+                        )}
+
+                        {isPicAction && onConfirmPic && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={disabled}
+                                onClick={onConfirmPic}
+                                className="flex-2 h-11 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+                            >
+                                <CheckCircle2 className="h-4 w-4 mr-1" /> Konfirmasi PIC
+                            </Button>
+                        )}
 
                         {isSsAction && (
                             <Button
@@ -152,7 +183,7 @@ export function MobileApprovalCard({
                                 onClick={onVerify}
                                 className="flex-2 h-11 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
                             >
-                                <CheckCircle2 className="h-4 w-4 mr-1" /> Verifikasi Fisik (SS)
+                                <CheckCircle2 className="h-4 w-4 mr-1" /> Setujui Opname (SS)
                             </Button>
                         )}
 
@@ -164,7 +195,7 @@ export function MobileApprovalCard({
                                 onClick={() => onSignOff(confirmUnderstanding)}
                                 className="flex-2 h-11 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-50"
                             >
-                                <ShieldCheck className="h-4 w-4 mr-1" /> Sign-Off Final (SM)
+                                <ShieldCheck className="h-4 w-4 mr-1" /> Mengetahui &amp; Kunci (SM)
                             </Button>
                         )}
                     </div>

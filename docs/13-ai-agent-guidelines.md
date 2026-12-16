@@ -7,10 +7,11 @@
 Before writing any code, the AI agent MUST:
 
 1. **Read the relevant `/docs` file** for the module being worked on
-2. **Check `05-business-rules.md`** — all 14 business rules are non-negotiable
-3. **Check `07-database-design.md`** — ensure schema consistency
-4. **Check existing Action classes** — avoid duplicating logic
-5. **Run `php artisan test`** after every meaningful change
+2. **Check `DESIGN.md`** before any UI, component, or CSS change
+3. **Check `05-business-rules.md`** — all 14 business rules are non-negotiable
+4. **Check `07-database-design.md`** — ensure schema consistency
+5. **Check existing Action classes** — avoid duplicating logic
+6. **Run `php artisan test`** after every meaningful change
 
 ## 2. Code Conventions
 
@@ -78,6 +79,11 @@ Before writing any code, the AI agent MUST:
 - **DO** synchronize Dashboard metrics directly with domain services (`BriBalanceService`, live $K_{\text{bon}}$ including pending HO reimbursement, open opname sessions)
 - **DO** restrict `pendingBankFee` and `clears_sub_ledger_id` strictly to `SAC`
 - **DO** use role tier constants for requester checks (`User::REQUESTER_ROLES` / `$user->isRequesterRole()` in PHP, `REQUESTER_ROLES` / `isRequesterRole()` in TypeScript)
+- **DO** follow `/DESIGN.md`: self-host all fonts via `laravel-vite-plugin/fonts` (`General Sans`, `DM Sans`, `JetBrains Mono`) with the global `@theme` weight ceiling at `600`, use `<NoticeBanner />` (`bg-card` + inner `w-[3px]` accent bar) for operational banners, and borderless soft-tint dot pills for `StatusBadge` / `<Badge variant="destructive">`
+- **DO** keep `avoidCollisions = true` default on Radix `<SelectContent>` (`side="top"` in `Pagination`) and use `aria-current="page"` + `pointer-events-none` (never `disabled`) for active `Pagination` buttons
+- **DO** drop SQLite partial unique indexes (`DROP INDEX IF EXISTS uq_active_opname_session`) **before** `Schema::table()` operations that rebuild a table (e.g., adding foreign keys) and recreate them with their `WHERE` clause **after** `Schema::table()` (in both `up()` and `down()`)
+- **DO** write `YYMM-XX` `voucher_number` cells to PhpSpreadsheet (`VoucherRecapExport`, `BacoExport`) using `setCellValueExplicit(..., DataType::TYPE_STRING)` so Excel never coerces them into dates
+- **DO** enforce 4-stage BACO Strict SoD (`cash_holder_id !== verified_by_ss_id`), keep SM emergency escape-hatch rejection (`reject-sm`) available on `SUBMITTED`/`CONFIRMED_PIC`/`VERIFIED_SS`, render Opname status badges via `getOpnameStatusKey()`, and include `?type={opname_type}` on `/opname/active` links
 
 ### ❌ DON'T
 
@@ -97,6 +103,10 @@ Before writing any code, the AI agent MUST:
 - **DON'T** pair a top-left mobile hamburger drawer with `MobileBottomNav` — mobile uses `MobileBottomNav` + Bottom Sheet `"Menu"` only
 - **DON'T** use `overflow-x: hidden` on root wrappers (breaks `position: sticky`) — use `overflow-x: clip`
 - **DON'T** add redundant parenthetical hints on labels (`(6 Digit)`, `(Role)`, `(RBAC)`, `(Default: 123456)`) or decorative AI-slop footers/badges
+- **DON'T** build pastel-on-pastel alert boxes, decorative gradients, `blur-3xl` glow orbs, static card/button/input shadows, or preachy permanent info banners without a contextual trigger
+- **DON'T** add a `border-b` divider or decorative `h1` icon on `PageHeader`, add a redundant `Home` icon on `Breadcrumbs`, or apply `font-mono` to Indonesian sentences (reserve `font-mono` for document codes and money figures)
+- **DON'T** overwrite the shared `SUBMITTED` entry in `STATUS_META` (`StatusBadge.tsx`) for Opname-specific labels — use `getOpnameStatusKey()` (`OPNAME_SUBMITTED`) so Voucher `SUBMITTED` badges stay unaffected
+- **DON'T** let a designated Cash Holder / PIC (`cash_holder_id`) approve or reject Stage 3 (`CONFIRMED_PIC`) of their own opname session, and **DON'T** mutate legacy `/KKCL/` voucher numbers when generating new `YYMM-XX` vouchers
 
 ## 4. Multi-Tenancy Reminder
 
@@ -145,10 +155,12 @@ app/Policies/{ModelName}Policy.php           ← Authorization
 app/Scopes/StoreScope.php                    ← Multi-tenancy
 app/Exports/{Name}Export.php                 ← Excel exports
 
+DESIGN.md                                    ← Visual design system (Genesis × G-COINS)
+resources/fonts/                             ← Self-hosted display fonts (General Sans WOFF2)
 resources/js/pages/{Domain}/{PageName}.tsx   ← Inertia pages
 resources/js/components/ui/                  ← shadcn components
 resources/js/components/domain/{domain}/     ← Domain-specific components
-resources/js/components/shared/              ← Shared components
+resources/js/components/shared/              ← Shared components (DataTable, NoticeBanner, PageHeader, Pagination, StatusBadge)
 resources/js/lib/money.ts                    ← Money formatting
 resources/js/types/                          ← TypeScript types
 

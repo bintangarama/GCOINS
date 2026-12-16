@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
@@ -228,10 +229,21 @@ test('reset PIN flash message does not echo plain PIN', function () {
 });
 
 test('upload signed BA scan cannot overwrite existing scan on approved session', function () {
+    $picSsUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SSPIC1',
+        'name' => 'PIC Pemegang Kas',
+        'role' => 'SS',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $picSsUser->syncRoles(['SS']);
+
     $session = app(OpenSessionAction::class)->execute($this->sacUser);
-    app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    app(VerifySessionAction::class)->execute($session, $this->ssUser);
-    app(SignOffSessionAction::class)->execute($session, ['confirm_understanding' => true], $this->smUser);
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $picSsUser);
+    $verified = app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
+    app(SignOffSessionAction::class)->execute($verified, ['confirm_understanding' => true], $this->smUser);
 
     $file1 = UploadedFile::fake()->create('signed-ba-scan-1.pdf', 500, 'application/pdf');
 

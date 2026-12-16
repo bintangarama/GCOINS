@@ -45,38 +45,33 @@ class DocumentNumberGenerator
 
     /**
      * Generate next voucher number for a store.
-     * Format: {SEQ}/{TYPE_CODE}/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}
-     * Example: 001/KKCL/10435/IX/2026
+     * Format: {YYMM}-{SEQ}
+     * Example: 2612-01
      */
-    public function generateVoucherNumber(Store $store, ?CarbonInterface $date = null, string $typeCode = 'KKCL'): string
+    public function generateVoucherNumber(Store $store, ?CarbonInterface $date = null): string
     {
         $date = $date ?? now();
-        $month = $date->month;
-        $year = $date->year;
-        $romanMonth = self::toRomanMonth($month);
-        $storeCode = $store->code;
+        $prefix = $date->format('ym').'-';
 
-        $prefixPattern = "/{$typeCode}/{$storeCode}/{$romanMonth}/{$year}";
-
-        return DB::transaction(function () use ($store, $prefixPattern) {
-            // Find highest sequence for this store and month/year (even including soft deleted)
+        return DB::transaction(function () use ($store, $prefix) {
+            // Find highest sequence for this store and YYMM (including soft-deleted drafts)
             $latestVoucher = PettyCashVoucher::withoutGlobalScopes()
                 ->withTrashed()
                 ->where('store_id', $store->id)
-                ->where('voucher_number', 'like', "%{$prefixPattern}")
-                ->orderByRaw('CAST(SUBSTR(voucher_number, 1, INSTR(voucher_number, "/") - 1) AS INTEGER) DESC')
+                ->where('voucher_number', 'like', "{$prefix}%")
+                ->orderByRaw("CAST(SUBSTR(voucher_number, INSTR(voucher_number, '-') + 1) AS INTEGER) DESC")
                 ->first();
 
             $nextSeq = 1;
             if ($latestVoucher) {
-                $parts = explode('/', $latestVoucher->voucher_number);
-                $currentSeq = (int) ($parts[0] ?? 0);
+                $parts = explode('-', $latestVoucher->voucher_number, 2);
+                $currentSeq = (int) ($parts[1] ?? 0);
                 $nextSeq = $currentSeq + 1;
             }
 
-            $seqPadded = str_pad((string) $nextSeq, 3, '0', STR_PAD_LEFT);
+            $seqPadded = str_pad((string) $nextSeq, 2, '0', STR_PAD_LEFT);
 
-            return "{$seqPadded}{$prefixPattern}";
+            return "{$prefix}{$seqPadded}";
         });
     }
 

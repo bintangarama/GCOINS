@@ -18,6 +18,8 @@ class CashOpnameSession extends Model
 
     public const STATUS_SUBMITTED = 'SUBMITTED';
 
+    public const STATUS_CONFIRMED_PIC = 'CONFIRMED_PIC';
+
     public const STATUS_VERIFIED_SS = 'VERIFIED_SS';
 
     public const STATUS_APPROVED = 'APPROVED';
@@ -87,6 +89,8 @@ class CashOpnameSession extends Model
         'current_variance_cents',
         'variance_status',
         'created_by_id',
+        'cash_holder_id',
+        'confirmed_pic_at',
         'verified_by_ss_id',
         'approved_by_sm_id',
         'verified_ss_at',
@@ -112,6 +116,7 @@ class CashOpnameSession extends Model
             'cumulative_resolved_cents' => 'integer',
             'outstanding_variance_cents' => 'integer',
             'current_variance_cents' => 'integer',
+            'confirmed_pic_at' => 'datetime',
             'verified_ss_at' => 'datetime',
             'approved_sm_at' => 'datetime',
         ];
@@ -125,6 +130,11 @@ class CashOpnameSession extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    public function cashHolder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cash_holder_id');
     }
 
     public function verifiedBySs(): BelongsTo

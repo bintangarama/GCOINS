@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { OpnameType, OpnameStatus } from '@/types/opname';
 import { formatMoney } from '@/lib/money';
-import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameStatusKey } from '@/components/shared/StatusBadge';
 import { cn } from '@/lib/utils';
 
 export interface TypeSummary {
@@ -151,7 +151,7 @@ export function DailyClosingSwitcher({
                                     <Icon className="size-4" />
                                 </div>
                                 <div>
-                                    <StatusBadge status={summary.status} showIcon={false} />
+                                    <StatusBadge status={getOpnameStatusKey(summary.status)} showIcon={false} />
                                 </div>
                             </div>
 

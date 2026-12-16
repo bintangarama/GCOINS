@@ -112,12 +112,18 @@ DRAFT ⇄ SUBMITTED → APPROVED_SS → DISBURSED → SETTLED
 
 Any transition not shown above must be **rejected** with error `VOUCHER_INVALID_STATE`.
 
-### Opname Session State Machine
+### Opname Session State Machine (4-Stage BACO Sign-Off)
 ```
-DRAFT → SUBMITTED → VERIFIED_SS → APPROVED
-                   ↘ DRAFT (reject by SS)
-                                  ↘ DRAFT (reject by SM)
+DRAFT → SUBMITTED → CONFIRMED_PIC → VERIFIED_SS → APPROVED
+                   ↘ DRAFT (reject by PIC SS)
+                                   ↘ DRAFT (reject by other SS)
+                                                 ↘ DRAFT (reject by SM)
 ```
+
+- **Pemegang Kas / PIC (`cash_holder_id`)**: Dipilih per sesi oleh `SAC` (wajib user aktif ber-role `SS` pada toko yang sama) sebelum pengajuan (`DRAFT → SUBMITTED`).
+- **Pemisahan Tugas Ketat (PIC ≠ SS Penyetuju)**: Hanya PIC (`cash_holder_id`) yang boleh mengonfirmasi tahap 2 (`SUBMITTED → CONFIRMED_PIC`), dan tahap 3 (`CONFIRMED_PIC → VERIFIED_SS`) **wajib** disetujui oleh Supervisor (`SS`) **lain** (`actor.id != session.cash_holder_id`).
+- **4 Kolom Tanda Tangan BACO**: `1. Dibuat Oleh (SAC)`, `2. Pemegang Kas (PIC / SS)`, `3. Disetujui (SS)`, `4. Mengetahui (SM)`.
+- **Jalur Darurat Anti-Deadlock (SM Escape Hatch)**: `SM` berwenang menolak (`reject-sm`) sesi pada status `SUBMITTED`, `CONFIRMED_PIC`, maupun `VERIFIED_SS` kembali ke `DRAFT` (me-reset `confirmed_pic_at` dan persetujuan SS) apabila PIC/SS yang ditunjuk berhalangan atau dinonaktifkan.
 
 ### BRI Fund Posting State Machine
 ```
@@ -151,7 +157,7 @@ No financial state change may occur without an audit log entry.
 
 ## Rule 12: Document Number Uniqueness
 
-- Voucher numbers: `{SEQ}/{TYPE_CODE}/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
+- Voucher numbers: `{YYMM}-{SEQ}` (e.g., `2612-01`, minimum 2-digit sequence expanding naturally to 3+ digits after `99`), scoped uniquely per store (`UNIQUE(store_id, voucher_number)`). Historical vouchers created prior to this format retain `{SEQ}/{TYPE_CODE}/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`.
 - Opname session numbers: `{SEQ}/{TYPE_CODE}/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
 - Sequential counter resets per month per store per type
 - UNIQUE constraint in database prevents duplicates
@@ -241,7 +247,7 @@ Fitur aksi massal (*bulk actions*) diatur secara ketat berdasarkan risiko finans
 2. **OPERASI YANG DILARANG KERAS SECARA MASSAL (*Strict Non-Bulk Financial Invariants*)**:
    - **DILARANG Massal pada Sesi Cash Opname (`/opname`)**:
      - *Dasar Hukum*: Rule 2 (Formula 3-Kantong), Rule 3 (Carry-Forward Chain), dan Rule 4 (Immutable Snapshot).
-     - *Alasan*: Setiap sesi fisik wajib dihitung, diverifikasi saksi (SS), dan ditandatangani SM di hadapan fisik uang brankas secara individual. Tidak boleh ada "persetujuan opname massal".
+     - *Alasan*: Setiap sesi fisik wajib dihitung SAC, dikonfirmasi Pemegang Kas (PIC — SS), disetujui Supervisor (SS lain), dan ditandatangani Mengetahui oleh SM secara individual. Tidak boleh ada "persetujuan opname massal".
    - **DILARANG Massal pada Pengeluaran Bank BRI (`/bri-funds/pending`)**:
      - *Dasar Hukum*: Rule 6 (Tiered Dual Control) dan Rule 7 (Zero-Deficit Guard).
      - *Alasan*: Setiap pengeluaran bank wajib diverifikasi terhadap ketersediaan saldo berjalan sub-ledger mitra/kegiatan secara independen saat transaksi disetujui guna mencegah defisit saldo sub-ledger.

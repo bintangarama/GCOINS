@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\RejectSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
 use App\Actions\Opname\UpdateBriSubledgerAction;
+use App\Actions\Opname\UpdateCashHolderAction;
 use App\Actions\Opname\UpdateDenominationsAction;
 use App\Actions\Opname\UploadSignedBaScanAction;
 use App\Actions\Opname\VerifySessionAction;
@@ -16,13 +18,16 @@ use App\Actions\Resolution\RejectResolutionAction;
 use App\Exports\BacoExport;
 use App\Http\Requests\Opname\RejectOpnameRequest;
 use App\Http\Requests\Opname\SignOffOpnameRequest;
+use App\Http\Requests\Opname\SubmitOpnameRequest;
 use App\Http\Requests\Opname\UpdateBriSubledgerRequest;
+use App\Http\Requests\Opname\UpdateCashHolderRequest;
 use App\Http\Requests\Opname\UpdateDenominationsRequest;
 use App\Http\Requests\Opname\UploadSignedBaRequest;
 use App\Models\AuditLog;
 use App\Models\CashOpnameSession;
 use App\Models\OpnameReferenceLine;
 use App\Models\PettyCashVoucher;
+use App\Models\User;
 use App\Models\VarianceResolution;
 use App\Services\BriBalanceService;
 use App\Services\Opname\OpnameReconcilerFactory;
@@ -50,6 +55,7 @@ class OpnameController extends Controller
 
         $query = CashOpnameSession::with([
             'createdBy:id,name,nik,role',
+            'cashHolder:id,name,nik,role',
             'verifiedBySs:id,name,nik,role',
             'approvedBySm:id,name,nik,role',
         ])
@@ -105,6 +111,7 @@ class OpnameController extends Controller
             'approved_count' => CashOpnameSession::where('status', CashOpnameSession::STATUS_APPROVED)->count(),
             'pending_review' => CashOpnameSession::whereIn('status', [
                 CashOpnameSession::STATUS_SUBMITTED,
+                CashOpnameSession::STATUS_CONFIRMED_PIC,
                 CashOpnameSession::STATUS_VERIFIED_SS,
             ])->count(),
             'draft_count' => CashOpnameSession::where('status', CashOpnameSession::STATUS_DRAFT)->count(),
@@ -151,10 +158,16 @@ class OpnameController extends Controller
         ];
         $briEntities = [];
         $dailySummaries = [];
+        $ssUsers = [];
 
         if ($storeId) {
             $briCategoryBalances = $this->briBalanceService->getAllCategoryBalances($storeId);
             $briEntities = $this->briBalanceService->getEntitiesWithBalances($storeId);
+            $ssUsers = User::where('store_id', $storeId)
+                ->where('role', 'SS')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'nik', 'role']);
 
             // Fetch daily status summaries for all 5 opname types
             foreach (CashOpnameSession::TYPES as $type) {
@@ -163,6 +176,7 @@ class OpnameController extends Controller
                     ->whereIn('status', [
                         CashOpnameSession::STATUS_DRAFT,
                         CashOpnameSession::STATUS_SUBMITTED,
+                        CashOpnameSession::STATUS_CONFIRMED_PIC,
                         CashOpnameSession::STATUS_VERIFIED_SS,
                     ])
                     ->latest()
@@ -193,6 +207,7 @@ class OpnameController extends Controller
                 ->whereIn('status', [
                     CashOpnameSession::STATUS_DRAFT,
                     CashOpnameSession::STATUS_SUBMITTED,
+                    CashOpnameSession::STATUS_CONFIRMED_PIC,
                     CashOpnameSession::STATUS_VERIFIED_SS,
                 ])
                 ->latest()
@@ -225,6 +240,7 @@ class OpnameController extends Controller
                     'subLedger.clearedByVoucher:id,voucher_number,amount_cents,status',
                     'referenceLines',
                     'createdBy',
+                    'cashHolder',
                     'verifiedBySs',
                     'approvedBySm',
                     'varianceResolutions.createdBy:id,name,nik,role',
@@ -249,9 +265,13 @@ class OpnameController extends Controller
             'disbursedVouchers' => $disbursedVouchers,
             'briCategoryBalances' => $briCategoryBalances,
             'briEntities' => $briEntities,
+            'ssUsers' => $ssUsers,
             'canManage' => $user->role === 'SAC' && ($session ? $session->status === CashOpnameSession::STATUS_DRAFT : true),
             'permissions' => [
+                'canUpdateCashHolder' => $session ? $user->can('updateCashHolder', $session) : false,
                 'canSubmit' => $session ? $user->can('submit', $session) : false,
+                'canConfirmPic' => $session ? $user->can('confirmPic', $session) : false,
+                'canRejectPic' => $session ? $user->can('rejectPic', $session) : false,
                 'canVerify' => $session ? $user->can('verify', $session) : false,
                 'canRejectSs' => $session ? $user->can('rejectSs', $session) : false,
                 'canSignOff' => $session ? $user->can('signOff', $session) : false,
@@ -413,22 +433,77 @@ class OpnameController extends Controller
     }
 
     /**
-     * Submit session to SS for witness verification.
+     * Assign or update the designated Cash Holder / PIC (SS) during DRAFT.
+     */
+    public function updateCashHolder(
+        UpdateCashHolderRequest $request,
+        CashOpnameSession $session,
+        UpdateCashHolderAction $action
+    ): RedirectResponse {
+        Gate::authorize('updateCashHolder', $session);
+
+        $action->execute(
+            $session,
+            $request->validated('cash_holder_id'),
+            $request->user(),
+            $request->ip()
+        );
+
+        return redirect()->back()->with('success', 'Pemegang Kas (PIC) berhasil diperbarui.');
+    }
+
+    /**
+     * Submit session to designated Cash Holder / PIC (SS) for Stage 2 confirmation.
      */
     public function submit(
-        Request $request,
+        SubmitOpnameRequest $request,
         CashOpnameSession $session,
         SubmitSessionAction $action
     ): RedirectResponse {
         Gate::authorize('submit', $session);
 
-        $action->execute($session, $request->user(), $request->ip());
+        $action->execute(
+            $session,
+            $request->user(),
+            $request->ip(),
+            $request->validated('cash_holder_id')
+        );
 
-        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil diajukan untuk verifikasi saksi.");
+        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil diajukan ke Pemegang Kas (PIC).");
     }
 
     /**
-     * Witness verification by SS.
+     * Stage 2: Confirmation by designated Cash Holder / PIC (SS).
+     */
+    public function confirmPic(
+        Request $request,
+        CashOpnameSession $session,
+        ConfirmPicSessionAction $action
+    ): RedirectResponse {
+        Gate::authorize('confirmPic', $session);
+
+        $action->execute($session, $request->user(), $request->ip());
+
+        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil dikonfirmasi oleh Pemegang Kas (PIC) dan diteruskan ke Supervisor (SS) lain.");
+    }
+
+    /**
+     * Stage 2: Rejection by designated Cash Holder / PIC (SS) back to DRAFT.
+     */
+    public function rejectPic(
+        RejectOpnameRequest $request,
+        CashOpnameSession $session,
+        RejectSessionAction $action
+    ): RedirectResponse {
+        Gate::authorize('rejectPic', $session);
+
+        $action->execute($session, $request->validated(), $request->user(), $request->ip());
+
+        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil ditolak kembali ke status DRAFT.");
+    }
+
+    /**
+     * Stage 3: Approval by another SS (different from Cash Holder / PIC).
      */
     public function verify(
         Request $request,
@@ -439,7 +514,7 @@ class OpnameController extends Controller
 
         $action->execute($session, $request->user(), $request->ip());
 
-        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil diverifikasi sebagai saksi fisik brankas.");
+        return redirect()->back()->with('success', "Sesi Cash Opname {$session->opname_number} berhasil disetujui oleh Supervisor (SS) dan diteruskan ke Store Manager.");
     }
 
     /**
@@ -504,6 +579,7 @@ class OpnameController extends Controller
             'subLedger.customAllocations',
             'subLedger.clearedByVoucher:id,voucher_number,amount_cents,status',
             'createdBy:id,name,nik,role',
+            'cashHolder:id,name,nik,role',
             'verifiedBySs:id,name,nik,role',
             'approvedBySm:id,name,nik,role',
             'varianceResolutions.createdBy:id,name,nik,role',
@@ -539,6 +615,8 @@ class OpnameController extends Controller
             'briEntities' => $this->briBalanceService->getEntitiesWithBalances($session->store_id),
             'permissions' => [
                 'canSubmit' => $user->can('submit', $session),
+                'canConfirmPic' => $user->can('confirmPic', $session),
+                'canRejectPic' => $user->can('rejectPic', $session),
                 'canVerify' => $user->can('verify', $session),
                 'canRejectSs' => $user->can('rejectSs', $session),
                 'canSignOff' => $user->can('signOff', $session),
@@ -581,6 +659,7 @@ class OpnameController extends Controller
             'subLedger.customAllocations',
             'subLedger.clearedByVoucher:id,voucher_number,amount_cents,status',
             'createdBy:id,name,nik,role',
+            'cashHolder:id,name,nik,role',
             'verifiedBySs:id,name,nik,role',
             'approvedBySm:id,name,nik,role',
             'varianceResolutions.createdBy:id,name,nik,role',

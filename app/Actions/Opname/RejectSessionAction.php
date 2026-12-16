@@ -41,10 +41,30 @@ class RejectSessionAction
             throw new InvalidArgumentException('Alasan penolakan wajib disertakan.');
         }
 
-        // Validate actor & state transition
+        // Validate actor & state transition across all 3 review stages
+        // SM is also allowed as an emergency escape hatch on SUBMITTED / CONFIRMED_PIC
+        // to prevent deadlocks if a designated PIC or SS is deactivated/absent.
         if ($session->status === CashOpnameSession::STATUS_SUBMITTED) {
-            if ($actor->role !== 'SS' || $actor->store_id !== $session->store_id) {
-                throw new AuthorizationException('Hanya Sales Superintendent (SS) yang dapat menolak sesi pada tahap verifikasi saksi.');
+            $isStoreSm = $actor->role === 'SM' && $actor->store_id === $session->store_id;
+            $isDesignatedPic = $actor->role === 'SS'
+                && $actor->store_id === $session->store_id
+                && ($session->cash_holder_id === null || $actor->id === $session->cash_holder_id);
+
+            if (! $isStoreSm && ! $isDesignatedPic) {
+                throw new AuthorizationException('Hanya Pemegang Kas (PIC — SS) yang ditunjuk atau Store Manager (SM) yang dapat menolak sesi pada tahap konfirmasi PIC.');
+            }
+        } elseif ($session->status === CashOpnameSession::STATUS_CONFIRMED_PIC) {
+            $isStoreSm = $actor->role === 'SM' && $actor->store_id === $session->store_id;
+            $isOtherStoreSs = $actor->role === 'SS'
+                && $actor->store_id === $session->store_id
+                && ($session->cash_holder_id === null || $actor->id !== $session->cash_holder_id);
+
+            if (! $isStoreSm && ! $isOtherStoreSs) {
+                if ($actor->role === 'SS' && $actor->store_id === $session->store_id && $actor->id === $session->cash_holder_id) {
+                    throw new AuthorizationException('Pemegang Kas (PIC) tidak dapat memproses sesi pada tahap persetujuan Supervisor (SS) lain.');
+                }
+
+                throw new AuthorizationException('Hanya Supervisor (SS) lain atau Store Manager (SM) yang dapat menolak sesi pada tahap persetujuan Supervisor.');
             }
         } elseif ($session->status === CashOpnameSession::STATUS_VERIFIED_SS) {
             if ($actor->role !== 'SM' || $actor->store_id !== $session->store_id) {
@@ -59,10 +79,11 @@ class RejectSessionAction
 
             $updateData = [
                 'status' => CashOpnameSession::STATUS_DRAFT,
+                'confirmed_pic_at' => null,
                 'notes' => "Ditolak oleh {$actor->name} ({$actor->role}): {$reason}",
             ];
 
-            // If rejected by SM, clear SS verification so SS re-witnesses next time
+            // If rejected by SM, also clear SS approval so both PIC and SS re-confirm next time
             if ($actor->role === 'SM') {
                 $updateData['verified_by_ss_id'] = null;
                 $updateData['verified_ss_at'] = null;
@@ -97,6 +118,7 @@ class RejectSessionAction
                 'itemCounts.itemDefinition',
                 'subLedger.customAllocations',
                 'createdBy',
+                'cashHolder',
             ]);
         });
     }

@@ -65,9 +65,9 @@
 | T-IMP-01 | Dynamic category validation on voucher Excel import | Feature |
 | T-EXP-01 | Voucher recap export includes Column M: No. Rekap (KKCL) | Feature |
 | T-EXP-02 | Settlement matrix export with native Excel SUM formulas | Feature |
-| T-STM-06 | Opname: DRAFT → SUBMITTED → VERIFIED_SS → APPROVED | Feature |
-| T-STM-07 | Opname: SS reject → back to DRAFT with reason | Feature |
-| T-STM-08 | Opname: SM reject → back to DRAFT with reason | Feature |
+| T-STM-06 | Opname 4-stage: DRAFT → SUBMITTED → CONFIRMED_PIC → VERIFIED_SS → APPROVED (+ Strict PIC≠SS SoD) | Feature |
+| T-STM-07 | Opname: PIC & SS reject → back to DRAFT with reason (resets `confirmed_pic_at`) | Feature |
+| T-STM-08 | Opname: SM reject (including emergency escape hatch on `SUBMITTED`/`CONFIRMED_PIC`) → back to DRAFT | Feature |
 | T-STM-09 | BRI: INFLOW immediately APPROVED | Feature |
 | T-STM-10 | BRI: OUTFLOW immediately APPROVED under SAC operational control (Legacy: PENDING_SS → APPROVED) | Feature |
 | T-RES-02 | Variance resolution: Store resolution (REPLACED / WRITE_OFF / FOUND) | Feature |

@@ -138,6 +138,7 @@ class DashboardController extends Controller
             $activeSession = $todaySession ?? CashOpnameSession::whereIn('status', [
                 CashOpnameSession::STATUS_DRAFT,
                 CashOpnameSession::STATUS_SUBMITTED,
+                CashOpnameSession::STATUS_CONFIRMED_PIC,
                 CashOpnameSession::STATUS_VERIFIED_SS,
             ])
                 ->latest('created_at')

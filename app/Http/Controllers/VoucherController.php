@@ -123,7 +123,12 @@ class VoucherController extends Controller
             'created_at' => 'created_at',
         ];
 
-        if (array_key_exists($sort, $allowedSorts)) {
+        if ($sort === 'voucher_number') {
+            $query->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN 1 ELSE 0 END {$direction}")
+                ->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN SUBSTR(voucher_number, 1, 4) ELSE '' END {$direction}")
+                ->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN CAST(SUBSTR(voucher_number, 6) AS INTEGER) ELSE 0 END {$direction}")
+                ->orderBy('voucher_number', $direction);
+        } elseif (array_key_exists($sort, $allowedSorts)) {
             $query->orderBy($allowedSorts[$sort], $direction);
         } else {
             $query->latest('created_at');
@@ -619,7 +624,12 @@ class VoucherController extends Controller
             'created_at' => 'created_at',
         ];
 
-        if (array_key_exists($sort, $allowedSorts)) {
+        if ($sort === 'voucher_number') {
+            $query->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN 1 ELSE 0 END {$direction}")
+                ->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN SUBSTR(voucher_number, 1, 4) ELSE '' END {$direction}")
+                ->orderByRaw("CASE WHEN INSTR(voucher_number, '-') = 5 THEN CAST(SUBSTR(voucher_number, 6) AS INTEGER) ELSE 0 END {$direction}")
+                ->orderBy('voucher_number', $direction);
+        } elseif (array_key_exists($sort, $allowedSorts)) {
             $query->orderBy($allowedSorts[$sort], $direction);
         } else {
             $query->latest('created_at');

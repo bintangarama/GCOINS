@@ -94,7 +94,7 @@
 | `store_id` | VARCHAR(32) | NO | — | FK → `stores.id` |
 | `opname_number` | VARCHAR(50) | NO | — | `001/KKCL/10435/IX/2026`. UNIQUE. |
 | `opname_type` | VARCHAR(20) | NO | `KAS_KECIL` | `KAS_KECIL`, `KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, `GIFT_VOUCHER` |
-| `status` | VARCHAR(20) | NO | `DRAFT` | `DRAFT`, `SUBMITTED`, `VERIFIED_SS`, `APPROVED`, `REJECTED` |
+| `status` | VARCHAR(20) | NO | `DRAFT` | `DRAFT`, `SUBMITTED`, `CONFIRMED_PIC`, `VERIFIED_SS`, `APPROVED`, `REJECTED` |
 | `date` | DATE | NO | TODAY() | Opname date |
 | `imprest_fund_cents` | INTEGER | NO | 500000000 | Plafon / Target baseline at session creation |
 | `previous_variance_cents` | INTEGER | NO | 0 | V_prev from last approved session |
@@ -108,9 +108,11 @@
 | `cumulative_resolved_cents` | INTEGER | NO | 0 | Sum of approved variance resolutions |
 | `outstanding_variance_cents` | INTEGER | NO | 0 | Raw_Discrepancy + Cumulative_Resolved |
 | `variance_status` | VARCHAR(10) | NO | `BALANCED` | `BALANCED`, `SURPLUS`, `SHORTAGE` |
-| `created_by_id` | VARCHAR(32) | NO | — | FK → `users.id` (SAC) |
-| `verified_by_ss_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SS) |
-| `approved_by_sm_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SM) |
+| `created_by_id` | VARCHAR(32) | NO | — | FK → `users.id` (SAC — Dibuat Oleh) |
+| `cash_holder_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SS — Pemegang Kas / PIC, SET NULL on delete) |
+| `confirmed_pic_at` | DATETIME | YES | NULL | PIC (SS) confirmation timestamp |
+| `verified_by_ss_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SS lain — Disetujui, `!= cash_holder_id`) |
+| `approved_by_sm_id` | VARCHAR(32) | YES | NULL | FK → `users.id` (SM — Mengetahui) |
 | `verified_ss_at` | DATETIME | YES | NULL | SS verification timestamp |
 | `approved_sm_at` | DATETIME | YES | NULL | SM sign-off timestamp (triggers lock) |
 | `generated_excel_url` | VARCHAR(255) | YES | NULL | Path to generated .xlsx |
@@ -124,7 +126,7 @@
 - UNIQUE(`opname_number`)
 - INDEX(`store_id`, `opname_type`, `status`)
 - INDEX(`store_id`, `opname_type`, `status`, `approved_sm_at`)
-- Partial UNIQUE Index (SQLite/DB): `uq_active_opname_session` ON `cash_opname_sessions (store_id, opname_type)` WHERE `status IN ('DRAFT', 'SUBMITTED', 'VERIFIED_SS')`
+- Partial UNIQUE Index (SQLite/DB): `uq_active_opname_session` ON `cash_opname_sessions (store_id, opname_type)` WHERE `status IN ('DRAFT', 'SUBMITTED', 'CONFIRMED_PIC', 'VERIFIED_SS')`
 
 ---
 
@@ -310,7 +312,7 @@ Document header for petty cash reimbursement recaps (KKCL) aggregating disbursed
 | `id` | VARCHAR(32) | NO | CUID | PK |
 | `store_id` | VARCHAR(32) | NO | — | FK → `stores.id` |
 | `settlement_id` | VARCHAR(32) | YES | NULL | FK → `petty_cash_settlements.id` (NULL when disbursed/unsettled) |
-| `voucher_number` | VARCHAR(50) | NO | — | `024/KKCL/10435/IX/2026`. UNIQUE. |
+| `voucher_number` | VARCHAR(50) | NO | — | `2612-01` (`{YYMM}-{SEQ}`, legacy: `024/KKCL/10435/IX/2026`). UNIQUE per store. |
 | `requester_id` | VARCHAR(32) | NO | — | FK → `users.id` |
 | `amount_cents` | INTEGER | NO | — | > 0, ≤ imprest fund |
 | `receipt_date` | DATE | YES | NULL | Actual purchase date on physical receipt/bon (defaults to today) |
@@ -331,7 +333,7 @@ Document header for petty cash reimbursement recaps (KKCL) aggregating disbursed
 | `created_at` | DATETIME | NO | NOW() | |
 | `updated_at` | DATETIME | NO | NOW() | |
 
-**Indexes**: UNIQUE(`voucher_number`), INDEX(`store_id`, `status`), INDEX(`store_id`, `requester_id`, `status`), INDEX(`settlement_id`) (`vouchers_settlement_idx`), INDEX(`reissued_from_voucher_id`) (`vouchers_reissued_from_idx`), INDEX(`receipt_date`) (`vouchers_receipt_date_idx`), INDEX(`deleted_at`)
+**Indexes**: UNIQUE(`store_id`, `voucher_number`) (`vouchers_store_number_unique`), INDEX(`store_id`, `status`), INDEX(`store_id`, `requester_id`, `status`), INDEX(`settlement_id`) (`vouchers_settlement_idx`), INDEX(`reissued_from_voucher_id`) (`vouchers_reissued_from_idx`), INDEX(`receipt_date`) (`vouchers_receipt_date_idx`), INDEX(`deleted_at`)
 
 ---
 

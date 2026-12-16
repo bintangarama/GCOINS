@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { login } from '@/routes';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 
@@ -33,8 +34,8 @@ export default function Login() {
             <div className="w-full max-w-md flex flex-col gap-6">
                 {/* Brand Header */}
                 <div className="text-center flex flex-col items-center gap-2">
-                    <div className="inline-flex items-center justify-center size-12 rounded-xl bg-primary text-primary-foreground font-display font-bold text-xl tracking-tight mb-1">
-                        GC
+                    <div className="inline-flex items-center justify-center size-12 rounded-xl bg-primary text-primary-foreground mb-1">
+                        <AppLogoIcon className="size-9" />
                     </div>
                     <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-foreground">G-COINS</h1>
                     <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">

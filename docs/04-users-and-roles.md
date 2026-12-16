@@ -103,11 +103,13 @@ SOA (Per-store, basic)
 | Open new opname session (5 Types) | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Input/edit counts & POS Z-Report | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Input BRI mutation & sub-ledger | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Submit to supervisor | ❌ | ❌ | ✅ | ❌ | ❌ |
-| Verify physical safe (VERIFIED_SS) | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Reject back to draft (SS) | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Final sign-off (APPROVED) | ❌ | ❌ | ❌ | ✅ | ❌ |
-| Reject session (SM) | ❌ | ❌ | ❌ | ✅ | ❌ |
+| Assign Cash Holder / PIC (SS) & Submit to PIC | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Confirm as Cash Holder / PIC (`CONFIRMED_PIC`, designated SS only) | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Reject back to draft at Stage 2 (`reject-pic`, designated SS) | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Approve Opname (`VERIFIED_SS`, distinct SS `!= cash_holder_id`) | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Reject back to draft at Stage 3 (`reject-ss`, distinct SS) | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Final sign-off — Mengetahui (`APPROVED`) | ❌ | ❌ | ❌ | ✅ | ❌ |
+| Reject session (`reject-sm` on `VERIFIED_SS` + emergency escape hatch on `SUBMITTED`/`CONFIRMED_PIC`) | ❌ | ❌ | ❌ | ✅ | ❌ |
 | Create Variance Resolution | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Approve Resolution (≤ Rp 1.000.000) | ❌ | ✅ | ❌ | ✅ | ❌ |
 | Approve Write-Off (> Rp 1.000.000) | ❌ | ❌ | ❌ | ✅ | ❌ |

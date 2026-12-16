@@ -88,7 +88,7 @@ test('SOA can create a draft voucher', function () {
         ->and($voucher->status)->toBe(PettyCashVoucher::STATUS_DRAFT)
         ->and($voucher->amount_cents)->toBe(7500000)
         ->and($voucher->requester_id)->toBe($this->soaUser->id)
-        ->and($voucher->voucher_number)->toContain('/KKCL/10435/');
+        ->and($voucher->voucher_number)->toBe(now()->format('ym').'-01');
 
     $response->assertRedirect("/vouchers/{$voucher->id}");
 

@@ -36,6 +36,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { getRoleLabel } from '@/components/shared/StatusBadge';
 import { resolveDefaultBreadcrumbs } from '@/lib/breadcrumbs';
 import { rememberListUrl, resolveRememberedListUrl } from '@/lib/list-url-memory';
@@ -319,8 +320,8 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     isCollapsed ? 'justify-center px-2' : 'gap-3 px-4'
                 )}
             >
-                <div className="flex items-center justify-center size-9 rounded-lg bg-primary font-display font-bold text-primary-foreground shrink-0 text-sm tracking-tight">
-                    GC
+                <div className="flex items-center justify-center size-9 rounded-lg bg-primary text-primary-foreground shrink-0">
+                    <AppLogoIcon className="size-7" />
                 </div>
                 {!isCollapsed && (
                     <span className="font-display font-bold text-base leading-none tracking-[-0.02em] text-foreground truncate">
@@ -485,8 +486,8 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                                 </div>
                             ) : (
                                 <Link href={dashboard.url()} className="flex lg:hidden items-center gap-2 min-w-0">
-                                    <span className="flex items-center justify-center size-7 rounded-lg bg-primary text-primary-foreground font-bold text-xs shrink-0">
-                                        GC
+                                    <span className="flex items-center justify-center size-7 rounded-lg bg-primary text-primary-foreground shrink-0">
+                                        <AppLogoIcon className="size-5" />
                                     </span>
                                     <span className="font-bold text-sm tracking-tight text-foreground truncate">
                                         G-COINS

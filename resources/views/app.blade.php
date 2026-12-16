@@ -39,12 +39,12 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico?v=gcoins" sizes="any">
-        <link rel="icon" href="/favicon.svg?v=gcoins" type="image/svg+xml">
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=gcoins">
-        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=gcoins">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=gcoins">
-        <link rel="manifest" href="/site.webmanifest">
+        <link rel="icon" href="/favicon.ico?v=gcoins-2" sizes="any">
+        <link rel="icon" href="/favicon.svg?v=gcoins-2" type="image/svg+xml">
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=gcoins-2">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=gcoins-2">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=gcoins-2">
+        <link rel="manifest" href="/site.webmanifest?v=gcoins-2">
 
         @fonts
 

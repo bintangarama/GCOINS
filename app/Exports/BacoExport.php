@@ -10,6 +10,7 @@ use Maatwebsite\Excel\Concerns\Export;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Color;
@@ -60,11 +61,11 @@ class BacoExport implements Export, WithEvents, WithTitle
         $margins->setLeft(0.25);
         $margins->setRight(0.25);
 
-        // Column widths
-        $sheet->getColumnDimension('A')->setWidth(7);
-        $sheet->getColumnDimension('B')->setWidth(28);
-        $sheet->getColumnDimension('C')->setWidth(18);
-        $sheet->getColumnDimension('D')->setWidth(14);
+        // Column widths (balanced for 4 signature boxes across A:B, C, D, E on A4 Portrait)
+        $sheet->getColumnDimension('A')->setWidth(6);
+        $sheet->getColumnDimension('B')->setWidth(20);
+        $sheet->getColumnDimension('C')->setWidth(22);
+        $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(22);
 
         // Load relations if not already loaded
@@ -72,6 +73,7 @@ class BacoExport implements Export, WithEvents, WithTitle
         $session->loadMissing([
             'store',
             'createdBy',
+            'cashHolder',
             'verifiedBySs',
             'approvedBySm',
             'itemCounts.itemDefinition',
@@ -266,7 +268,7 @@ class BacoExport implements Export, WithEvents, WithTitle
             $vIdx = 1;
             foreach ($disbursedVouchers as $v) {
                 $sheet->setCellValue("A{$row}", $vIdx++);
-                $sheet->setCellValue("B{$row}", $v['voucher_number'] ?? '-');
+                $sheet->setCellValueExplicit("B{$row}", (string) ($v['voucher_number'] ?? '-'), DataType::TYPE_STRING);
                 $requesterName = $v['requester']['name'] ?? ($v['requester_name'] ?? 'Staff');
                 $purpose = $v['purpose'] ?? '-';
                 $sheet->setCellValue("C{$row}", "{$requesterName} — {$purpose}");
@@ -469,15 +471,16 @@ class BacoExport implements Export, WithEvents, WithTitle
         $this->styleSectionHeader($sheet, "A{$row}:E{$row}");
         $row++;
 
-        // Signature column headers
+        // Signature column headers (4 columns: SAC, PIC/SS, SS, SM)
         $sheet->setCellValue("A{$row}", "Dibuat Oleh,\n(Kasir / SAC)");
         $sheet->mergeCells("A{$row}:B{$row}");
-        $sheet->setCellValue("C{$row}", "Diverifikasi Saksi,\n(Sales Superintendent / SS)");
-        $sheet->setCellValue("D{$row}", "Disetujui Final,\n(Store Manager / SM)");
-        $sheet->mergeCells("D{$row}:E{$row}");
+        $sheet->setCellValue("C{$row}", "Pemegang Kas,\n(PIC / SS)");
+        $sheet->setCellValue("D{$row}", "Disetujui,\n(Supervisor / SS)");
+        $sheet->setCellValue("E{$row}", "Mengetahui,\n(Store Manager / SM)");
 
         $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true)->setSize(9);
         $sheet->getStyle("A{$row}:E{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('F1F5F9');
         $sheet->getStyle("A{$row}:E{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -489,7 +492,8 @@ class BacoExport implements Export, WithEvents, WithTitle
         $signEnd = $row + 2;
         $sheet->mergeCells("A{$signStart}:B{$signEnd}");
         $sheet->mergeCells("C{$signStart}:C{$signEnd}");
-        $sheet->mergeCells("D{$signStart}:E{$signEnd}");
+        $sheet->mergeCells("D{$signStart}:D{$signEnd}");
+        $sheet->mergeCells("E{$signStart}:E{$signEnd}");
         $sheet->getStyle("A{$signStart}:E{$signEnd}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $row = $signEnd + 1;
 
@@ -497,6 +501,10 @@ class BacoExport implements Export, WithEvents, WithTitle
         $sacName = $session->createdBy?->name ?? '..................................';
         $sacNik = $session->createdBy?->nik ?? '..................................';
         $sacDate = $session->created_at ? $session->created_at->format('d/m/Y H:i') : '-';
+
+        $picName = $session->cashHolder?->name ?? '..................................';
+        $picNik = $session->cashHolder?->nik ?? '-';
+        $picDate = $session->confirmed_pic_at ? $session->confirmed_pic_at->format('d/m/Y H:i') : '-';
 
         $ssName = $session->verifiedBySs?->name ?? ($session->status === CashOpnameSession::STATUS_DRAFT ? '(Menunggu pengajuan)' : '..................................');
         $ssNik = $session->verifiedBySs?->nik ?? '-';
@@ -509,30 +517,33 @@ class BacoExport implements Export, WithEvents, WithTitle
         // Name
         $sheet->setCellValue("A{$row}", "Nama: {$sacName}");
         $sheet->mergeCells("A{$row}:B{$row}");
-        $sheet->setCellValue("C{$row}", "Nama: {$ssName}");
-        $sheet->setCellValue("D{$row}", "Nama: {$smName}");
-        $sheet->mergeCells("D{$row}:E{$row}");
-        $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true)->setSize(9);
+        $sheet->setCellValue("C{$row}", "Nama: {$picName}");
+        $sheet->setCellValue("D{$row}", "Nama: {$ssName}");
+        $sheet->setCellValue("E{$row}", "Nama: {$smName}");
+        $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true)->setSize(8.5);
+        $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("A{$row}:E{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $row++;
 
         // NIK
         $sheet->setCellValue("A{$row}", "NIK: {$sacNik}");
         $sheet->mergeCells("A{$row}:B{$row}");
-        $sheet->setCellValue("C{$row}", "NIK: {$ssNik}");
-        $sheet->setCellValue("D{$row}", "NIK: {$smNik}");
-        $sheet->mergeCells("D{$row}:E{$row}");
+        $sheet->setCellValue("C{$row}", "NIK: {$picNik}");
+        $sheet->setCellValue("D{$row}", "NIK: {$ssNik}");
+        $sheet->setCellValue("E{$row}", "NIK: {$smNik}");
         $sheet->getStyle("A{$row}:E{$row}")->getFont()->setSize(8);
+        $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("A{$row}:E{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         $row++;
 
         // Date
         $sheet->setCellValue("A{$row}", "Waktu: {$sacDate}");
         $sheet->mergeCells("A{$row}:B{$row}");
-        $sheet->setCellValue("C{$row}", "Waktu: {$ssDate}");
-        $sheet->setCellValue("D{$row}", "Waktu: {$smDate}");
-        $sheet->mergeCells("D{$row}:E{$row}");
+        $sheet->setCellValue("C{$row}", "Waktu: {$picDate}");
+        $sheet->setCellValue("D{$row}", "Waktu: {$ssDate}");
+        $sheet->setCellValue("E{$row}", "Waktu: {$smDate}");
         $sheet->getStyle("A{$row}:E{$row}")->getFont()->setSize(8)->setColor(new Color('64748B'));
+        $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setWrapText(true);
         $sheet->getStyle("A{$row}:E{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
     }
 

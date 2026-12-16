@@ -188,7 +188,7 @@ export default function AuditLogs({
 
     const getActionBadgeColor = (act: string) => {
         const a = act.toUpperCase();
-        if (a.includes('APPROVE') || a.includes('DISBURSE') || a.includes('SETTLE') || a.includes('SIGN_OFF')) {
+        if (a.includes('APPROVE') || a.includes('DISBURSE') || a.includes('SETTLE') || a.includes('SIGN_OFF') || a.includes('CONFIRM')) {
             return 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
         }
         if (a.includes('REJECT') || a.includes('DELETE') || a.includes('CANCEL')) {

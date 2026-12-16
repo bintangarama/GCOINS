@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Opname\ConfirmPicSessionAction;
 use App\Actions\Opname\OpenSessionAction;
 use App\Actions\Opname\SignOffSessionAction;
 use App\Actions\Opname\SubmitSessionAction;
 use App\Actions\Opname\UpdateDenominationsAction;
 use App\Actions\Opname\VerifySessionAction;
+use App\Models\CashOpnameSession;
 use App\Models\OpnameItemDefinition;
 use App\Models\Store;
 use App\Models\StoreOpnameConfig;
@@ -82,6 +84,16 @@ beforeEach(function () {
     ]);
     $this->sacUser->syncRoles(['SAC']);
 
+    $this->picSsUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SS002',
+        'name' => 'PIC Pemegang Kas',
+        'role' => 'SS',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $this->picSsUser->syncRoles(['SS']);
+
     $this->ssUser = User::create([
         'store_id' => $this->store->id,
         'nik' => 'SS001',
@@ -132,9 +144,10 @@ test('T-XLS-01: Excel export generates valid .xlsx file with proper page setup a
         ['item_definition_id' => $this->def1kCoin->id, 'count' => 20],
     ], $this->sacUser);
 
-    app(SubmitSessionAction::class)->execute($session, $this->sacUser);
-    app(VerifySessionAction::class)->execute($session, $this->ssUser);
-    app(SignOffSessionAction::class)->execute($session, [
+    $submitted = app(SubmitSessionAction::class)->execute($session, $this->sacUser, null, $this->picSsUser->id);
+    $confirmedPic = app(ConfirmPicSessionAction::class)->execute($submitted, $this->picSsUser);
+    $verified = app(VerifySessionAction::class)->execute($confirmedPic, $this->ssUser);
+    app(SignOffSessionAction::class)->execute($verified, [
         'confirm_understanding' => true,
         'notes' => 'Pemeriksaan fisik brankas sesuai.',
     ], $this->smUser);
@@ -177,12 +190,31 @@ test('T-XLS-01: Excel export generates valid .xlsx file with proper page setup a
         }
     }
 
-    expect($allText)->toContain('SAC Kasir')
+    expect($allText)->toContain('Dibuat Oleh')
+        ->and($allText)->toContain('Pemegang Kas')
+        ->and($allText)->toContain('Disetujui')
+        ->and($allText)->toContain('Mengetahui')
+        ->and($allText)->toContain('SAC Kasir')
         ->and($allText)->toContain('SAC001')
+        ->and($allText)->toContain('PIC Pemegang Kas')
+        ->and($allText)->toContain('SS002')
         ->and($allText)->toContain('Supervisor Saksi')
         ->and($allText)->toContain('SS001')
         ->and($allText)->toContain('Store Manager')
         ->and($allText)->toContain('SM001');
+});
+
+test('Excel export handles legacy approved session without cash_holder_id gracefully', function () {
+    $session = app(OpenSessionAction::class)->execute($this->sacUser);
+    $session->update([
+        'status' => CashOpnameSession::STATUS_APPROVED,
+        'cash_holder_id' => null,
+        'verified_by_ss_id' => $this->ssUser->id,
+        'approved_by_sm_id' => $this->smUser->id,
+    ]);
+
+    $response = $this->actingAs($this->smUser)->get("/opname/{$session->id}/export-excel");
+    $response->assertOk();
 });
 
 test('T-XLS-02: Excel contains correct native formula cells (=C*D, =SUM, etc.)', function () {

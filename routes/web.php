@@ -102,7 +102,10 @@ Route::middleware(['auth', 'store.scope'])->group(function () {
         Route::put('{session}/denominations', [OpnameController::class, 'updateDenominations'])->name('denominations.update');
         Route::put('{session}/bri-subledger', [OpnameController::class, 'updateBriSubledger'])->name('bri-subledger.update');
         Route::post('{session}/bri-sync', [OpnameController::class, 'syncBri'])->name('bri.sync');
+        Route::put('{session}/cash-holder', [OpnameController::class, 'updateCashHolder'])->name('cash-holder.update');
         Route::post('{session}/submit', [OpnameController::class, 'submit'])->name('submit');
+        Route::post('{session}/confirm-pic', [OpnameController::class, 'confirmPic'])->name('confirm-pic');
+        Route::post('{session}/reject-pic', [OpnameController::class, 'rejectPic'])->name('reject-pic');
         Route::post('{session}/verify', [OpnameController::class, 'verify'])->name('verify');
         Route::post('{session}/reject-ss', [OpnameController::class, 'rejectSs'])->name('reject-ss');
         Route::post('{session}/sign-off', [OpnameController::class, 'signOff'])->name('sign-off');

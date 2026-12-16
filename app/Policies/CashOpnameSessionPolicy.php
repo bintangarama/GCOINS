@@ -63,7 +63,20 @@ class CashOpnameSessionPolicy
     }
 
     /**
-     * Determine whether the user can submit the session to SS.
+     * Determine whether the user can assign/update the Cash Holder (PIC - SS).
+     * Role: SAC only, during DRAFT.
+     */
+    public function updateCashHolder(User $user, CashOpnameSession $session): bool
+    {
+        if ($session->status !== CashOpnameSession::STATUS_DRAFT) {
+            return false;
+        }
+
+        return $user->role === 'SAC' && $user->store_id === $session->store_id;
+    }
+
+    /**
+     * Determine whether the user can submit the session to the designated PIC (SS).
      * Role: SAC only, during DRAFT (FR-OPN-05).
      */
     public function submit(User $user, CashOpnameSession $session): bool
@@ -76,16 +89,49 @@ class CashOpnameSessionPolicy
     }
 
     /**
-     * Determine whether the user can verify the session.
-     * Role: SS only, when SUBMITTED (FR-OPN-06).
+     * Determine whether the designated Cash Holder / PIC (SS) can confirm the session (Stage 2).
+     * Role: SS only, must be the designated cash_holder_id, when SUBMITTED.
      */
-    public function verify(User $user, CashOpnameSession $session): bool
+    public function confirmPic(User $user, CashOpnameSession $session): bool
     {
         if ($session->status !== CashOpnameSession::STATUS_SUBMITTED) {
             return false;
         }
 
-        return $user->role === 'SS' && $user->store_id === $session->store_id;
+        return $user->role === 'SS'
+            && $user->store_id === $session->store_id
+            && $session->cash_holder_id !== null
+            && $user->id === $session->cash_holder_id;
+    }
+
+    /**
+     * Determine whether the designated Cash Holder / PIC (SS) can reject the session back to DRAFT.
+     * Legacy fallback: if cash_holder_id is null on an in-flight SUBMITTED session, any store SS may reject to DRAFT.
+     */
+    public function rejectPic(User $user, CashOpnameSession $session): bool
+    {
+        if ($session->status !== CashOpnameSession::STATUS_SUBMITTED) {
+            return false;
+        }
+
+        return $user->role === 'SS'
+            && $user->store_id === $session->store_id
+            && ($session->cash_holder_id === null || $user->id === $session->cash_holder_id);
+    }
+
+    /**
+     * Determine whether another SS (not the PIC) can approve the session (Stage 3).
+     * Role: SS only, must differ from cash_holder_id, when CONFIRMED_PIC.
+     */
+    public function verify(User $user, CashOpnameSession $session): bool
+    {
+        if ($session->status !== CashOpnameSession::STATUS_CONFIRMED_PIC) {
+            return false;
+        }
+
+        return $user->role === 'SS'
+            && $user->store_id === $session->store_id
+            && ($session->cash_holder_id === null || $user->id !== $session->cash_holder_id);
     }
 
     /**
@@ -102,23 +148,31 @@ class CashOpnameSessionPolicy
     }
 
     /**
-     * Determine whether SS can reject the session back to DRAFT.
+     * Determine whether another SS (not the PIC) can reject the session back to DRAFT at Stage 3.
      */
     public function rejectSs(User $user, CashOpnameSession $session): bool
     {
-        if ($session->status !== CashOpnameSession::STATUS_SUBMITTED) {
+        if ($session->status !== CashOpnameSession::STATUS_CONFIRMED_PIC) {
             return false;
         }
 
-        return $user->role === 'SS' && $user->store_id === $session->store_id;
+        return $user->role === 'SS'
+            && $user->store_id === $session->store_id
+            && ($session->cash_holder_id === null || $user->id !== $session->cash_holder_id);
     }
 
     /**
      * Determine whether SM can reject the session back to DRAFT.
+     * Allowed on VERIFIED_SS (normal review) as well as SUBMITTED / CONFIRMED_PIC
+     * (emergency escape hatch if designated PIC or SS is unavailable/deactivated).
      */
     public function rejectSm(User $user, CashOpnameSession $session): bool
     {
-        if ($session->status !== CashOpnameSession::STATUS_VERIFIED_SS) {
+        if (! in_array($session->status, [
+            CashOpnameSession::STATUS_SUBMITTED,
+            CashOpnameSession::STATUS_CONFIRMED_PIC,
+            CashOpnameSession::STATUS_VERIFIED_SS,
+        ], true)) {
             return false;
         }
 

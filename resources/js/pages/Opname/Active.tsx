@@ -52,8 +52,9 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { StatusBadge, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
+import { StatusBadge, getOpnameStatusKey, getOpnameTypeLabel } from '@/components/shared/StatusBadge';
 import { WorkflowStepper } from '@/components/shared/WorkflowStepper';
 import { MoneyInput } from '@/components/shared/MoneyInput';
 import { ImageUploader } from '@/components/shared/ImageUploader';
@@ -80,9 +81,13 @@ interface ActiveOpnameProps {
     disbursedVouchers?: DisbursedVoucher[];
     briCategoryBalances?: BriCategoryBalances;
     briEntities?: BriEntityBalance[];
+    ssUsers?: Array<{ id: string; name: string; nik: string; role?: string }>;
     canManage?: boolean;
     permissions?: {
+        canUpdateCashHolder?: boolean;
         canSubmit?: boolean;
+        canConfirmPic?: boolean;
+        canRejectPic?: boolean;
         canVerify?: boolean;
         canRejectSs?: boolean;
         canSignOff?: boolean;
@@ -106,6 +111,7 @@ export default function Active({
         TOTAL: 0,
     },
     briEntities = [],
+    ssUsers = [],
     canManage = false,
     permissions = {},
 }: ActiveOpnameProps) {
@@ -116,11 +122,24 @@ export default function Active({
 
     const currentType: OpnameType = (session?.opname_type || activeType || 'KAS_KECIL') as OpnameType;
 
+    const canUpdateCashHolder = permissions.canUpdateCashHolder ?? (isSac && session?.status === 'DRAFT');
     const canSubmit = permissions.canSubmit ?? (isSac && session?.status === 'DRAFT');
-    const canVerify = permissions.canVerify ?? (isSs && session?.status === 'SUBMITTED');
-    const canRejectSs = permissions.canRejectSs ?? (isSs && session?.status === 'SUBMITTED');
+    const canConfirmPic =
+        permissions.canConfirmPic ??
+        (isSs && session?.status === 'SUBMITTED' && Boolean(session?.cash_holder_id) && session?.cash_holder_id === auth.user?.id);
+    const canRejectPic =
+        permissions.canRejectPic ??
+        (isSs && session?.status === 'SUBMITTED' && (!session?.cash_holder_id || session?.cash_holder_id === auth.user?.id));
+    const canVerify =
+        permissions.canVerify ??
+        (isSs && session?.status === 'CONFIRMED_PIC' && (!session?.cash_holder_id || session?.cash_holder_id !== auth.user?.id));
+    const canRejectSs =
+        permissions.canRejectSs ??
+        (isSs && session?.status === 'CONFIRMED_PIC' && (!session?.cash_holder_id || session?.cash_holder_id !== auth.user?.id));
     const canSignOff = permissions.canSignOff ?? (isSm && session?.status === 'VERIFIED_SS');
-    const canRejectSm = permissions.canRejectSm ?? (isSm && session?.status === 'VERIFIED_SS');
+    const canRejectSm =
+        permissions.canRejectSm ??
+        (isSm && ['SUBMITTED', 'CONFIRMED_PIC', 'VERIFIED_SS'].includes(session?.status || ''));
 
     // Local state for denomination counts & conditions
     const [counts, setCounts] = useState<Record<string, number>>({});
@@ -161,9 +180,16 @@ export default function Active({
     const [isSavingBri, setIsSavingBri] = useState(false);
     const [isSyncingBri, setIsSyncingBri] = useState(false);
 
+    // Cash Holder / PIC (SS) state
+    const [selectedCashHolderId, setSelectedCashHolderId] = useState<string>(session?.cash_holder_id || '');
+    const [isSavingCashHolder, setIsSavingCashHolder] = useState(false);
+
     // Workflow dialog states
     const [showSubmitModal, setShowSubmitModal] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const [showConfirmPicModal, setShowConfirmPicModal] = useState(false);
+    const [isConfirmingPic, setIsConfirmingPic] = useState(false);
 
     const [showVerifyModal, setShowVerifyModal] = useState(false);
     const [isVerifying, setIsVerifying] = useState(false);
@@ -211,6 +237,9 @@ export default function Active({
                 );
             }
             setIsBriDirty(false);
+        }
+        if (session?.cash_holder_id !== undefined) {
+            setSelectedCashHolderId(session.cash_holder_id || '');
         }
     }, [session]);
 
@@ -413,13 +442,28 @@ export default function Active({
         }
     };
 
+    // Cash Holder / PIC selection handler (SAC during DRAFT)
+    const handleChangeCashHolder = (cashHolderId: string) => {
+        setSelectedCashHolderId(cashHolderId);
+        if (!session || !canUpdateCashHolder || !cashHolderId) return;
+        setIsSavingCashHolder(true);
+        router.put(
+            `/opname/${session.id}/cash-holder`,
+            { cash_holder_id: cashHolderId },
+            {
+                preserveScroll: true,
+                onFinish: () => setIsSavingCashHolder(false),
+            }
+        );
+    };
+
     // Workflow Actions
     const executeSubmitPost = () => {
-        if (!session) return;
+        if (!session || !selectedCashHolderId) return;
         setIsSubmitting(true);
         router.post(
             `/opname/${session.id}/submit`,
-            {},
+            { cash_holder_id: selectedCashHolderId },
             {
                 preserveScroll: true,
                 onSuccess: () => setShowSubmitModal(false),
@@ -429,7 +473,7 @@ export default function Active({
     };
 
     const handleSubmitSession = () => {
-        if (!session) return;
+        if (!session || !selectedCashHolderId) return;
         if (currentType === 'KAS_KECIL' && isBriDirty) {
             setIsSubmitting(true);
             handleSaveBri(undefined, false, () => {
@@ -438,6 +482,20 @@ export default function Active({
             return;
         }
         executeSubmitPost();
+    };
+
+    const handleConfirmPicSession = () => {
+        if (!session) return;
+        setIsConfirmingPic(true);
+        router.post(
+            `/opname/${session.id}/confirm-pic`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => setShowConfirmPicModal(false),
+                onFinish: () => setIsConfirmingPic(false),
+            }
+        );
     };
 
     const handleVerifySession = () => {
@@ -457,10 +515,11 @@ export default function Active({
     const handleRejectSession = () => {
         if (!session || !rejectReason.trim()) return;
         setIsRejecting(true);
-        const endpoint =
-            session.status === 'SUBMITTED'
-                ? `/opname/${session.id}/reject-ss`
-                : `/opname/${session.id}/reject-sm`;
+        const endpoint = isSm
+            ? `/opname/${session.id}/reject-sm`
+            : session.status === 'SUBMITTED'
+            ? `/opname/${session.id}/reject-pic`
+            : `/opname/${session.id}/reject-ss`;
         router.post(
             endpoint,
             { reason: rejectReason.trim() },
@@ -610,8 +669,9 @@ export default function Active({
     const opnameStepIndex: Record<string, number> = {
         DRAFT: 0,
         SUBMITTED: 1,
-        VERIFIED_SS: 2,
-        APPROVED: 3,
+        CONFIRMED_PIC: 2,
+        VERIFIED_SS: 3,
+        APPROVED: 4,
     };
 
     const currentTypeLabel = getOpnameTypeLabel(currentType);
@@ -683,7 +743,7 @@ export default function Active({
                                     <span className="font-mono text-sm font-semibold px-2.5 py-0.5 rounded-md bg-muted text-foreground border border-border">
                                         {session.opname_number}
                                     </span>
-                                    <StatusBadge status={session.status} />
+                                    <StatusBadge status={getOpnameStatusKey(session.status)} />
 
                                     {/* Unsaved / Autosave status indicators */}
                                     {isDenomDirty && (
@@ -749,17 +809,41 @@ export default function Active({
                             </div>
                         </div>
 
-                        {/* Guided Workflow Stepper */}
+                        {/* Guided Workflow Stepper (4-Stage BACO Sign-Off) */}
                         <WorkflowStepper
-                            title="Tahapan Verifikasi Cash Opname"
+                            title="Tahapan Pengesahan Cash Opname"
                             steps={[
-                                { key: 'DRAFT', label: 'Hitung Fisik (Draft)', shortLabel: 'Hitung' },
-                                { key: 'SUBMITTED', label: 'Diajukan Saksi', shortLabel: 'Diajukan' },
-                                { key: 'VERIFIED_SS', label: 'Terverifikasi SS', shortLabel: 'Saksi SS' },
-                                { key: 'APPROVED', label: 'Disetujui Final SM', shortLabel: 'Final SM' },
+                                { key: 'DRAFT', label: 'Dibuat (SAC)', shortLabel: 'Draft' },
+                                { key: 'SUBMITTED', label: 'Pemegang Kas (PIC)', shortLabel: 'PIC' },
+                                { key: 'CONFIRMED_PIC', label: 'Disetujui (SS)', shortLabel: 'SS' },
+                                { key: 'VERIFIED_SS', label: 'Mengetahui (SM)', shortLabel: 'SM' },
+                                { key: 'APPROVED', label: 'Terkunci', shortLabel: 'Selesai' },
                             ]}
                             currentStepIndex={opnameStepIndex[session.status] ?? 0}
                         />
+
+                        {/* Contextual notice for SS when waiting on another SS (PIC vs Approver SoD) */}
+                        {isSs && session.status === 'SUBMITTED' && session.cash_holder_id && session.cash_holder_id !== auth.user?.id && (
+                            <NoticeBanner
+                                tone="info"
+                                icon={Clock}
+                                title="Menunggu Konfirmasi Pemegang Kas (PIC)"
+                            >
+                                Sesi ini sedang menunggu konfirmasi dari Pemegang Kas yang ditunjuk:{' '}
+                                <strong className="text-foreground">{session.cash_holder?.name || 'Supervisor (SS)'}</strong>.
+                                Anda dapat melakukan persetujuan tahap berikutnya setelah PIC mengonfirmasi.
+                            </NoticeBanner>
+                        )}
+
+                        {isSs && session.status === 'CONFIRMED_PIC' && session.cash_holder_id === auth.user?.id && (
+                            <NoticeBanner
+                                tone="info"
+                                icon={Clock}
+                                title="Menunggu Persetujuan Supervisor (SS) Lain"
+                            >
+                                Anda tercatat sebagai Pemegang Kas (PIC) pada sesi ini. Tahap <strong>Disetujui</strong> wajib dilakukan oleh Supervisor (SS) lain di toko ini.
+                            </NoticeBanner>
+                        )}
 
                         {/* Rejection Alert Banner */}
                         {session.status === 'DRAFT' && session.notes && session.notes.startsWith('Ditolak') && (
@@ -808,15 +892,16 @@ export default function Active({
                             </NoticeBanner>
                         )}
 
-                        {/* Sign-off Audit Trail Summary Card (single stepper above via WorkflowStepper) */}
+                        {/* Sign-off Audit Trail Summary Card (4-Column BACO Signatories) */}
                         <div className="bg-card p-4 sm:p-5 rounded-xl border border-border">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                                {/* 1. Dibuat Oleh (SAC) */}
                                 <div className="flex items-start gap-2.5 min-w-0">
                                     <div className="p-1.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 shrink-0">
                                         <UserIcon className="w-4 h-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <div className="text-muted-foreground text-[11px]">Pembuat Sesi (Kasir)</div>
+                                        <div className="text-muted-foreground text-[11px]">1. Dibuat Oleh (SAC)</div>
                                         <div className="font-semibold text-foreground truncate">
                                             {session.created_by?.name || 'Kasir'} {session.created_by?.nik ? `(${session.created_by.nik})` : ''}
                                         </div>
@@ -826,6 +911,58 @@ export default function Active({
                                     </div>
                                 </div>
 
+                                {/* 2. Pemegang Kas (PIC / SS) */}
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                    <div className={`p-1.5 rounded-md shrink-0 ${
+                                        session.confirmed_pic_at
+                                            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
+                                            : session.cash_holder_id
+                                            ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400'
+                                            : 'bg-muted text-muted-foreground'
+                                    }`}>
+                                        <CheckCircle2 className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="text-muted-foreground text-[11px]">2. Pemegang Kas (PIC · SS)</div>
+                                        {canUpdateCashHolder ? (
+                                            <div className="mt-1">
+                                                <Select
+                                                    value={selectedCashHolderId}
+                                                    onValueChange={handleChangeCashHolder}
+                                                    disabled={isSavingCashHolder}
+                                                >
+                                                    <SelectTrigger className="h-8 text-xs w-full">
+                                                        <SelectValue placeholder="Pilih PIC (SS)..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ssUsers.map((ss) => (
+                                                            <SelectItem key={ss.id} value={ss.id} className="text-xs">
+                                                                {ss.name} ({ss.nik})
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="font-semibold text-foreground truncate">
+                                                    {session.cash_holder?.name
+                                                        ? `${session.cash_holder.name} (${session.cash_holder.nik})`
+                                                        : 'Belum Ditentukan'}
+                                                </div>
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    {session.confirmed_pic_at
+                                                        ? `Dikonfirmasi: ${formatDate(session.confirmed_pic_at)}`
+                                                        : session.status === 'SUBMITTED'
+                                                        ? 'Menunggu Konfirmasi PIC'
+                                                        : '—'}
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* 3. Disetujui (SS lain) */}
                                 <div className="flex items-start gap-2.5 min-w-0">
                                     <div className={`p-1.5 rounded-md shrink-0 ${
                                         session.verified_by_ss_id
@@ -835,16 +972,21 @@ export default function Active({
                                         <CheckCircle2 className="w-4 h-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <div className="text-muted-foreground text-[11px]">Saksi Fisik (SS)</div>
+                                        <div className="text-muted-foreground text-[11px]">3. Disetujui (SS)</div>
                                         <div className="font-semibold text-foreground truncate">
-                                            {session.verified_by_ss?.name ? `${session.verified_by_ss.name} (${session.verified_by_ss.nik})` : 'Belum Diverifikasi'}
+                                            {session.verified_by_ss?.name ? `${session.verified_by_ss.name} (${session.verified_by_ss.nik})` : 'Belum Disetujui'}
                                         </div>
                                         <div className="text-[11px] text-muted-foreground">
-                                            {session.verified_ss_at ? `Diverifikasi: ${formatDate(session.verified_ss_at)}` : session.status === 'SUBMITTED' ? 'Menunggu Verifikasi SS' : '—'}
+                                            {session.verified_ss_at
+                                                ? `Disetujui: ${formatDate(session.verified_ss_at)}`
+                                                : session.status === 'CONFIRMED_PIC'
+                                                ? 'Menunggu Persetujuan SS'
+                                                : '—'}
                                         </div>
                                     </div>
                                 </div>
 
+                                {/* 4. Mengetahui (SM) */}
                                 <div className="flex items-start gap-2.5 min-w-0">
                                     <div className={`p-1.5 rounded-md shrink-0 ${
                                         session.approved_by_sm_id
@@ -854,12 +996,12 @@ export default function Active({
                                         <ShieldCheck className="w-4 h-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <div className="text-muted-foreground text-[11px]">Persetujuan Final (SM)</div>
+                                        <div className="text-muted-foreground text-[11px]">4. Mengetahui (SM)</div>
                                         <div className="font-semibold text-foreground truncate">
                                             {session.approved_by_sm?.name ? `${session.approved_by_sm.name} (${session.approved_by_sm.nik})` : 'Belum Disetujui'}
                                         </div>
                                         <div className="text-[11px] text-muted-foreground">
-                                            {session.approved_sm_at ? `Disetujui: ${formatDate(session.approved_sm_at)}` : session.status === 'VERIFIED_SS' ? 'Menunggu Persetujuan SM' : '—'}
+                                            {session.approved_sm_at ? `Disetujui: ${formatDate(session.approved_sm_at)}` : session.status === 'VERIFIED_SS' ? 'Menunggu Mengetahui SM' : '—'}
                                         </div>
                                     </div>
                                 </div>
@@ -1356,10 +1498,13 @@ export default function Active({
                             <MobileApprovalCard
                                 session={session}
                                 role={auth.user?.role || ''}
+                                canConfirmPic={canConfirmPic}
+                                canRejectPic={canRejectPic}
                                 canVerify={canVerify}
                                 canSignOff={canSignOff}
                                 canRejectSs={canRejectSs}
                                 canRejectSm={canRejectSm}
+                                onConfirmPic={() => setShowConfirmPicModal(true)}
                                 onVerify={() => setShowVerifyModal(true)}
                                 onSignOff={(confirm, notes) => {
                                     setConfirmUnderstanding(confirm);
@@ -1367,7 +1512,7 @@ export default function Active({
                                     handleSignOffSession(confirm, notes || smNotes);
                                 }}
                                 onOpenRejectDialog={() => setShowRejectModal(true)}
-                                disabled={isStarting || isVerifying || isSigningOff}
+                                disabled={isStarting || isConfirmingPic || isVerifying || isSigningOff}
                             />
                         </div>
                     </>
@@ -1490,7 +1635,7 @@ export default function Active({
                                     className="h-9 px-3.5 text-xs font-semibold shadow-xs disabled:opacity-50 gap-1.5"
                                 >
                                     <Send className="size-3.5" />
-                                    Ajukan Saksi
+                                    Ajukan ke PIC
                                 </Button>
                             )}
 
@@ -1657,8 +1802,34 @@ export default function Active({
                                         className="h-10 px-4 text-xs font-semibold shadow-xs disabled:opacity-50"
                                     >
                                         <Send className="size-3.5 mr-1.5" />
-                                        Ajukan Verifikasi Saksi
+                                        Ajukan ke Pemegang Kas
                                     </Button>
+                                )}
+
+                                {(canConfirmPic || canRejectPic) && (
+                                    <div className="flex items-center gap-2">
+                                        {canRejectPic && (
+                                            <Button
+                                                onClick={() => setShowRejectModal(true)}
+                                                variant="outline"
+                                                size="sm"
+                                                className="border-destructive/40 text-destructive hover:bg-destructive/10 h-10 px-3 text-xs"
+                                            >
+                                                <XCircle className="size-3.5 mr-1.5" />
+                                                Tolak ke Draft
+                                            </Button>
+                                        )}
+                                        {canConfirmPic && (
+                                            <Button
+                                                onClick={() => setShowConfirmPicModal(true)}
+                                                size="sm"
+                                                className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
+                                            >
+                                                <CheckCircle2 className="size-3.5 mr-1.5" />
+                                                Konfirmasi Pemegang Kas
+                                            </Button>
+                                        )}
+                                    </div>
                                 )}
 
                                 {canVerify && (
@@ -1678,30 +1849,34 @@ export default function Active({
                                             className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
                                         >
                                             <CheckCircle2 className="size-3.5 mr-1.5" />
-                                            Verifikasi Saksi Fisik
+                                            Setujui Opname (SS)
                                         </Button>
                                     </div>
                                 )}
 
-                                {canSignOff && (
+                                {(canSignOff || canRejectSm) && (
                                     <div className="flex items-center gap-2">
-                                        <Button
-                                            onClick={() => setShowRejectModal(true)}
-                                            variant="outline"
-                                            size="sm"
-                                            className="border-destructive/40 text-destructive hover:bg-destructive/10 h-10 px-3 text-xs"
-                                        >
-                                            <XCircle className="size-3.5 mr-1.5" />
-                                            Tolak ke Draft
-                                        </Button>
-                                        <Button
-                                            onClick={() => setShowSignOffModal(true)}
-                                            size="sm"
-                                            className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
-                                        >
-                                            <ShieldCheck className="size-3.5 mr-1.5" />
-                                            Setujui Final
-                                        </Button>
+                                        {canRejectSm && (
+                                            <Button
+                                                onClick={() => setShowRejectModal(true)}
+                                                variant="outline"
+                                                size="sm"
+                                                className="border-destructive/40 text-destructive hover:bg-destructive/10 h-10 px-3 text-xs"
+                                            >
+                                                <XCircle className="size-3.5 mr-1.5" />
+                                                Tolak ke Draft
+                                            </Button>
+                                        )}
+                                        {canSignOff && (
+                                            <Button
+                                                onClick={() => setShowSignOffModal(true)}
+                                                size="sm"
+                                                className="bg-emerald-600 hover:bg-emerald-700 text-white h-10 px-4 text-xs font-semibold shadow-xs"
+                                            >
+                                                <ShieldCheck className="size-3.5 mr-1.5" />
+                                                Mengetahui &amp; Kunci Final
+                                            </Button>
+                                        )}
                                     </div>
                                 )}
 
@@ -1727,12 +1902,29 @@ export default function Active({
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-foreground">
                             <Send className="w-5 h-5 text-blue-600" />
-                            Ajukan Verifikasi Saksi
+                            Ajukan ke Pemegang Kas (PIC)
                         </DialogTitle>
                         <DialogDescription className="text-muted-foreground text-sm">
-                            Sesi Cash Opname akan diteruskan ke Sales Superintendent (SS) untuk menyaksikan dan memverifikasi fisik uang di brankas toko.
+                            Pilih Pemegang Kas (PIC — SS) untuk sesi ini. Setelah diajukan, PIC akan melakukan konfirmasi sebelum diteruskan ke Supervisor (SS) lain dan Store Manager.
                         </DialogDescription>
                     </DialogHeader>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="submit-cash-holder" className="text-xs font-semibold text-foreground">
+                            Pemegang Kas (PIC — SS) <span className="text-red-500">*</span>
+                        </Label>
+                        <Select value={selectedCashHolderId} onValueChange={setSelectedCashHolderId}>
+                            <SelectTrigger id="submit-cash-holder" className="w-full text-xs">
+                                <SelectValue placeholder="Pilih Supervisor (SS) Pemegang Kas" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {ssUsers.map((ss) => (
+                                    <SelectItem key={ss.id} value={ss.id} className="text-xs">
+                                        {ss.name} ({ss.nik})
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                     <div className="bg-muted/40 p-4 rounded-lg border border-border text-xs space-y-2">
                         <div className="flex justify-between font-mono">
                             <span className="text-muted-foreground">Total Fisik:</span>
@@ -1778,36 +1970,70 @@ export default function Active({
                         </div>
                     </div>
                     <p className="text-xs text-amber-600 dark:text-amber-400">
-                        * Catatan: Setelah diajukan, rincian fisik tidak dapat diubah kembali kecuali sesi ditolak ke Draft oleh saksi atau Store Manager.
+                        * Setelah diajukan, rincian fisik tidak dapat diubah kembali kecuali sesi ditolak ke Draft oleh PIC, Supervisor (SS), atau Store Manager.
                     </p>
                     <DialogFooter className="gap-2">
                         <Button variant="outline" onClick={() => setShowSubmitModal(false)} disabled={isSubmitting}>
                             Batal
                         </Button>
-                        <Button onClick={handleSubmitSession} disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                        <Button
+                            onClick={handleSubmitSession}
+                            disabled={isSubmitting || !selectedCashHolderId}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                        >
                             <Send className="w-4 h-4 mr-1.5" />
-                            {isSubmitting ? 'Mengajukan...' : 'Ya, Ajukan Verifikasi'}
+                            {isSubmitting ? 'Mengajukan...' : 'Ya, Ajukan ke PIC'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
-            {/* SS Witness Verification Dialog */}
+            {/* Stage 2: Cash Holder / PIC (SS) Confirmation Dialog */}
+            <Dialog open={showConfirmPicModal} onOpenChange={setShowConfirmPicModal}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-foreground">
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                            Konfirmasi Pemegang Kas (PIC)
+                        </DialogTitle>
+                        <DialogDescription className="text-muted-foreground text-sm">
+                            Sebagai Pemegang Kas (PIC — SS) yang ditunjuk, konfirmasikan kesesuaian fisik kas sebelum diteruskan ke Supervisor (SS) lain untuk persetujuan.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="bg-emerald-50/60 dark:bg-emerald-950/40 p-4 rounded-lg border border-emerald-200 dark:border-emerald-900 text-xs space-y-2 text-emerald-900 dark:text-emerald-200">
+                        <p className="font-semibold text-sm">Pernyataan Pemegang Kas:</p>
+                        <p>
+                            Saya menyatakan bahwa perhitungan fisik kas sebesar {formatMoney(livePhysicalTotalCents)} telah diperiksa bersama Kasir Utama (SAC) dan siap diteruskan ke tahap persetujuan Supervisor (SS) lain.
+                        </p>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setShowConfirmPicModal(false)} disabled={isConfirmingPic}>
+                            Batal
+                        </Button>
+                        <Button onClick={handleConfirmPicSession} disabled={isConfirmingPic} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+                            <CheckCircle2 className="size-4 mr-1.5" />
+                            {isConfirmingPic ? 'Mengonfirmasi...' : 'Konfirmasi Pemegang Kas'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Stage 3: SS Approval Dialog (Different SS from PIC) */}
             <Dialog open={showVerifyModal} onOpenChange={setShowVerifyModal}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-foreground">
                             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                            Verifikasi Saksi Fisik Brankas
+                            Persetujuan Supervisor (SS)
                         </DialogTitle>
                         <DialogDescription className="text-muted-foreground text-sm">
-                            Sebagai Sales Superintendent (SS), Anda bertindak sebagai saksi fisik dalam penghitungan uang kas di brankas toko.
+                            Sebagai Supervisor (SS) penyetuju, Anda memeriksa ulang hasil opname yang telah dikonfirmasi oleh Pemegang Kas ({session?.cash_holder?.name || 'PIC'}) sebelum diteruskan ke Store Manager.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="bg-emerald-50/60 dark:bg-emerald-950/40 p-4 rounded-lg border border-emerald-200 dark:border-emerald-900 text-xs space-y-2 text-emerald-900 dark:text-emerald-200">
-                        <p className="font-semibold text-sm">Pernyataan Saksi Fisik:</p>
+                        <p className="font-semibold text-sm">Pernyataan Persetujuan Supervisor:</p>
                         <p>
-                            Dengan mengklik tombol verifikasi di bawah ini, saya menyatakan telah menyaksikan dan menghitung secara langsung seluruh kas fisik di brankas toko sesuai dengan rincian {formatMoney(livePhysicalTotalCents)}.
+                            Dengan menyetujui sesi ini, saya menyatakan telah memeriksa kesesuaian rincian fisik kas sebesar {formatMoney(livePhysicalTotalCents)} dan meneruskannya kepada Store Manager (SM) untuk pengesahan akhir.
                         </p>
                     </div>
                     <DialogFooter>
@@ -1816,7 +2042,7 @@ export default function Active({
                         </Button>
                         <Button onClick={handleVerifySession} disabled={isVerifying} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
                             <CheckCircle2 className="size-4 mr-1.5" />
-                            {isVerifying ? 'Memverifikasi...' : 'Verifikasi & Tanda Tangani'}
+                            {isVerifying ? 'Menyetujui...' : 'Setujui Opname'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

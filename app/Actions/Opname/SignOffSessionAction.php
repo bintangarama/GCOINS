@@ -134,6 +134,12 @@ class SignOffSessionAction
                         'item_counts' => $denominationCountsSnapshot,
                         'sub_ledger' => $subLedgerSnapshot,
                         'variance_resolutions' => $resolutionsSnapshot,
+                        'cash_holder' => $session->cashHolder ? [
+                            'id' => $session->cashHolder->id,
+                            'name' => $session->cashHolder->name,
+                            'nik' => $session->cashHolder->nik,
+                            'confirmed_pic_at' => $session->confirmed_pic_at?->toIso8601String(),
+                        ] : null,
                     ],
                 ]),
                 'ip_address' => $ipAddress,
@@ -154,6 +160,7 @@ class SignOffSessionAction
                 'itemCounts.itemDefinition',
                 'subLedger.customAllocations',
                 'createdBy',
+                'cashHolder',
                 'verifiedBySs',
                 'approvedBySm',
             ]);
