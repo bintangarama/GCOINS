@@ -15,12 +15,16 @@
 ## 2. Security
 
 ### Authentication
-- PIN/Password hashed with **bcrypt** (cost factor 12) or **Argon2id**
+- PIN/Password hashed with **bcrypt** (cost factor 12) or **Argon2id**; input login dibatasi `max:64` karakter (jauh di bawah batas truncating bcrypt 72 byte)
 - Session cookie: HTTP-Only, Secure, SameSite=Lax
 - Session TTL: 24 hours, stored in database (`sessions` table)
-- **Immediate Session Revocation**: Deactivating a user (`DeactivateUserAction`) or resetting their PIN (`ResetPinAction`) immediately purges all active rows for that user from `sessions`; `EnsureStoreScope` middleware also validates `is_active === true` on every request and invalidates the session immediately if deactivated
+- **Immediate Session Revocation & Cross-Device Rotation**: Deactivating a user (`DeactivateUserAction`) or resetting their PIN (`ResetPinAction`) immediately purges all active rows for that user from `sessions`; changing own PIN (`ChangePinAction`) revokes all other device sessions in `sessions`, rotates `remember_token`, and regenerates the active session ID; `EnsureStoreScope` middleware validates `is_active === true` on every request and invalidates the session immediately if deactivated
+- **Forced First-Login / Post-Reset PIN Change**: New accounts (`CreateUserAction`, `ImportUsersAction`) and PIN-reset accounts (`ResetPinAction`) are flagged `must_change_pin = true` and restricted by `EnsurePinIsChanged` (`pin.changed`) middleware to `/profile` and `/logout` until updated with a strong 6–14 digit PIN (`StrongPinRule` + `different:current_pin`)
 - CSRF protection on all state-changing requests (Laravel default)
-- Rate limiting on login endpoint: 5 attempts per minute per IP
+- **Multi-Key Rate Limiting**:
+  - Login (`throttle:login`): 5 attempts/minute per `nik|ip`, 10 attempts/minute per `nik` (anti distributed brute-force), and 30 attempts/minute per `ip` (safe for shared store Wi-Fi/NAT)
+  - Change PIN (`throttle:pin-change`): 5 attempts/minute per `user_id|ip`
+- **Hardened Auth Attack Surface**: Unused Laravel Fortify & Passkeys routes (`/register`, `/forgot-password`, `/reset-password`, `/passkeys/*`, `/two-factor-*`) are completely disabled via `Fortify::ignoreRoutes()` and empty `config/fortify.php` features
 
 ### Authorization & Segregation of Duties (SoD)
 - Role-Based Access Control via Spatie Laravel-Permission

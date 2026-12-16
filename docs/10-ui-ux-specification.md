@@ -115,11 +115,11 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 ```
 📊 Dashboard
 📝 Bon Kas Kecil
-   ├── Daftar Bon (Badge: siap cair untuk SAC / wajib refund untuk pemohon)
+   ├── Daftar Bon / Bon Saya (Label "Bon Saya" & scoped ke milik sendiri untuk SOA/ME/CS/BM; Badge: siap cair untuk SAC / wajib refund untuk pemohon)
    ├── Antrean Persetujuan (SS/SAC/SM — Badge: pending_vouchers)
    ├── Penyelesaian Bon (SAC — Badge: unsettled_vouchers)
    └── Riwayat Rekap (Badge: pending_reimbursement_settlements khusus SAC)
-💰 Cash Opname
+💰 Cash Opname (SAC / SS / SM / SYSTEM_ADMIN — 403 untuk peran pemohon)
    ├── Sesi Aktif (SAC/SS/SM — Badge: actionable_opnames sesuai peran)
    └── Riwayat Opname (Semua tipe opname)
 🏦 Mutasi BRI
@@ -136,11 +136,17 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 
 ## 4. Page Specifications
 
-### 4.1. Login Page (`/login`)
-- Centered card layout dengan 1 ikon logo tunggal `GC` (tanpa kotak ganda bersarang) dan subjudul ringkas `SISTEM KAS & OPNAME TOKO`
-- Label ringkas tanpa keterangan kurung redundan: `NIK` (uppercase auto-format) dan `PIN Keamanan` (`PasswordInput`, `inputMode="numeric"`, `maxLength={6}`)
-- Checkbox `Tetap masuk di perangkat ini` dan tombol `Masuk` (tanpa footer dekoratif)
-- Tidak ada link registrasi (akun dibuat oleh admin/SM/SAC)
+### 4.1. Login, Profil & Manajemen Pengguna (`/login`, `/profile`, `/admin/users`)
+- **Login (`/login`)**:
+  - Centered card layout dengan 1 ikon logo tunggal `GC` (tanpa kotak ganda bersarang) dan subjudul ringkas `SISTEM KAS & OPNAME TOKO`
+  - Label ringkas tanpa keterangan kurung redundan: `NIK` (uppercase auto-format) dan `PIN Keamanan` (`PasswordInput`, `inputMode="numeric"`, menerima PIN awal 6 digit hingga PIN ubahan maks 14 digit secara aman)
+  - Checkbox `Tetap masuk di perangkat ini` dan tombol `Masuk` (tanpa footer dekoratif)
+  - Tidak ada link registrasi maupun route self-registration (akun dibuat oleh admin/SM/SAC)
+- **Profil & Ubah PIN (`/profile`)**:
+  - Ketika `user.must_change_pin === true`, tampilkan `<NoticeBanner tone="warning" title="Wajib Ganti PIN Keamanan">` secara kontekstual (tanpa kotak pastel-on-pastel) hingga pengguna memperbarui PIN sementara ke PIN pribadi 6–14 digit yang kuat.
+- **Manajemen Pengguna (`/admin/users`)**:
+  - Modal Tambah Pengguna & Reset PIN membatasi input PIN awal/sementara tepat 6 digit angka (`inputMode="numeric"`, `maxLength={6}`).
+  - Tombol aksi (*Edit*, *Reset PIN*, *Nonaktifkan/Aktifkan*) pada tabel desktop maupun kartu mobile hanya ditampilkan pada baris yang diizinkan oleh `UserPolicy` (`canManageUser`: disembunyikan untuk baris akun sendiri dan baris `SS`/`SM`/`SYSTEM_ADMIN` saat dilihat oleh `SAC`).
 
 ### 4.2. Dashboard (`/dashboard`)
 - **Banner Status Cash Opname Terbuka / Harian**:
@@ -152,19 +158,26 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
   4. **Sesi Opname Terakhir**: Status & hasil selisih, nominal selisih terakhir, nomor sesi, dan tanggal berformat Indonesia (`29 Okt 2026`).
 - **Role-Based Dashboard Pemohon (`REQUESTER_ROLES`: SOA, ME, CS, BM)**:
   - 4 kartu klik-langsung (`Ajukan Bon Kas Kecil`, `Siap Diambil di Kasir`, `Menunggu Review SS`, `Perlu Revisi / Ditolak` yang mencakup `REJECTED` dan `REJECTED_REFUND_PENDING`) + daftar 4 pengajuan terakhir yang dapat diklik.
+  - **Isolasi Payload Server**: `DashboardController` tidak meng-query maupun mengirimkan KPI finansial toko (plafon, bon gantung toko, saldo BRI, sesi opname, maupun feed aktivitas audit toko) pada props Inertia peran pemohon.
 - **Recent Activities Feed**:
   - 5 aktivitas terbaru dengan label tindakan berbahasa Indonesia yang mudah dibaca (tanpa ENUM mentah).
 
-### 4.3. Voucher List (`/vouchers`)
+### 4.3. Voucher List / Bon Saya (`/vouchers`)
+- **Role-Based Scoping & Presentation**:
+  - Bagi peran pemohon (`SOA`, `ME`, `CS`, `BM`): judul halaman & menu tampil sebagai **"Bon Saya"**, hanya memuat bon miliknya sendiri, menyembunyikan kolom & filter *Pemohon* serta checkbox seleksi baris, dan menampilkan nomor rekap KKCL (bila ada) sebagai teks statis (bukan tautan `/vouchers/settlements/{id}`).
+  - Bagi `SS`, `SAC`, `SM`: menampilkan seluruh bon toko kecuali `DRAFT` biasa milik pengguna lain (tetap menampilkan `DRAFT` milik sendiri dan `DRAFT` hasil *reissue*).
+  - Tombol CTA **"Ajukan Bon Baru"** hanya ditampilkan untuk peran yang berwenang membuat bon (`REQUESTER_ROLES`, `SS`, `SAC`; disembunyikan untuk `SM` dan `SYSTEM_ADMIN`).
 - **Tabel Data Interaktif**:
-  - Kolom: Checkbox Pilihan, No. Voucher, Tanggal Struk, Pemohon, Kategori, Keperluan, Nominal, Status, Aksi (`Detail`, serta tombol cepat `Edit` bagi pemilik bon berstatus `DRAFT`).
-  - **Sorting Kolom Interaktif**: Pengurutan instan *ascending* / *descending* pada kolom No. Voucher, Tanggal, Kategori, Nominal, dan Status.
-  - Filter: Status, Rentang Tanggal, Kategori, Pemohon.
-  - Pencarian Real-Time: Nomor voucher dan keperluan.
-  - Pagination: 20 data per halaman dengan link navigasi responsif.
-  - **Dual Bulk Action Bar (`DataTableBulkBar`)**:
-    - **Bulk Approve (`Setujui Bon Terpilih (N)`)**: Tampil bagi role approver (`SS`, `SAC`, `SM`) ketika baris terpilih mencakup bon berstatus `SUBMITTED` milik pengguna lain. Jika baris `SUBMITTED` yang dicentang seluruhnya milik pengguna sendiri, tampil indikator nonaktif `Milik Sendiri (Anti Self-Approve)`.
-    - **Bulk Export Excel (`Export Excel Terpilih (N)`)**: Tampil berdampingan bagi role yang memiliki wewenang ekspor (`SAC`, `SS`, `SM`, `SYSTEM_ADMIN`; disembunyikan untuk `SOA`).
+  - Kolom: Checkbox Pilihan (hanya bila peran memiliki aksi massal), No. Bon, Tanggal Struk, Pemohon (disembunyikan untuk peran pemohon), Kategori, Keperluan, Nominal, Status, Aksi (`Detail`, serta tombol cepat `Edit` bagi pemilik bon berstatus `DRAFT`).
+  - **Sorting Kolom Interaktif**: Pengurutan instan *ascending* / *descending* pada kolom No. Bon, Tanggal, Kategori, Nominal, dan Status.
+  - Filter: Status, Rentang Tanggal, Kategori, Pemohon (khusus non-pemohon).
+  - Pencarian Real-Time: Nomor bon dan keperluan.
+  - Pagination: 20 / 50 / 100 data per halaman dengan link navigasi responsif.
+  - **Bulk Action Bar (`DataTableBulkBar`)**:
+    - **Bulk Approve (`Setujui Bon Terpilih (N)`)**: Tampil bagi role approver (`SS`, `SAC`, `SM`) ketika baris terpilih mencakup bon berstatus `SUBMITTED` milik pengguna lain. Jika baris `SUBMITTED` yang dicentang seluruhnya milik pengguna sendiri, tampil indikator nonaktif `Milik Sendiri (Perlu Persetujuan Lain)`.
+    - **Bulk Disburse (`Cairkan Terpilih (N)`)**: Tampil bagi `SAC` untuk bon `APPROVED_SS`.
+    - **Bulk Reissue (`Ajukan Ulang Terpilih (N)`)**: Tampil bagi `SAC`/`SM` untuk bon `REFUNDED` berlampiran kuitansi tanpa pengganti aktif.
+    - **Bulk Export Excel (`Ekspor Excel Terpilih (N)`)**: Tampil berdampingan bagi role yang memiliki wewenang ekspor (`SAC`, `SS`, `SM`, `SYSTEM_ADMIN`; disembunyikan untuk peran pemohon).
 
 ### 4.3.1. Voucher Pending Approval Queue (`/vouchers/pending`)
 - Antrean khusus bagi supervisor/kasir/manager untuk meninjau bon yang menunggu persetujuan.
@@ -199,6 +212,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 - Header: voucher number, status badge, dates
 - Content: amount, purpose, category (dengan tombol koreksi `Ubah Kategori` sebelum `SETTLED`), requester info
 - Attachments: receipt and item evidence (zoomable photo lightbox atau kartu pratinjau `Buka Dokumen PDF` di tab baru untuk berkas `.pdf`)
+- Banner Status Rekap KKCL (`DISBURSED` terikat `settlement`): menampilkan nomor rekap; tombol `Buka Rekap` dan tautan `/vouchers/settlements/{id}` hanya dirender bagi `SAC`/`SS`/`SM`/`SYSTEM_ADMIN` (peran pemohon melihat teks nomor rekap statis).
 - Banner Peringatan Anti Self-Approval: ditampilkan secara informatif apabila approver (`SAC`/`SS`/`SM`) membuka bon `SUBMITTED` miliknya sendiri
 - Timeline: status & audit history with timestamps and actor names (`CREATE`, `UPDATE_VOUCHER`, `SUBMIT`, `RECALL_VOUCHER`, `RECLASSIFY_CATEGORY`, `APPROVE`, `DISBURSE`, `SETTLE`)
 - Action buttons (contextual per role and status):

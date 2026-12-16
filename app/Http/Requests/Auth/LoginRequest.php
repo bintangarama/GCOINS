@@ -24,7 +24,7 @@ class LoginRequest extends FormRequest
     {
         return [
             'nik' => ['required', 'string'],
-            'pin' => ['required', 'string'],
+            'pin' => ['required', 'string', 'max:64'],
             'remember' => ['nullable', 'boolean'],
         ];
     }
@@ -37,6 +37,7 @@ class LoginRequest extends FormRequest
         return [
             'nik.required' => 'NIK wajib diisi.',
             'pin.required' => 'PIN wajib diisi.',
+            'pin.max' => 'PIN yang dimasukkan tidak valid.',
         ];
     }
 }

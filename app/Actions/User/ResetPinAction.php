@@ -16,8 +16,8 @@ class ResetPinAction
      */
     public function execute(User $targetUser, string $newPin = '123456', ?string $ipAddress = null): void
     {
-        if (strlen($newPin) < 6) {
-            throw new \InvalidArgumentException('PIN minimal 6 digit.');
+        if (! preg_match('/^\d{6}$/', $newPin)) {
+            throw new \InvalidArgumentException('PIN harus terdiri dari 6 digit angka.');
         }
 
         $actor = Auth::user();

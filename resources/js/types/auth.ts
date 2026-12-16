@@ -24,6 +24,7 @@ export type User = {
     role: Role;
     phone_number: string | null;
     is_active: boolean;
+    must_change_pin?: boolean;
     store?: Store | null;
     created_at?: string;
     updated_at?: string;

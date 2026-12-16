@@ -38,7 +38,19 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
             'phone_number' => ['nullable', 'string', 'max:20'],
-            'pin' => ['nullable', 'string', 'min:6', 'max:10'],
+            'pin' => ['nullable', 'string', 'digits:6'],
+        ];
+    }
+
+    /**
+     * Custom error messages.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'pin.digits' => 'PIN awal harus terdiri dari 6 digit angka.',
         ];
     }
 }

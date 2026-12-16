@@ -138,6 +138,7 @@ test('import users action commit inserts users and creates audit log', function 
         'nik' => '10435099',
         'name' => 'Budi Santoso',
         'role' => 'SOA',
+        'must_change_pin' => true,
     ]);
 
     $this->assertDatabaseHas('audit_logs', [
@@ -146,6 +147,31 @@ test('import users action commit inserts users and creates audit log', function 
         'action' => 'IMPORT_USERS',
         'performed_by_id' => $this->sac->id,
     ]);
+});
+
+test('import users enforces exact 6 numeric digits for initial PIN', function () {
+    $spreadsheet = new Spreadsheet;
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->fromArray([
+        ['NIK', 'Nama Lengkap', 'Role', 'Nomor Telepon', 'PIN Awal'],
+        ['10435020', 'PIN Enam Digit', 'SOA', '08123456789', '123456'], // Valid
+        ['10435021', 'PIN Tujuh Digit', 'SOA', '08123456789', '1234567'], // Invalid (> 6)
+        ['10435022', 'PIN Huruf', 'SOA', '08123456789', '1234ab'], // Invalid (non-numeric)
+    ]);
+
+    $tempFile = tempnam(sys_get_temp_dir(), 'test_users_pin_').'.xlsx';
+    (new Xlsx($spreadsheet))->save($tempFile);
+
+    $action = app(ImportUsersAction::class);
+    $result = $action->preview($tempFile, $this->store);
+
+    expect(count($result['valid_rows']))->toBe(1)
+        ->and($result['valid_rows'][0]['nik'])->toBe('10435020')
+        ->and(count($result['error_rows']))->toBe(2);
+
+    if (file_exists($tempFile)) {
+        unlink($tempFile);
+    }
 });
 
 test('import vouchers action preview validates data correctly', function () {

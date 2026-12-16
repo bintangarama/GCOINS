@@ -31,8 +31,9 @@
 | T-SAP-01 | Universal Anti Self-Approval: SAC, SS, or SM cannot approve/reject own voucher (`FORBIDDEN_SELF_APPROVAL`) | Feature |
 | T-BAP-01 | Bulk Approve atomically rolls back entire batch if any voucher belongs to current approver (SAC/SS/SM) | Feature |
 | T-SEC-01 | Import commit re-validates tampered JSON rows server-side & enforces SoD role hierarchy | Feature |
-| T-SEC-02 | Deactivating user or resetting PIN immediately revokes active database sessions | Feature |
+| T-SEC-02 | Deactivating user or resetting PIN revokes all DB sessions; changing own PIN revokes other device sessions & rotates `remember_token` | Feature |
 | T-SEC-03 | Voucher file upload allows compressed images & `.pdf` (≤ 5 MB) while blocking non-whitelisted MIME/scripts | Feature |
+| T-SEC-04 | Auth & PIN Hardening: `must_change_pin` middleware enforcement, `StrongPinRule` + `different:current_pin`, `pin-change` & multi-key `login` throttle (`nik\|ip` + `nik`), and disabled Fortify routes (`404`) | Feature |
 | T-AMN-01 | Outflow rejected when amount > running balance (Zero-Deficit Guard) | Feature |
 | T-DC-01 | Anti self-approval on legacy pending BRI outflow | Feature |
 | T-DC-02 | Tiered Outflow: Legacy Outflow > Rp 500.000 requires SM approval (SS forbidden) | Feature |

@@ -25,7 +25,7 @@ Route::middleware('guest')->group(function () {
     Route::post('login', [AuthController::class, 'store'])->middleware('throttle:login');
 });
 
-Route::middleware(['auth', 'store.scope'])->group(function () {
+Route::middleware(['auth', 'store.scope', 'pin.changed'])->group(function () {
     Route::post('logout', [AuthController::class, 'destroy'])->name('logout');
 
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -41,7 +41,9 @@ Route::middleware(['auth', 'store.scope'])->group(function () {
     // Profile & Change PIN
     Route::prefix('profile')->name('profile.')->group(function () {
         Route::get('/', [ProfileController::class, 'show'])->name('show');
-        Route::put('pin', [ProfileController::class, 'updatePin'])->name('update-pin');
+        Route::put('pin', [ProfileController::class, 'updatePin'])
+            ->middleware('throttle:pin-change')
+            ->name('update-pin');
     });
 
     // Vouchers Module

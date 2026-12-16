@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Fortify;
 use Visus\Cuid2\Cuid2;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        Fortify::ignoreRoutes();
     }
 
     /**
@@ -35,8 +36,26 @@ class AppServiceProvider extends ServiceProvider
             return (new Cuid2($length))->toString();
         });
 
-        RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+        RateLimiter::for('login', function (Request $request): array {
+            $nik = Str::upper(trim((string) $request->input('nik', '')));
+            $ip = (string) $request->ip();
+
+            $limits = [
+                Limit::perMinute(5)->by("login:nik_ip:{$nik}|{$ip}"),
+                Limit::perMinute(30)->by("login:ip:{$ip}"),
+            ];
+
+            if ($nik !== '') {
+                $limits[] = Limit::perMinute(10)->by("login:nik:{$nik}");
+            }
+
+            return $limits;
+        });
+
+        RateLimiter::for('pin-change', function (Request $request): Limit {
+            $actorKey = $request->user()?->id ?? 'guest';
+
+            return Limit::perMinute(5)->by("pin-change:{$actorKey}|{$request->ip()}");
         });
 
         Model::preventLazyLoading(! app()->isProduction());

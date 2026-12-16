@@ -148,12 +148,15 @@ MUST generate an `audit_log` entry with:
 
 No financial state change may occur without an audit log entry.
 
-## Rule 11: Store Data Isolation
+## Rule 11: Store Data Isolation & Role-Based Visibility (Least Privilege)
 
 - Every query for financial data MUST be scoped by `store_id`
 - A user MUST NOT be able to view or modify data from another store
 - SYSTEM_ADMIN can view cross-store data but CANNOT modify financial data
-- This is enforced via Eloquent Global Scope on all models with `store_id`
+- This is enforced via Eloquent Global Scope on all models with `store_id` (and explicit `store_id` scoping on non-global-scoped models such as `AuditLog`, including filter dropdown metadata)
+- **Requester Own-Voucher Isolation**: Roles in `User::REQUESTER_ROLES` (`SOA`, `ME`, `CS`, `BM`) may ONLY view their own vouchers (`requester_id == current_user.id`) across both `/vouchers` and `/vouchers/{voucher}` (`PettyCashVoucherPolicy::view`). Any tampered `requester_id` filter parameter is ignored server-side.
+- **Ordinary Draft Privacy**: Unsubmitted ordinary `DRAFT` vouchers (`reissued_from_voucher_id == null`) remain private to their owner and are hidden from `SS`/`SAC`/`SM` until `SUBMITTED` (`DRAFT` vouchers created via `reissue` remain viewable by `SAC`/`SM` to support receipt-less reissue follow-up).
+- **Cash Opname & Dashboard Payload Isolation**: Requester roles are strictly forbidden (`403`) from all Cash Opname read endpoints (`/opname`, `/opname/active`, `/opname/{session}`), and `DashboardController` MUST NOT query or expose store-wide financial KPIs, opname totals, BRI balances, or audit logs in Inertia props for requester roles.
 
 ## Rule 12: Document Number Uniqueness
 
@@ -172,7 +175,7 @@ No financial state change may occur without an audit log entry.
    - Pengguna DILARANG mengubah level rolenya sendiri.
 3. **PIN Reset Isolation**:
    - SAC DILARANG me-reset PIN milik user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN` (hanya berwenang me-reset PIN staf pemohon dan sesama SAC).
-   - Panjang PIN minimal 6 digit numerik dan tidak boleh di-echo dalam plain text.
+   - Panjang PIN awal/reset tepat 6 digit numerik (`must_change_pin = true`) dan tidak boleh di-echo dalam plain text; ubah PIN mandiri wajib 6–14 digit numerik kuat (`different:current_pin`, bukan NIK/angka identik/deret berurutan), dilindungi throttle `pin-change`, serta mencabut sesi perangkat lain & merotasi `remember_token`.
 
 ## Rule 14: Polymorphic Cash Opname & Physical Audit Evidence
 

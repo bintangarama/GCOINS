@@ -185,6 +185,22 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
     const [statusConfirmUser, setStatusConfirmUser] = useState<User | null>(null);
 
+    const canManageUser = (target: User): boolean => {
+        if (!currentUser || currentUser.id === target.id) {
+            return false;
+        }
+
+        if (currentUser.role === 'SYSTEM_ADMIN') {
+            return true;
+        }
+
+        if (currentUser.role === 'SAC' && ['SS', 'SM', 'SYSTEM_ADMIN'].includes(target.role)) {
+            return false;
+        }
+
+        return ['SAC', 'SM'].includes(currentUser.role) && currentUser.store_id === target.store_id;
+    };
+
     const handleToggleStatus = (user: User) => {
         setStatusConfirmUser(user);
     };
@@ -347,30 +363,30 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                                 <StatusBadge status={userItem.is_active ? 'ACTIVE' : 'INACTIVE'} />
                                             </DataTableCell>
                                             <DataTableCell align="right" className="whitespace-nowrap">
-                                                <div className="inline-flex items-center gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleOpenEdit(userItem)}
-                                                        className="size-8 text-muted-foreground hover:text-foreground"
-                                                        title="Edit Pengguna"
-                                                        aria-label={`Edit ${userItem.name}`}
-                                                    >
-                                                        <Edit2 className="size-4" />
-                                                    </Button>
+                                                {canManageUser(userItem) ? (
+                                                    <div className="inline-flex items-center gap-1">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleOpenEdit(userItem)}
+                                                            className="size-8 text-muted-foreground hover:text-foreground"
+                                                            title="Edit Pengguna"
+                                                            aria-label={`Edit ${userItem.name}`}
+                                                        >
+                                                            <Edit2 className="size-4" />
+                                                        </Button>
 
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleOpenResetPin(userItem)}
-                                                        className="size-8 text-primary hover:bg-primary/10"
-                                                        title="Reset PIN"
-                                                        aria-label={`Reset PIN ${userItem.name}`}
-                                                    >
-                                                        <KeyRound className="size-4" />
-                                                    </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleOpenResetPin(userItem)}
+                                                            className="size-8 text-primary hover:bg-primary/10"
+                                                            title="Reset PIN"
+                                                            aria-label={`Reset PIN ${userItem.name}`}
+                                                        >
+                                                            <KeyRound className="size-4" />
+                                                        </Button>
 
-                                                    {currentUser?.id !== userItem.id && (
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
@@ -389,8 +405,10 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                                                 <CheckCircle2 className="size-4" />
                                                             )}
                                                         </Button>
-                                                    )}
-                                                </div>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">—</span>
+                                                )}
                                             </DataTableCell>
                                         </DataTableRow>
                                     ))
@@ -421,16 +439,16 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                             <StatusBadge status={userItem.role} />
                                             <span>{userItem.store ? `${userItem.store.code} — ${userItem.store.name}` : 'Sistem Pusat'}</span>
                                         </div>
-                                        <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-border/60">
-                                            <Button variant="outline" size="sm" onClick={() => handleOpenEdit(userItem)} className="h-9 text-xs gap-1">
-                                                <Edit2 className="size-3.5" />
-                                                Edit
-                                            </Button>
-                                            <Button variant="outline" size="sm" onClick={() => handleOpenResetPin(userItem)} className="h-9 text-xs gap-1 text-primary">
-                                                <KeyRound className="size-3.5" />
-                                                Reset PIN
-                                            </Button>
-                                            {currentUser?.id !== userItem.id && (
+                                        {canManageUser(userItem) && (
+                                            <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-border/60">
+                                                <Button variant="outline" size="sm" onClick={() => handleOpenEdit(userItem)} className="h-9 text-xs gap-1">
+                                                    <Edit2 className="size-3.5" />
+                                                    Edit
+                                                </Button>
+                                                <Button variant="outline" size="sm" onClick={() => handleOpenResetPin(userItem)} className="h-9 text-xs gap-1 text-primary">
+                                                    <KeyRound className="size-3.5" />
+                                                    Reset PIN
+                                                </Button>
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
@@ -441,8 +459,8 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                                 >
                                                     {userItem.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                                                 </Button>
-                                            )}
-                                        </div>
+                                            </div>
+                                        )}
                                     </DataTableMobileCard>
                                 ))}
                             </DataTableMobileList>
@@ -556,11 +574,16 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             </Label>
                             <Input
                                 id="pin"
+                                inputMode="numeric"
+                                maxLength={6}
                                 value={createForm.data.pin}
-                                onChange={(e) => createForm.setData('pin', e.target.value)}
+                                onChange={(e) => createForm.setData('pin', e.target.value.replace(/\D/g, ''))}
                                 placeholder="123456"
                                 className="font-mono tracking-widest"
                             />
+                            {createForm.errors.pin && (
+                                <p className="text-xs text-destructive">{createForm.errors.pin}</p>
+                            )}
                         </div>
 
                         <DialogFooter className="gap-2 pt-2">
@@ -673,7 +696,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             <Input
                                 id="reset-pin"
                                 value={resetPinForm.data.pin}
-                                onChange={(e) => resetPinForm.setData('pin', e.target.value)}
+                                onChange={(e) => resetPinForm.setData('pin', e.target.value.replace(/\D/g, ''))}
                                 placeholder="123456"
                                 inputMode="numeric"
                                 maxLength={6}

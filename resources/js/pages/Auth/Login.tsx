@@ -62,6 +62,7 @@ export default function Login() {
                                     id="nik"
                                     type="text"
                                     name="nik"
+                                    autoComplete="username"
                                     value={data.nik}
                                     onChange={(e) => setData('nik', e.target.value.toUpperCase())}
                                     placeholder="Masukkan NIK"
@@ -81,11 +82,12 @@ export default function Login() {
                                 <PasswordInput
                                     id="pin"
                                     name="pin"
+                                    autoComplete="current-password"
                                     value={data.pin}
                                     onChange={(e) => setData('pin', e.target.value)}
                                     placeholder="••••••"
                                     inputMode="numeric"
-                                    maxLength={6}
+                                    maxLength={64}
                                     required
                                     aria-invalid={Boolean(errors.pin) || undefined}
                                     className="h-11 sm:h-10 text-base sm:text-sm font-mono tracking-widest"

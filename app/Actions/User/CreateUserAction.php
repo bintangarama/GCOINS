@@ -28,6 +28,7 @@ class CreateUserAction
             'pin_hash' => Hash::make($pin),
             'phone_number' => $data['phone_number'] ?? null,
             'is_active' => true,
+            'must_change_pin' => true,
         ]);
 
         $user->syncRoles([$data['role']]);

@@ -20,6 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $pin_hash
  * @property string|null $phone_number
  * @property bool $is_active
+ * @property bool $must_change_pin
  */
 class User extends Authenticatable
 {
@@ -62,6 +63,7 @@ class User extends Authenticatable
         'pin_hash',
         'phone_number',
         'is_active',
+        'must_change_pin',
     ];
 
     protected $hidden = [
@@ -73,6 +75,7 @@ class User extends Authenticatable
     {
         return [
             'is_active' => 'boolean',
+            'must_change_pin' => 'boolean',
         ];
     }
 

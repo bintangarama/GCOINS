@@ -3,34 +3,40 @@
 ## Module 1: Authentication & User Management
 
 ### FR-AUTH-01: Login
-- User logs in with NIK (employee ID) + PIN/Password
-- PIN is 6-digit minimum, hashed with bcrypt/Argon2id
-- On success: create session cookie (HTTP-Only, 24h TTL)
+- User logs in with NIK (employee ID, auto-normalized uppercase di frontend & backend) + PIN
+- PIN awal/reset tepat 6 digit angka; PIN hasil ubahan 6–14 digit angka (endpoint login menerima hingga 64 karakter untuk kompatibilitas akun lama tanpa risiko DoS bcrypt), di-hash dengan bcrypt/Argon2id
+- Multi-key rate limiting (`throttle:login`): 5 percobaan/menit per `nik|ip`, 10/menit per `nik`, dan 30/menit per `ip` (mencegah satu staf mengunci satu toko pada Wi-Fi bersama sekaligus menahan brute-force lintas IP)
+- Route autentikasi bawaan Fortify/Passkeys yang tidak digunakan (`/register`, `/forgot-password`, `/reset-password`, `/passkeys/*`) dinonaktifkan penuh (`404`)
+- On success: create session cookie (HTTP-Only, 24h TTL); jika `user.must_change_pin === true`, langsung diarahkan ke `/profile`
 - On failure: show error, no hint about which field is wrong
 
 ### FR-AUTH-02: Logout
-- Destroy session cookie, redirect to login page
+- Destroy session cookie, redirect to login page (tetap dapat diakses saat `must_change_pin === true`)
 
-### FR-AUTH-03: Session Check & Immediate Revocation
+### FR-AUTH-03: Session Check, Forced PIN Change & Immediate Revocation
 - Every page load validates active session and verifies `user.is_active === true` via `EnsureStoreScope` middleware
 - Auto-redirect to login if session expired or account is deactivated mid-session (session immediately invalidated)
+- `EnsurePinIsChanged` (`pin.changed`) middleware memaksa pengguna dengan `must_change_pin === true` kembali ke `/profile` untuk setiap rute selain `profile.show`, `profile.update-pin`, dan `logout`
 
 ### FR-AUTH-04: Change PIN
-- Authenticated user can change their own PIN
+- Authenticated user can change their own PIN (`PUT /profile/pin`, dilindungi `throttle:pin-change` 5 percobaan/menit per `user_id|ip`)
 - Requires current PIN verification before change
+- PIN baru wajib 6–14 digit angka, berbeda dari PIN saat ini (`different:current_pin`), dan lolos `StrongPinRule` (tidak sama dengan NIK, bukan semua angka identik seperti `000000`, dan bukan deret angka berurutan naik/turun seperti `123456` atau `654321`)
+- Saat berhasil: mereset `must_change_pin = false`, merotasi `remember_token`, menghapus seluruh sesi aktif perangkat lain di tabel `sessions`, meregenerasi session ID saat ini, dan mengarahkan ke `/dashboard` jika sebelumnya berada dalam status wajib ganti PIN
 
 ### FR-AUTH-05: User CRUD & Segregation of Duties (SoD)
-- Create user: NIK, name, role, initial PIN (min 6 digits), phone number (optional)
+- Create user: NIK, name, role, initial PIN (tepat 6 digit angka, default `123456`), phone number (optional); otomatis menandai `must_change_pin = true` (termasuk user baru hasil impor Excel)
 - Edit user: name, role, phone number, active status
-- **Segregation of Duties (SoD)**:
-  - SAC DILARANG membuat atau mengubah user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN`. Hanya SM dan SYSTEM_ADMIN yang berwenang mengelola role $\ge$ SS.
-  - User DILARANG mengubah rolenya sendiri (anti-privilege escalation).
+- **Segregation of Duties (SoD) & Policy-Aligned UI**:
+  - SAC DILARANG membuat, mengedit, mereset PIN, atau menonaktifkan user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN`. Hanya SM dan SYSTEM_ADMIN yang berwenang mengelola role $\ge$ SS.
+  - User DILARANG mengubah role, mereset PIN, atau menonaktifkan dirinya sendiri (anti-privilege escalation).
+  - Halaman Manajemen Pengguna (`Admin/Users.tsx`) menyembunyikan tombol aksi (*Edit*, *Reset PIN*, *Nonaktifkan/Aktifkan*) pada baris akun sendiri dan baris di luar kewenangan peran aktor (selaras dengan `UserPolicy`).
 - Deactivate user: soft — set `is_active = false` dan langsung menghapus seluruh sesi aktif (`sessions` table purge) milik user tersebut. User tidak bisa menonaktifkan dirinya sendiri.
 - **PIN Reset Safeguards**:
-  - SAC hanya boleh me-reset PIN user dengan role `SOA` atau `SAC`.
+  - SAC hanya boleh me-reset PIN user dengan role pemohon (`SOA`, `ME`, `CS`, `BM`) atau sesama `SAC` di toko yang sama.
   - SAC DILARANG me-reset PIN milik `SS`, `SM`, atau `SYSTEM_ADMIN`.
   - User tidak boleh me-reset PIN miliknya sendiri via endpoint admin.
-  - Reset PIN menghasilkan PIN sementara 6 digit tanpa mencetak PIN terbuka di response log, serta otomatis mencabut seluruh sesi aktif user target di tabel `sessions`.
+  - Reset PIN wajib tepat 6 digit angka sementara tanpa mencetak PIN terbuka di response/flash message, menandai `must_change_pin = true`, mereset `remember_token`, serta otomatis mencabut seluruh sesi aktif user target di tabel `sessions`.
 
 ### FR-AUTH-06: SYSTEM_ADMIN Store Management
 - Create new store (code, name, address, imprest fund)
@@ -95,15 +101,19 @@
 - Voucher exits K_bon
 
 ### FR-VCH-10: Voucher List & Filter
-- Filterable by: status, date range, requester, category
+- **Role-Based Visibility Scoping (Least Privilege)**:
+  - Peran pemohon (`User::REQUESTER_ROLES`: `SOA`, `ME`, `CS`, `BM`) hanya melihat bon miliknya sendiri (`requester_id == current_user.id`) dengan judul halaman **Bon Saya**; parameter filter `requester_id` diabaikan di server, kolom/filter *Pemohon* dan checkbox aksi massal disembunyikan.
+  - Peran operasional/manajemen (`SS`, `SAC`, `SM`) melihat seluruh bon tokonya **kecuali `DRAFT` biasa (`reissued_from_voucher_id = null`) milik pengguna lain**; `DRAFT` hasil *reissue* (`reissued_from_voucher_id != null`) tetap dapat dilihat agar alur pengajuan ulang bon tanpa struk tetap konsisten.
+- Filterable by: status, date range, requester (non-pemohon), category
 - Searchable by: voucher number, purpose
-- Paginated (default 20 per page)
+- Paginated (default 20 per page; opsi 20 / 50 / 100)
 - Sortable by: date, amount, status
 
 ### FR-VCH-11: Voucher Detail View
-- Full voucher info + attached photos (zoomable)
+- **Access Guard (`PettyCashVoucherPolicy::view`)**: Peran pemohon (`SOA`, `ME`, `CS`, `BM`) hanya dapat membuka detail bon miliknya sendiri (`403 Forbidden` untuk bon orang lain); `DRAFT` biasa milik pengguna lain juga ditolak (`403`) bagi `SS`/`SAC`/`SM` sampai diajukan.
+- Full voucher info + attached photos/PDF (zoomable)
 - Status timeline with timestamps and actor names
-- Action buttons shown based on current user's role and voucher status
+- Action buttons & settlement recap links shown strictly based on current user's role and voucher status (peran pemohon melihat nomor rekap KKCL sebagai teks statis tanpa tautan `/vouchers/settlements/{id}`)
 
 ### FR-VCH-12: Master Kategori Kas Kecil (Expense Categories)
 - **Roles**: `SYSTEM_ADMIN` (Global Nasional), `SAC`/`SM` (Custom Store)

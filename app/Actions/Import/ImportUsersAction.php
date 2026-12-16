@@ -85,8 +85,8 @@ class ImportUsersAction
                 $errors[] = 'Role tidak valid atau tidak diizinkan. Pilihan: '.implode(', ', $allowedRoles);
             }
 
-            if (strlen($pin) < 6 || strlen($pin) > 10) {
-                $errors[] = 'PIN awal harus 6 sampai 10 karakter.';
+            if (! preg_match('/^\d{6}$/', $pin)) {
+                $errors[] = 'PIN awal harus terdiri dari 6 digit angka.';
             }
 
             $rowData = [
@@ -150,9 +150,9 @@ class ImportUsersAction
                 ]);
             }
 
-            if (strlen($pin) < 6 || strlen($pin) > 10) {
+            if (! preg_match('/^\d{6}$/', $pin)) {
                 throw ValidationException::withMessages([
-                    "valid_rows.{$index}.pin" => 'PIN awal harus terdiri dari 6 hingga 10 karakter.',
+                    "valid_rows.{$index}.pin" => 'PIN awal harus terdiri dari 6 digit angka.',
                 ]);
             }
         }
@@ -179,6 +179,7 @@ class ImportUsersAction
                     'pin_hash' => Hash::make((string) $row['pin']),
                     'phone_number' => ! empty($row['phone_number']) ? trim((string) $row['phone_number']) : null,
                     'is_active' => true,
+                    'must_change_pin' => true,
                 ]);
 
                 if (method_exists($user, 'assignRole')) {

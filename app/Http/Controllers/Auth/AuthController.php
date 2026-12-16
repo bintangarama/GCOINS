@@ -26,12 +26,16 @@ class AuthController extends Controller
      */
     public function store(LoginRequest $request, LoginAction $loginAction): RedirectResponse
     {
-        $loginAction->execute(
+        $user = $loginAction->execute(
             nik: $request->validated('nik'),
             pin: $request->validated('pin'),
             remember: (bool) $request->validated('remember', false),
             request: $request
         );
+
+        if ($user->must_change_pin) {
+            return redirect()->route('profile.show');
+        }
 
         return redirect()->intended(route('dashboard'));
     }

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginAction
@@ -18,7 +19,8 @@ class LoginAction
      */
     public function execute(string $nik, string $pin, bool $remember = false, ?Request $request = null): User
     {
-        $user = User::where('nik', $nik)->first();
+        $normalizedNik = Str::upper(trim($nik));
+        $user = User::where('nik', $normalizedNik)->first();
 
         if (! $user || ! Hash::check($pin, $user->pin_hash)) {
             throw ValidationException::withMessages([

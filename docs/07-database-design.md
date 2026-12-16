@@ -78,7 +78,9 @@
 | `role` | VARCHAR(20) | NO | `SOA` | `SYSTEM_ADMIN`, `SM`, `SAC`, `SS`, `SOA`, `ME`, `CS`, `BM` |
 | `pin_hash` | VARCHAR(255) | NO | — | bcrypt/Argon2id hash |
 | `phone_number` | VARCHAR(20) | YES | NULL | WhatsApp contact |
-| `is_active` | BOOLEAN | NO | TRUE | |
+| `is_active` | BOOLEAN | NO | TRUE | Account active status |
+| `must_change_pin` | BOOLEAN | NO | FALSE | TRUE for newly created, imported, or PIN-reset users until PIN is updated |
+| `remember_token` | VARCHAR(100) | YES | NULL | Rotated on PIN change, cleared on PIN reset |
 | `created_at` | DATETIME | NO | NOW() | |
 | `updated_at` | DATETIME | NO | NOW() | |
 

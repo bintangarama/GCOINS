@@ -49,7 +49,7 @@ class UsersImportTemplate implements FromCollection, ShouldAutoSize, WithHeading
             'Nama Lengkap',
             'Role (SM/SAC/SS/SOA/ME/CS/BM)',
             'Nomor Telepon',
-            'PIN Awal (min 6 digit)',
+            'PIN Awal (6 digit)',
         ];
     }
 

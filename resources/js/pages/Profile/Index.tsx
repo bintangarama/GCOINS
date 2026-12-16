@@ -5,6 +5,7 @@ import {
     KeyRound,
     Building2,
     Shield,
+    ShieldAlert,
     CheckCircle2,
     Eye,
     EyeOff,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -52,6 +54,16 @@ export default function ProfileIndex() {
                     icon={UserIcon}
                     description="Info akun dan pengaturan PIN"
                 />
+
+                {user?.must_change_pin && (
+                    <NoticeBanner
+                        tone="warning"
+                        icon={ShieldAlert}
+                        title="Wajib Ganti PIN Keamanan"
+                    >
+                        Akun Anda masih menggunakan PIN awal atau hasil reset dari admin. Segera buat PIN pribadi baru (6–14 digit angka) untuk membuka akses ke seluruh menu toko.
+                    </NoticeBanner>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* User Info Card */}
@@ -114,7 +126,7 @@ export default function ProfileIndex() {
                                     Ubah PIN Keamanan
                                 </CardTitle>
                                 <CardDescription>
-                                    Gunakan minimal 6 angka untuk PIN baru.
+                                    Gunakan 6 hingga 14 digit angka. Hindari angka yang sama semua, berurutan, atau sama dengan NIK.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -129,6 +141,8 @@ export default function ProfileIndex() {
                                                 id="current_pin"
                                                 type={showCurrentPin ? 'text' : 'password'}
                                                 inputMode="numeric"
+                                                autoComplete="current-password"
+                                                maxLength={64}
                                                 value={data.current_pin}
                                                 onChange={(e) => setData('current_pin', e.target.value)}
                                                 placeholder="Masukkan PIN lama"
@@ -159,9 +173,11 @@ export default function ProfileIndex() {
                                                 id="new_pin"
                                                 type={showNewPin ? 'text' : 'password'}
                                                 inputMode="numeric"
+                                                autoComplete="new-password"
+                                                maxLength={14}
                                                 value={data.new_pin}
-                                                onChange={(e) => setData('new_pin', e.target.value)}
-                                                placeholder="Minimal 6 karakter"
+                                                onChange={(e) => setData('new_pin', e.target.value.replace(/\D/g, ''))}
+                                                placeholder="6 hingga 14 digit angka"
                                                 className="pr-10 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wider"
                                                 required
                                             />
@@ -189,8 +205,10 @@ export default function ProfileIndex() {
                                                 id="new_pin_confirmation"
                                                 type={showConfirmPin ? 'text' : 'password'}
                                                 inputMode="numeric"
+                                                autoComplete="new-password"
+                                                maxLength={14}
                                                 value={data.new_pin_confirmation}
-                                                onChange={(e) => setData('new_pin_confirmation', e.target.value)}
+                                                onChange={(e) => setData('new_pin_confirmation', e.target.value.replace(/\D/g, ''))}
                                                 placeholder="Ulangi PIN baru"
                                                 className="pr-10 h-10 sm:h-9 font-mono text-base sm:text-sm tracking-wider"
                                                 required

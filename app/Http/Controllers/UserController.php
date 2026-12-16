@@ -119,7 +119,9 @@ class UserController extends Controller
         Gate::authorize('resetPin', $user);
 
         $request->validate([
-            'pin' => ['nullable', 'string', 'min:6', 'max:10'],
+            'pin' => ['nullable', 'string', 'digits:6'],
+        ], [
+            'pin.digits' => 'PIN baru harus terdiri dari 6 digit angka.',
         ]);
 
         $newPin = $request->input('pin', '123456') ?: '123456';

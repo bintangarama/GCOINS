@@ -150,7 +150,14 @@ app/
 │   └── Notification.php
 ├── Scopes/
 │   └── StoreScope.php
+├── Http/Middleware/
+│   ├── EnsureStoreScope.php
+│   ├── EnsurePinIsChanged.php                  # Enforces must_change_pin redirect to /profile
+│   └── HandleInertiaRequests.php
+├── Rules/
+│   └── StrongPinRule.php                       # Rejects NIK, identical digits, and sequential PINs
 ├── Policies/
+│   ├── UserPolicy.php
 │   ├── VoucherPolicy.php
 │   ├── OpnameSessionPolicy.php
 │   └── BriFundPostingPolicy.php

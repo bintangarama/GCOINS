@@ -50,7 +50,7 @@ These are used in flash messages and policy rejections:
 | Method | URI | Controller | Action |
 |---|---|---|---|
 | GET | `/login` | `Auth\AuthController@create` | Show login form |
-| POST | `/login` | `Auth\AuthController@store` | Authenticate (throttled) |
+| POST | `/login` | `Auth\AuthController@store` | Authenticate (`throttle:login`: `nik\|ip`, `nik`, `ip`; redirects to `/profile` if `must_change_pin`) |
 | POST | `/logout` | `Auth\AuthController@destroy` | Logout |
 
 ### Dashboard
@@ -62,7 +62,7 @@ These are used in flash messages and policy rejections:
 | Method | URI | Controller | Action |
 |---|---|---|---|
 | GET | `/profile` | `ProfileController@show` | View profile and change PIN form |
-| PUT | `/profile/pin` | `ProfileController@updatePin` | Update PIN with current PIN verification |
+| PUT | `/profile/pin` | `ProfileController@updatePin` | Update PIN (`throttle:pin-change`, 6–14 digits, `StrongPinRule`, revokes other sessions & rotates `remember_token`) |
 
 ### Vouchers & Settlement Rekap (KKCL)
 | Method | URI | Controller | Action |

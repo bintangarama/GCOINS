@@ -82,6 +82,7 @@ test('sm can create a new user and audit log is recorded', function () {
         'role' => 'SOA',
         'store_id' => $this->store->id,
         'is_active' => true,
+        'must_change_pin' => true,
     ]);
 
     $this->assertDatabaseHas('audit_logs', [
@@ -112,7 +113,8 @@ test('sm can reset pin of another user', function () {
     $response->assertRedirect('/admin/users');
 
     $this->soaUser->refresh();
-    expect(Hash::check('112233', $this->soaUser->pin_hash))->toBeTrue();
+    expect(Hash::check('112233', $this->soaUser->pin_hash))->toBeTrue()
+        ->and($this->soaUser->must_change_pin)->toBeTrue();
 
     $this->assertDatabaseHas('audit_logs', [
         'action' => 'RESET_PIN',
@@ -148,3 +150,24 @@ test('sm can toggle active status of another user', function () {
     $this->soaUser->refresh();
     expect($this->soaUser->is_active)->toBeTrue();
 });
+
+test('create user and reset PIN enforce exact 6 numeric digits', function (string $invalidPin) {
+    $this->actingAs($this->smUser);
+
+    $createResponse = $this->post('/admin/users', [
+        'nik' => 'SOA099',
+        'name' => 'Invalid Pin User',
+        'role' => 'SOA',
+        'pin' => $invalidPin,
+    ]);
+    $createResponse->assertSessionHasErrors('pin');
+
+    $resetResponse = $this->post("/admin/users/{$this->soaUser->id}/reset-pin", [
+        'pin' => $invalidPin,
+    ]);
+    $resetResponse->assertSessionHasErrors('pin');
+})->with([
+    '5 digits' => '12345',
+    '7 digits' => '1234567',
+    'non-numeric' => '12ab56',
+]);

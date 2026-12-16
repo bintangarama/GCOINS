@@ -70,6 +70,8 @@ SOA (Per-store, basic)
 
 | Action | SOA | SS | SAC | SM | SYSADMIN |
 |---|:---:|:---:|:---:|:---:|:---:|
+| View own vouchers only (`Bon Saya`, `/vouchers` & `/vouchers/{id}`) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| View all store vouchers (excl. other users' ordinary `DRAFT`s) | ❌ | ✅ | ✅ | ✅ | ✅ |
 | Create & edit own draft, upload photos/PDF | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Delete own draft (soft delete) | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Submit for review (foto/PDF struk wajib) | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -100,6 +102,7 @@ SOA (Per-store, basic)
 
 | Action | SOA | SS | SAC | SM | SYSADMIN |
 |---|:---:|:---:|:---:|:---:|:---:|
+| View active opname workspace, history & session detail (`/opname*`) | ❌ | ✅ | ✅ | ✅ | ✅ |
 | Open new opname session (5 Types) | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Input/edit counts & POS Z-Report | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Input BRI mutation & sub-ledger | ❌ | ❌ | ✅ | ❌ | ❌ |
@@ -158,8 +161,8 @@ Untuk mutasi berstatus `PENDING_SS` (legacy/riwayat lampau), persetujuan tetap t
 3. **Pembatasan Reset PIN & Pencabutan Sesi Instan**:
    - SAC DILARANG me-reset PIN milik user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN`.
    - User tidak diperbolehkan me-reset PIN akunnya sendiri melalui endpoint reset (wajib menggunakan alur ubah PIN dengan verifikasi PIN lama).
-   - Panjang PIN minimal 6 digit numerik.
-   - Saat user dinonaktifkan (`is_active = false`) atau PIN-nya di-reset oleh admin, seluruh sesi login aktif user tersebut di tabel `sessions` dicabut seketika.
+   - Panjang PIN awal/reset tepat 6 digit numerik (otomatis menandai `must_change_pin = true` sehingga user wajib mengganti PIN pada login berikutnya); ubah PIN mandiri menerima 6–14 digit numerik kuat (tidak sama dengan PIN lama/NIK, bukan angka identik atau deret berurutan) dengan throttle 5x/menit dan mencabut sesi perangkat lain.
+   - Saat user dinonaktifkan (`is_active = false`) atau PIN-nya di-reset oleh admin, seluruh sesi login aktif user tersebut di tabel `sessions` dicabut seketika. Rate limiter login menerapkan batas kombinasi `nik|ip` (5/menit), per `nik` (10/menit), dan per `ip` (30/menit), serta seluruh route bawaan Fortify yang tidak digunakan dinonaktifkan.
 
 ### Rule 4: Store Isolation & Multi-Tenancy Binding
 - Users belong to exactly **one** store (`users.store_id` → `stores.id`).
@@ -174,3 +177,14 @@ Untuk mutasi berstatus `PENDING_SS` (legacy/riwayat lampau), persetujuan tetap t
 2. **Finalitas Rekapitulasi (KKCL Lock)**:
    - Voucher berstatus `DISBURSED` yang telah diikat ke dalam nomor rekapitulasi `PettyCashSettlement` seketika bertransisi menjadi `SETTLED`.
    - Voucher berstatus `SETTLED` yang telah memiliki `settlement_id` tidak dapat dimasukkan kembali ke rekapitulasi lain (*anti double-claim/double-settle*).
+
+### Rule 6: Requester Data Isolation & Draft Privacy (*Least Privilege*)
+1. **Isolasi Bon Milik Sendiri (`User::REQUESTER_ROLES`: `SOA`, `ME`, `CS`, `BM`)**:
+   - Pada `GET /vouchers` dan `GET /vouchers/{voucher}` (`PettyCashVoucherPolicy::view`), peran pemohon hanya boleh melihat bon dengan `requester_id == current_user.id`. Manipulasi parameter query `requester_id` diabaikan di server, daftar `requesters` tidak dikirim, dan akses langsung ke bon staf lain mengembalikan HTTP `403 Forbidden`.
+2. **Privasi Draft Bon**:
+   - Bon berstatus `DRAFT` biasa (`reissued_from_voucher_id == null`) bersifat privat bagi pemohon asli dan disembunyikan dari daftar maupun akses langsung (`403`) bagi `SS`, `SAC`, dan `SM` hingga bon diajukan (`SUBMITTED`). Pengecualian berlaku untuk `DRAFT` hasil *reissue* (`reissued_from_voucher_id != null`) agar `SAC`/`SM` tetap dapat memantau bon pengganti tanpa struk.
+3. **Larangan Akses Baca Cash Opname & Isolasi Payload Dashboard**:
+   - Peran pemohon dilarang mengakses seluruh endpoint baca Cash Opname (`/opname`, `/opname/active`, `/opname/{session}` → `403 Forbidden` via `CashOpnameSessionPolicy`).
+   - `DashboardController` tidak meng-query maupun mengirimkan data finansial toko (plafon, saldo BRI, opname, bon gantung, maupun feed `recent_activity` audit log) dalam payload Inertia bagi peran pemohon — hanya mengirim `my_recent_vouchers` dan `my_vouchers_summary`.
+4. **Isolasi Dropdown Audit Log**:
+   - Opsi filter `availableActions` dan `availableEntities` pada `AuditLogController` wajib di-scope ke `store_id` pengguna non-`SYSTEM_ADMIN`.
