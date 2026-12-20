@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Actions\User\CreateUserAction;
 use App\Actions\User\DeactivateUserAction;
 use App\Actions\User\ResetPinAction;
+use App\Actions\User\UpdateUserAction;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
-use App\Models\AuditLog;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +30,13 @@ class UserController extends Controller
 
         if ($currentUser->role !== 'SYSTEM_ADMIN') {
             $query->where('store_id', $currentUser->store_id);
+        } elseif ($request->filled('store_id')) {
+            $storeFilter = $request->input('store_id');
+            if ($storeFilter === 'global') {
+                $query->whereNull('store_id');
+            } else {
+                $query->where('store_id', $storeFilter);
+            }
         }
 
         if ($request->filled('search')) {
@@ -61,13 +68,16 @@ class UserController extends Controller
 
         $perPage = $this->resolvePerPage($request);
         $users = $query->paginate($perPage)->withQueryString();
-        $stores = $currentUser->role === 'SYSTEM_ADMIN' ? Store::where('is_active', true)->get() : [];
+        $stores = $currentUser->role === 'SYSTEM_ADMIN'
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'city', 'is_active'])
+            : [];
 
         return Inertia::render('Admin/Users', [
             'users' => $users,
             'stores' => $stores,
             'filters' => [
                 'search' => $request->input('search', ''),
+                'store_id' => $currentUser->role === 'SYSTEM_ADMIN' ? $request->input('store_id', '') : '',
                 'sort' => $sort,
                 'direction' => $direction,
             ],
@@ -87,28 +97,24 @@ class UserController extends Controller
     /**
      * Update the specified user.
      */
-    public function update(UpdateUserRequest $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, UpdateUserAction $updateUserAction): RedirectResponse
     {
         Gate::authorize('update', $user);
 
-        $oldValues = $user->only(['name', 'role', 'phone_number']);
-        $validated = $request->validated();
+        $result = $updateUserAction->execute(
+            user: $user,
+            validated: $request->validated(),
+            actor: $request->user(),
+            ipAddress: $request->ip()
+        );
 
-        $user->update($validated);
-        $user->syncRoles([$validated['role']]);
+        $message = 'Data pengguna berhasil diperbarui.';
+        if ($result['pending_old_store_vouchers_count'] > 0) {
+            $count = $result['pending_old_store_vouchers_count'];
+            $message .= " Catatan: masih terdapat {$count} bon belum selesai milik pengguna ini di toko sebelumnya.";
+        }
 
-        AuditLog::create([
-            'store_id' => $user->store_id,
-            'entity_name' => 'User',
-            'entity_id' => $user->id,
-            'action' => 'UPDATE_USER',
-            'performed_by_id' => $request->user()->id,
-            'old_values' => $oldValues,
-            'new_values' => $user->only(['name', 'role', 'phone_number']),
-            'ip_address' => $request->ip(),
-        ]);
-
-        return redirect()->route('admin.users.index')->with('success', 'Data pengguna berhasil diperbarui.');
+        return redirect()->route('admin.users.index')->with('success', $message);
     }
 
     /**

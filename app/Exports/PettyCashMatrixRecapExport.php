@@ -221,12 +221,16 @@ class PettyCashMatrixRecapExport implements Export, WithEvents, WithTitle
             ? $settlement->created_at->translatedFormat('d F Y')
             : now()->translatedFormat('d F Y');
 
-        $cityName = 'Karawang';
-        if (preg_match('/(Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Karawang|Bekasi|Bogor|Depok|Tangerang)/i', $storeName, $m)) {
-            $cityName = $m[1];
+        $cityName = trim((string) ($store?->city ?? ''));
+        if ($cityName === '') {
+            $cityPattern = '/\b(Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Karawang|Bekasi|Bogor|Depok|Tangerang|Cirebon|Cikarang|Purwakarta|Cilegon|Serang|Sukabumi|Tasikmalaya|Solo|Surakarta|Malang|Palembang|Medan|Denpasar|Makassar|Balikpapan|Banjarmasin|Pontianak|Manado|Padang|Pekanbaru|Batam|Lampung)\b/i';
+            if (preg_match($cityPattern, $storeName, $m) || preg_match($cityPattern, $storeAddress, $m)) {
+                $cityName = ucfirst(strtolower($m[1]));
+            }
         }
 
-        $sheet->setCellValue("B{$signRow}", "{$cityName}, {$createdDateStr}");
+        $dateLine = $cityName !== '' ? "{$cityName}, {$createdDateStr}" : $createdDateStr;
+        $sheet->setCellValue("B{$signRow}", $dateLine);
         $sheet->getStyle("B{$signRow}")->getFont()->setSize(9);
         $signRow++;
 
@@ -235,8 +239,11 @@ class PettyCashMatrixRecapExport implements Export, WithEvents, WithTitle
         $sheet->getStyle("B{$signRow}")->getFont()->setSize(9);
         $sheet->getStyle("E{$signRow}")->getFont()->setSize(9);
 
-        // Find Store Manager name
-        $smUser = User::where('store_id', $settlement->store_id)->where('role', 'SM')->first();
+        // Find Store Manager name (prefer active SM in the settlement's store)
+        $smUser = User::where('store_id', $settlement->store_id)
+            ->where('role', 'SM')
+            ->orderByDesc('is_active')
+            ->first();
         $smName = $smUser?->name ?? 'Store Manager';
         $sacName = $settlement->settledBy?->name ?? 'Store Administrative Clerk';
 

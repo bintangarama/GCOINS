@@ -187,7 +187,10 @@ class CreatePostingAction
             return $file;
         }
 
-        $path = $file->store('bri-postings', 'public');
+        $posting->loadMissing('store:id,code');
+        $storeCode = $posting->store?->code ?? 'STORE';
+        $subPath = "uploads/bri-postings/{$storeCode}/".now()->format('Y/m');
+        $path = $file->store($subPath, 'public');
         $url = Storage::url($path);
 
         Attachment::create([

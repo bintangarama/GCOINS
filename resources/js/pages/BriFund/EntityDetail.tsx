@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import AppLayout from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import {
 } from '@/components/shared/DataTable';
 import { Pagination } from '@/components/shared/Pagination';
 import { PaginatedBriPostings } from '@/types/bri';
+import { PageProps } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import {
     Building2,
@@ -46,6 +47,8 @@ interface BriFundEntityDetailProps {
     inflowTotalCents: number;
     outflowTotalCents: number;
     postings: PaginatedBriPostings;
+    selectedStoreId?: string | null;
+    selectedStore?: { id: string; code: string; name: string } | null;
 }
 
 export default function BriFundEntityDetail({
@@ -56,7 +59,13 @@ export default function BriFundEntityDetail({
     inflowTotalCents,
     outflowTotalCents,
     postings,
+    selectedStoreId = null,
+    selectedStore = null,
 }: BriFundEntityDetailProps) {
+    const { auth } = usePage<PageProps>().props;
+    const canCreatePosting = Boolean(auth.user && ['SAC', 'SS'].includes(auth.user.role));
+    const storeQuery = selectedStoreId ? `?store_id=${encodeURIComponent(selectedStoreId)}` : '';
+    const storeParam = selectedStoreId ? `&store_id=${encodeURIComponent(selectedStoreId)}` : '';
     const [selectedProofUrl, setSelectedProofUrl] = useState<string | null>(null);
 
     return (
@@ -64,46 +73,49 @@ export default function BriFundEntityDetail({
             title={`Rincian Mutasi — ${entityName}`}
             breadcrumbs={[
                 { title: 'Dashboard', href: '/dashboard' },
-                { title: 'Mutasi BRI', href: '/bri-funds' },
+                { title: 'Mutasi BRI', href: `/bri-funds${storeQuery}` },
                 {
                     title: `${entityName} (${category})`,
-                    href: `/bri-funds/entity/${encodeURIComponent(entityName)}?category=${encodeURIComponent(category)}`,
+                    href: `/bri-funds/entity/${encodeURIComponent(entityName)}?category=${encodeURIComponent(category)}${storeParam}`,
                 },
             ]}
         >
             <Head title={`Rincian Mutasi — ${entityName}`} />
 
             <div className="flex flex-col gap-6 max-w-7xl mx-auto">
-                {/* Header */}
                 {/* Page Header */}
                 <PageHeader
                     title={entityName}
-                    description={`Kategori: ${category}${customCategoryName ? ` (${customCategoryName})` : ''} • Rincian Mutasi Rekanan`}
+                    description={`Kategori: ${category}${customCategoryName ? ` (${customCategoryName})` : ''}${selectedStore ? ` · ${selectedStore.code} ${selectedStore.name}` : ''} · Rincian Mutasi Rekanan`}
                     icon={Building2}
-                    backHref="/bri-funds"
+                    backHref={`/bri-funds${storeQuery}`}
                 >
-                    <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-                    >
-                        <Link
-                            href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(entityName)}&category=${encodeURIComponent(category)}`}
-                        >
-                            <ArrowDownLeft className="size-4" />
-                            Catat Dana Masuk
-                        </Link>
-                    </Button>
-                    {runningBalanceCents > 0 && (
-                        <Button asChild size="sm" className="gap-1.5 bg-primary text-primary-foreground shadow-xs">
-                            <Link
-                                href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(entityName)}&category=${encodeURIComponent(category)}`}
+                    {canCreatePosting && (
+                        <>
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="gap-1.5 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
                             >
-                                <ArrowUpRight className="size-4" />
-                                Tarik Dana
-                            </Link>
-                        </Button>
+                                <Link
+                                    href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(entityName)}&category=${encodeURIComponent(category)}`}
+                                >
+                                    <ArrowDownLeft className="size-4" />
+                                    Catat Dana Masuk
+                                </Link>
+                            </Button>
+                            {runningBalanceCents > 0 && (
+                                <Button asChild size="sm" className="gap-1.5 bg-primary text-primary-foreground">
+                                    <Link
+                                        href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(entityName)}&category=${encodeURIComponent(category)}`}
+                                    >
+                                        <ArrowUpRight className="size-4" />
+                                        Tarik Dana
+                                    </Link>
+                                </Button>
+                            )}
+                        </>
                     )}
                 </PageHeader>
 

@@ -26,6 +26,7 @@ interface DailyClosingSwitcherProps {
     activeType: string;
     onSelectType: (type: OpnameType) => void;
     summaries: Record<string, TypeSummary>;
+    enabledTypes?: OpnameType[];
     disabled?: boolean;
 }
 
@@ -77,11 +78,29 @@ export function DailyClosingSwitcher({
     activeType,
     onSelectType,
     summaries,
+    enabledTypes,
     disabled = false,
 }: DailyClosingSwitcherProps) {
-    const approvedCount = TYPE_CONFIGS.filter(
+    const visibleConfigs =
+        enabledTypes && enabledTypes.length > 0
+            ? TYPE_CONFIGS.filter(({ type }) => enabledTypes.includes(type))
+            : TYPE_CONFIGS;
+
+    const totalCount = visibleConfigs.length;
+    const approvedCount = visibleConfigs.filter(
         ({ type }) => summaries[type]?.status === 'APPROVED'
     ).length;
+
+    const gridColsClass =
+        totalCount <= 1
+            ? 'sm:grid-cols-1 max-w-sm'
+            : totalCount === 2
+              ? 'sm:grid-cols-2'
+              : totalCount === 3
+                ? 'sm:grid-cols-2 md:grid-cols-3'
+                : totalCount === 4
+                  ? 'sm:grid-cols-2 md:grid-cols-4'
+                  : 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5';
 
     return (
         <div className="space-y-3">
@@ -89,18 +108,19 @@ export function DailyClosingSwitcher({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Penutupan Kas Harian (5 Sesi Opname)
+                        Penutupan Kas Harian ({totalCount} Sesi Opname)
                     </h2>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                     <span className="flex items-center gap-1">
-                        {approvedCount === 5 ? (
+                        {totalCount > 0 && approvedCount === totalCount ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                                <CheckCircle2 className="size-3.5" /> 5/5 Selesai Ditutup
+                                <CheckCircle2 className="size-3.5" /> {totalCount}/{totalCount} Selesai Ditutup
                             </span>
                         ) : (
                             <span>
-                                Progres: <strong className="text-foreground font-mono">{approvedCount}</strong> dari <strong className="text-foreground">5</strong> selesai
+                                Progres: <strong className="text-foreground font-mono">{approvedCount}</strong> dari{' '}
+                                <strong className="text-foreground">{totalCount}</strong> selesai
                             </span>
                         )}
                     </span>
@@ -108,9 +128,9 @@ export function DailyClosingSwitcher({
                         <div
                             className={cn(
                                 'h-full transition-all duration-300',
-                                approvedCount === 5 ? 'bg-emerald-600' : 'bg-primary'
+                                totalCount > 0 && approvedCount === totalCount ? 'bg-emerald-600' : 'bg-primary'
                             )}
-                            style={{ width: `${(approvedCount / 5) * 100}%` }}
+                            style={{ width: `${totalCount > 0 ? (approvedCount / totalCount) * 100 : 0}%` }}
                         />
                     </div>
                 </div>
@@ -120,9 +140,12 @@ export function DailyClosingSwitcher({
             <div
                 role="tablist"
                 aria-label="Tipe Cash Opname"
-                className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className={cn(
+                    'flex sm:grid gap-2.5 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                    gridColsClass
+                )}
             >
-                {TYPE_CONFIGS.map(({ type, title, description, icon: Icon, accentColor }) => {
+                {visibleConfigs.map(({ type, title, description, icon: Icon, accentColor }) => {
                     const isSelected = activeType === type;
                     const summary = summaries[type] || {
                         type,

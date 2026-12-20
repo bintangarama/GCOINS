@@ -3,9 +3,9 @@
 ## 1. Role Definitions
 
 ### SYSTEM_ADMIN — System Administrator
-- **Scope**: Global (cross-store)
-- **Purpose**: Technical/IT role for system management
-- **NOT a business role** — cannot perform financial operations
+- **Scope**: Global (cross-store, `store_id = NULL`)
+- **Purpose**: Technical/IT & regional oversight role for multi-store lifecycle management (add/toggle stores, assign/transfer users, manage global & store categories, toggle per-store opname types) and **read-only cross-store monitoring** (Multi-Store Dashboard, Vouchers, BRI Funds, Cash Opnames, KKCL Recaps, Audit Logs, Export/Import)
+- **NOT a financial operator** — cannot create/approve/disburse vouchers, open/verify/approve opnames, or record BRI fund mutations
 
 ### SM — Store Manager
 - **Scope**: Per-store
@@ -26,13 +26,17 @@
 ## 2. Role Hierarchy
 
 ```
-SYSTEM_ADMIN (Global)
-    └── Can create stores and assign initial SM
+SYSTEM_ADMIN (Global, Cross-Store)
+    ├── Create/activate/deactivate stores & assign initial SM
+    ├── Transfer users across stores (with active PIC anti-deadlock guard)
+    ├── Manage Global & Store-Specific categories & per-store opname types
+    └── Read-only oversight & export across all stores (Dashboard, Bon, BRI, Opname, KKCL, Audit)
 
 SM (Per-store, top tier)
-    ├── Final sign-off on opname sessions
+    ├── Final sign-off on opname sessions & emergency reject escape hatch
     ├── Approve/reject vouchers and legacy BRI outflows
-    └── Manage users within their store
+    ├── Manage users within their store & toggle non-KAS_KECIL opname types
+    └── Update store profile (name, city, address, imprest fund)
 
 SAC (Per-store, financial operator)
     ├── Open and operate opname sessions
@@ -63,8 +67,11 @@ SOA (Per-store, basic)
 | Create user (role ≥ SS: SS, SM, SYSADMIN) | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Change user role (role ≥ SS) | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Self-role modification | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Create new store | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Configure opname types/items | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Create new store (+ auto-provision + optional initial SM) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Activate / deactivate store (except last active store) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Transfer user across stores (PIC anti-deadlock guarded) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Toggle non-`KAS_KECIL` opname types per store | ❌ | ❌ | ❌ | ✅ (own store) | ✅ |
+| View Multi-Store Aggregated & Per-Store Dashboard | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ### Voucher Bon Kas Kecil & Settlement Rekap (KKCL)
 
@@ -82,8 +89,8 @@ SOA (Per-store, basic)
 | Disburse cash (DISBURSED) | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Generate & Settle Rekap KKCL (SETTLED) | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Cancel Rekap KKCL (Undo Settlement) | ❌ | ❌ | ✅ | ✅ | ✅ |
-| View Settlement Matrix & Archive | ❌ | ✅ | ✅ | ✅ | ❌ |
-| Print KKCL A4 Landscape & Export Excel | ❌ | ✅ | ✅ | ✅ | ❌ |
+| View Settlement Matrix & Archive | ❌ | ✅ | ✅ | ✅ | ✅ (read-only) |
+| Print KKCL A4 Landscape & Export Excel | ❌ | ✅ | ✅ | ✅ | ✅ |
 | Cancel post-disbursement | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Confirm refund (REFUNDED) | ❌ | ❌ | ✅ | ❌ | ❌ |
 
@@ -93,8 +100,8 @@ SOA (Per-store, basic)
 |---|:---:|:---:|:---:|:---:|:---:|
 | View active categories (dropdowns) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Manage Master Categories Index | ❌ | ❌ | ✅ | ✅ | ✅ |
-| Create/Edit Store-Specific Category | ❌ | ❌ | ✅ | ✅ | ❌ |
-| Toggle Store-Specific Category Status | ❌ | ❌ | ✅ | ✅ | ❌ |
+| Create/Edit Store-Specific Category | ❌ | ❌ | ✅ | ✅ | ✅ (target store) |
+| Toggle Store-Specific Category Status | ❌ | ❌ | ✅ | ✅ | ✅ |
 | Create/Edit Global Category | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Toggle Global Category Status | ❌ | ❌ | ❌ | ❌ | ✅ |
 
@@ -126,16 +133,16 @@ SOA (Per-store, basic)
 | Approve Legacy OUTFLOW ≤ Rp 500.000 | ❌ | ✅ | ❌** | ✅ | ❌ |
 | Approve Legacy OUTFLOW > Rp 500.000 | ❌ | ❌ | ❌** | ✅ | ❌ |
 | Reject Legacy OUTFLOW | ❌ | ✅ | ❌ | ✅ | ❌ |
-| View posting history & balances | ❌ | ✅ | ✅ | ✅ | ❌ |
+| View posting history & balances | ❌ | ✅ | ✅ | ✅ | ✅ (read-only) |
 
 ### Reports & Admin
 
 | Action | SOA | SS | SAC | SM | SYSADMIN |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Download BACO Excel (.xlsx) | ❌ | ✅ | ✅ | ✅ | ❌ |
-| Download voucher recap (incl. KKCL col) | ❌ | ✅ | ✅ | ✅ | ❌ |
-| Download settlement matrix Excel | ❌ | ✅ | ✅ | ✅ | ❌ |
-| Print-friendly A4 view (BACO & KKCL) | ❌ | ✅ | ✅ | ✅ | ❌ |
+| Download BACO Excel (.xlsx) | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Download voucher recap (incl. KKCL col) | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Download settlement matrix Excel | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Print-friendly A4 view (BACO & KKCL) | ❌ | ✅ | ✅ | ✅ | ✅ |
 | View audit logs | ❌ | ❌ | ✅ | ✅ | ✅ |
 | Import/Export data (vouchers, cats, etc.)| ❌ | ❌ | ✅ | ✅ | ✅ |
 
@@ -164,19 +171,22 @@ Untuk mutasi berstatus `PENDING_SS` (legacy/riwayat lampau), persetujuan tetap t
    - Panjang PIN awal/reset tepat 6 digit numerik (otomatis menandai `must_change_pin = true` sehingga user wajib mengganti PIN pada login berikutnya); ubah PIN mandiri menerima 6–14 digit numerik kuat (tidak sama dengan PIN lama/NIK, bukan angka identik atau deret berurutan) dengan throttle 5x/menit dan mencabut sesi perangkat lain.
    - Saat user dinonaktifkan (`is_active = false`) atau PIN-nya di-reset oleh admin, seluruh sesi login aktif user tersebut di tabel `sessions` dicabut seketika. Rate limiter login menerapkan batas kombinasi `nik|ip` (5/menit), per `nik` (10/menit), dan per `ip` (30/menit), serta seluruh route bawaan Fortify yang tidak digunakan dinonaktifkan.
 
-### Rule 4: Store Isolation & Multi-Tenancy Binding
-- Users belong to exactly **one** store (`users.store_id` → `stores.id`).
-- All queries automatically scoped by `store_id` via Eloquent Global Scope (`HasStoreScope`).
-- SYSTEM_ADMIN can view cross-store data but cannot perform financial business operations.
+### Rule 4: Store Isolation, Inactive Store Guard & Multi-Tenancy Transfer Safety
+- Store users belong to exactly **one** store (`users.store_id` → `stores.id`); `SYSTEM_ADMIN` has `store_id = NULL`.
+- All queries automatically scoped by `store_id` via Eloquent Global Scope (`HasStoreScope`); `SYSTEM_ADMIN` queries apply explicit `where('store_id', $storeId)` when filtering a single store.
+- **Inactive Store Lock**: Deactivating a store revokes all store users' sessions & `remember_token` immediately; both `LoginAction` and `EnsureStoreScope` block access for users belonging to an inactive store.
+- **User Transfer Safeguards (`UpdateUserAction`)**: Transferring a user across stores (or demoting an `SS`) is blocked if the user is the active `cash_holder_id` on a `SUBMITTED` opname session; otherwise `DRAFT` `cash_holder_id` references in the old store are cleared, sessions are revoked, old-store unread notifications are marked read, and notification views filter by active `store_id`.
+- `SYSTEM_ADMIN` can view/export cross-store data (read-only) and manage stores/users, but cannot perform financial business operations.
 - Cross-tenant data leakage dicegah di level database dan authorization policy.
 
 ### Rule 5: Dual-Scope Category Protection & Settlement Finality
-1. **Isolasi Master Kategori Global vs Toko**:
+1. **Isolasi Master Kategori Global vs Toko & Anti-Tabrakan Kode**:
    - Kategori Global (`store_id = NULL`) hanya boleh dikelola (create/update/toggle) oleh `SYSTEM_ADMIN`. Staf toko (`SAC`/`SM`) DILARANG mengubah nama, kode, atau status keaktifan kategori global.
-   - Kategori Khusus Toko (`store_id != NULL`) hanya boleh dibuat dan dikelola oleh `SAC` atau `SM` pada toko yang bersangkutan.
-2. **Finalitas Rekapitulasi (KKCL Lock)**:
-   - Voucher berstatus `DISBURSED` yang telah diikat ke dalam nomor rekapitulasi `PettyCashSettlement` seketika bertransisi menjadi `SETTLED`.
-   - Voucher berstatus `SETTLED` yang telah memiliki `settlement_id` tidak dapat dimasukkan kembali ke rekapitulasi lain (*anti double-claim/double-settle*).
+   - Kategori Khusus Toko (`store_id != NULL`) dikelola oleh `SAC`/`SM` toko terkait atau `SYSTEM_ADMIN` (dengan memilih toko target).
+   - **Bidirectional Code Collision Guard**: Kode kategori khusus toko tidak boleh bentrok dengan kode Global, dan kode kategori Global baru tidak boleh bentrok dengan kode kustom toko mana pun agar kolom matriks KKCL tidak pernah tertimpa.
+2. **Finalitas Rekapitulasi 2-Tahap (KKCL Lock)**:
+   - Voucher `DISBURSED` yang masuk ke rekap KKCL berstatus `SUBMITTED` (*Menunggu Cair Pusat*) langsung terkunci melalui `settlement_id` (anti double-recap, anti cancel, anti reklasifikasi kategori) sambil tetap berada di $K_{\text{bon}}$ sampai `SAC` mengonfirmasi dana cair pusat (`SETTLED`).
+   - Voucher yang sudah memiliki `settlement_id` tidak dapat dimasukkan kembali ke rekapitulasi lain (*anti double-claim/double-settle*).
 
 ### Rule 6: Requester Data Isolation & Draft Privacy (*Least Privilege*)
 1. **Isolasi Bon Milik Sendiri (`User::REQUESTER_ROLES`: `SOA`, `ME`, `CS`, `BM`)**:

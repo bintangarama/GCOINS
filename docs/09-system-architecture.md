@@ -78,21 +78,25 @@ app/
 │   │   ├── BulkApproveVouchersAction.php
 │   │   ├── RejectVoucherAction.php
 │   │   ├── DisburseVoucherAction.php
+│   │   ├── BulkDisburseVouchersAction.php
 │   │   ├── BatchSettleVouchersAction.php
+│   │   ├── ConfirmSettlementReimbursementAction.php
+│   │   ├── CancelSettlementAction.php
 │   │   ├── CancelVoucherAction.php
 │   │   ├── DeleteVoucherAction.php
-│   │   └── RefundVoucherAction.php
+│   │   ├── RefundVoucherAction.php
+│   │   ├── ReissueVoucherAction.php
+│   │   └── BulkReissueVouchersAction.php
 │   ├── Category/
 │   │   ├── CreateCategoryAction.php
-│   │   ├── UpdateCategoryAction.php
-│   │   └── ToggleCategoryStatusAction.php
-│   ├── Settlement/
-│   │   └── CreateSettlementAction.php
+│   │   └── UpdateCategoryAction.php
 │   ├── Opname/
 │   │   ├── OpenSessionAction.php
 │   │   ├── UpdateDenominationsAction.php
 │   │   ├── UpdateBriSubledgerAction.php
+│   │   ├── UpdateCashHolderAction.php
 │   │   ├── SubmitSessionAction.php
+│   │   ├── ConfirmPicSessionAction.php
 │   │   ├── VerifySessionAction.php
 │   │   ├── RejectSessionAction.php
 │   │   ├── SignOffSessionAction.php
@@ -106,7 +110,10 @@ app/
 │   │   ├── ApproveOutflowAction.php
 │   │   └── RejectOutflowAction.php
 │   ├── Store/
-│   │   └── UpdateStoreSettingsAction.php
+│   │   ├── CreateStoreAction.php
+│   │   ├── UpdateStoreSettingsAction.php
+│   │   ├── ToggleStoreStatusAction.php
+│   │   └── ToggleOpnameConfigAction.php
 │   ├── Notification/
 │   │   ├── MarkAllNotificationsAsReadAction.php
 │   │   ├── MarkNotificationAsReadAction.php
@@ -118,11 +125,13 @@ app/
 │   │   └── ImportVouchersAction.php
 │   └── User/
 │       ├── CreateUserAction.php
+│       ├── UpdateUserAction.php
 │       ├── ResetPinAction.php
 │       └── DeactivateUserAction.php
 ├── Services/
 │   ├── DocumentNumberGenerator.php
 │   ├── BriBalanceService.php
+│   ├── StoreOpnameProvisioner.php
 │   └── Opname/
 │       ├── Contracts/OpnameReconcilerInterface.php
 │       ├── OpnameReconcilerFactory.php
@@ -203,25 +212,24 @@ storage/
             ├── vouchers/
             │   └── {store_code}/
             │       └── {YYYY}/{MM}/
-            │           ├── PCV-001-receipt.webp
-            │           └── PCV-001-item.webp
-            ├── bank_proofs/
+            │           ├── {hash}.webp / .pdf
+            │           └── {ulid}.webp (reissue clone)
+            ├── bri-postings/
             │   └── {store_code}/
             │       └── {YYYY}/{MM}/
-            │           └── slip-inflow-001.webp
+            │           └── {hash}.webp / .pdf
             ├── opname/
             │   └── {store_code}/
             │       └── {YYYY}/{MM}/
-            │           ├── statement-scan.webp
-            │           └── signed-ba-scan.webp
-            └── exports/
+            │           ├── statement-scan.webp / .pdf
+            │           └── signed-ba-scan.webp / .pdf
+            └── resolutions/
                 └── {store_code}/
                     └── {YYYY}/{MM}/
-                        ├── BACO-001-KKCL-10435-IX-2026.xlsx
-                        └── BACO-001-KKCL-10435-IX-2026.pdf
+                        └── {hash}.webp
 ```
 
-- Files organized by store code, year, and month
+- All new uploads are automatically partitioned by `store_code/YYYY/MM` (legacy `/storage/vouchers/...`, `/storage/bri-postings/...`, `/storage/opnames/...` paths remain readable without file migration)
 - Symlink: `php artisan storage:link` → `public/storage` → `storage/app/public`
 - Nginx serves static files directly from `/storage/` path
 - **Storage URL Strategy**: Disks `public` menggunakan URL relatif `env('STORAGE_URL', '/storage')`. Ini memastikan bahwa file gambar/lampiran dapat diakses oleh browser dari origin/domain/IP mana pun tanpa dependensi pada nilai `APP_URL=http://localhost` di file `.env`.
@@ -305,16 +313,24 @@ resources/
     └── app.blade.php              # Inertia root template
 ```
 
-## 6. Backup Strategy
+## 6. Backup Strategy & Multi-Store Sizing
+
+Dikelola terpusat melalui [`deploy/cron-backup.sh`](../deploy/cron-backup.sh) (membaca `DB_DATABASE` secara dinamis dari `.env` dengan `umask 077` dan `trap` pembersih `/tmp`):
+
+- **Database SQLite (Harian — Retensi 30 Hari)**:
+  - Menggunakan `sqlite3 .backup` (WAL-safe, bukan `cp` mentah) + verifikasi `PRAGMA integrity_check;`.
+  - Disimpan terkompresi di `/var/backups/gcoins/db/gcoins_db_YYYYMMDD_HHMMSS.tar.gz`.
+- **Lampiran `storage/app/public` (Mingguan setiap Minggu — Retensi 4 Arsip Terbaru)**:
+  - Di-stream langsung dengan `tar -czf` ke `/var/backups/gcoins/storage/gcoins_storage_YYYYMMDD_HHMMSS.tar.gz` **tanpa menduplikasi ke `/tmp`** agar disk VPS tidak penuh pada operasional multi-toko.
+  - Mendukung flag manual `--include-storage` (backup penuh kapan saja) dan `--db-only`.
+- **Sinkronisasi Offsite & Sizing 4–5 Toko**:
+  - Disarankan menambahkan cron `rclone sync /var/backups/gcoins <remote>:gcoins-backups` setiap malam setelah backup lokal.
+  - Untuk 1–3 toko, VPS 1 GB RAM + 2 GB Swap (`pm.max_children = 3`) memadai; untuk 4–5 toko aktif bersamaan saat tutup kasir, direkomendasikan 2 GB RAM dengan `pm.max_children = 5`.
 
 ```bash
-# Daily cron job (via supervisor or crontab)
-# Backup SQLite database file
-0 2 * * * cp /path/to/gcoins.sqlite /path/to/backups/gcoins-$(date +\%Y\%m\%d).sqlite
+# Crontab produksi (jam 02:00 WIB): DB harian (30 hari) + storage otomatis tiap Minggu (4 arsip)
+0 2 * * * /var/www/gcoins/deploy/cron-backup.sh >> /var/log/gcoins-backup.log 2>&1
 
-# Keep last 30 days
-0 3 * * * find /path/to/backups/ -name "gcoins-*.sqlite" -mtime +30 -delete
-
-# Backup uploads directory (weekly)
-0 4 * * 0 tar -czf /path/to/backups/uploads-$(date +\%Y\%m\%d).tar.gz /path/to/storage/app/public/uploads/
+# Opsional: sinkronisasi offsite jam 02:30 WIB
+30 2 * * * rclone sync /var/backups/gcoins gdrive:gcoins-backups --transfers 2 >> /var/log/gcoins-offsite.log 2>&1
 ```

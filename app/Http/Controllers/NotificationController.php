@@ -22,6 +22,7 @@ class NotificationController extends Controller
 
         $query = Notification::withoutGlobalScopes()
             ->where('user_id', $user->id)
+            ->when($user->store_id, fn ($q) => $q->where('store_id', $user->store_id))
             ->latest('created_at');
 
         if ($filter === 'unread') {
@@ -35,6 +36,7 @@ class NotificationController extends Controller
 
         $unreadCount = Notification::withoutGlobalScopes()
             ->where('user_id', $user->id)
+            ->when($user->store_id, fn ($q) => $q->where('store_id', $user->store_id))
             ->whereNull('read_at')
             ->count();
 

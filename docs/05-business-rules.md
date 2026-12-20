@@ -148,11 +148,13 @@ MUST generate an `audit_log` entry with:
 
 No financial state change may occur without an audit log entry.
 
-## Rule 11: Store Data Isolation & Role-Based Visibility (Least Privilege)
+## Rule 11: Store Data Isolation, Multi-Store Lifecycle & Role-Based Visibility (Least Privilege)
 
 - Every query for financial data MUST be scoped by `store_id`
 - A user MUST NOT be able to view or modify data from another store
-- SYSTEM_ADMIN can view cross-store data but CANNOT modify financial data
+- **Inactive Store Lock**: Deactivating a store (`ToggleStoreStatusAction`, forbidden on the last active store) immediately revokes all active sessions & `remember_token` of its users; both `LoginAction` and `EnsureStoreScope` reject access for users of inactive stores.
+- **User Transfer & Notification Safety (`UpdateUserAction`)**: Transferring a user to another store (or changing role away from `SS`) is blocked while the user is designated `cash_holder_id` on an active `SUBMITTED` opname session (preventing Stage 2 deadlock); `DRAFT` `cash_holder_id` links in the old store are cleared, sessions revoked, old-store unread notifications marked read, and notification feeds (`HandleInertiaRequests`, `NotificationController`, `MarkAllNotificationsAsReadAction`) are strictly filtered by the user's active `store_id`.
+- **`SYSTEM_ADMIN` Cross-Store Oversight (Read-Only)**: `SYSTEM_ADMIN` (`store_id = null`) can view and export cross-store data with explicit `where('store_id', $storeId)` filtering (since `StoreScope` is bypassed) across Dashboard, Vouchers, BRI Funds, Opnames, Settlements, Audit Logs, and Import/Export, but CANNOT perform financial mutations and MUST NOT see store-operational CTAs (`Ajukan Bon Baru`, `Catat Mutasi`, `Buka Sesi Aktif`).
 - This is enforced via Eloquent Global Scope on all models with `store_id` (and explicit `store_id` scoping on non-global-scoped models such as `AuditLog`, including filter dropdown metadata)
 - **Requester Own-Voucher Isolation**: Roles in `User::REQUESTER_ROLES` (`SOA`, `ME`, `CS`, `BM`) may ONLY view their own vouchers (`requester_id == current_user.id`) across both `/vouchers` and `/vouchers/{voucher}` (`PettyCashVoucherPolicy::view`). Any tampered `requester_id` filter parameter is ignored server-side.
 - **Ordinary Draft Privacy**: Unsubmitted ordinary `DRAFT` vouchers (`reissued_from_voucher_id == null`) remain private to their owner and are hidden from `SS`/`SAC`/`SM` until `SUBMITTED` (`DRAFT` vouchers created via `reissue` remain viewable by `SAC`/`SM` to support receipt-less reissue follow-up).
@@ -177,10 +179,11 @@ No financial state change may occur without an audit log entry.
    - SAC DILARANG me-reset PIN milik user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN` (hanya berwenang me-reset PIN staf pemohon dan sesama SAC).
    - Panjang PIN awal/reset tepat 6 digit numerik (`must_change_pin = true`) dan tidak boleh di-echo dalam plain text; ubah PIN mandiri wajib 6–14 digit numerik kuat (`different:current_pin`, bukan NIK/angka identik/deret berurutan), dilindungi throttle `pin-change`, serta mencabut sesi perangkat lain & merotasi `remember_token`.
 
-## Rule 14: Polymorphic Cash Opname & Physical Audit Evidence
+## Rule 14: Polymorphic Cash Opname, Per-Store Type Toggle & Physical Audit Evidence
 
-1. **5 Polymorphic Cash Types**:
-   Sistem mendukung 5 tipe cash count harian: `KAS_KECIL`, `KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, dan `GIFT_VOUCHER`.
+1. **5 Polymorphic Cash Types & Per-Store Activation (`StoreOpnameConfig.is_active`)**:
+   - Sistem mendukung 5 tipe cash count harian: `KAS_KECIL`, `KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, dan `GIFT_VOUCHER`, yang otomatis di-provision beserta 40 item pecahan standar saat pembuatan toko baru (`StoreOpnameProvisioner`).
+   - `SM` (toko sendiri) atau `SYSTEM_ADMIN` dapat menonaktifkan/mengaktifkan 4 tipe opsional (`KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, `GIFT_VOUCHER`) per toko melalui `ToggleOpnameConfigAction`. `KAS_KECIL` bersifat **wajib aktif**, dan penonaktifan ditolak bila tipe tersebut masih memiliki sesi terbuka (`DRAFT`/`SUBMITTED`/`CONFIRMED_PIC`/`VERIFIED_SS`). Tipe nonaktif diblokir pada `OpenSessionAction` dan disembunyikan dari `DailyClosingSwitcher`.
 2. **Z-Report Physical Proof Guard (KAS_BESAR)**:
    - Sesi opname bertipe `KAS_BESAR` wajib memiliki minimal 1 baris referensi Register POS (Z-Report).
    - Seluruh baris referensi Z-Report wajib melampirkan foto fisik struk Z-Report asli (`proof_attachment_url != null`).
@@ -213,10 +216,12 @@ No financial state change may occur without an audit log entry.
    - **Tahap 2 — Konfirmasi Dana Cair (`SETTLED` / Dana Cair)**: Setelah transfer penggantian dari pusat benar-benar diterima di rekening BRI toko, SAC mengonfirmasi pencairan (`POST /vouchers/settlements/{settlement}/confirm-reimbursement`). Status rekap dan seluruh bon di dalamnya beralih menjadi `SETTLED` (`reimbursed_at` & `settled_at` tercatat), keluar dari $K_{\text{bon}}$ secara bersamaan dengan naiknya $K_{\text{bri}}$, serta menyinkronkan sesi Cash Opname `DRAFT` aktif jika ada.
 3. **Anti Double-Settlement & Recapped-Voucher Locking**:
    - Seluruh bon yang telah terikat `settlement_id` (baik pada rekap `SUBMITTED` maupun `SETTLED`) tidak dapat diikutsertakan pada rekapitulasi lain, tidak dapat dibatalkan sepihak (`cancel`), dan tidak dapat diubah kategorinya (`reclassifyCategory`) sebelum rekap dibatalkan.
-4. **Dual-Scope Category Governance**:
+4. **Dual-Scope Category Governance & Bidirectional Code Collision Guard**:
    - Kategori Kas Kecil beroperasi dalam 2 skop: **Global** (`store_id = NULL`) dan **Store-Specific** (`store_id = current_store_id`).
    - Dropdown formulir voucher dan matriks rekapitulasi menggabungkan seluruh kategori global aktif dan kategori kustom aktif milik toko pemohon (`scopeForStore`).
    - Pengguna toko dilarang memodifikasi atau menonaktifkan kategori global.
+   - **Anti-Tabrakan Kode Global ↔ Toko**: Kategori toko tidak boleh memakai kode yang sudah terdaftar di Global, dan kategori Global baru tidak boleh memakai kode yang sudah digunakan oleh toko mana pun (berlaku pada `CreateCategoryAction` dan `ImportCategoriesAction`) agar kolom pivot matriks KKCL tidak pernah saling menimpa.
+   - Identitas kop surat, alamat, kota tanda tangan (`stores.city`), dan nama Store Manager pada cetakan & Excel KKCL selalu diambil dinamis dari data toko terkait (tanpa fallback hardcode toko/manajer tertentu).
 5. **Columnar Accounting Matrix Invariant**:
    - Rekapitulasi menyajikan pivot matriks: setiap voucher dipetakan ke 1 kolom kategori yang sesuai.
    - Total per baris voucher = jumlah kolom kategori.

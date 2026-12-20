@@ -33,16 +33,23 @@ class UpdateStoreSettingsAction
         return DB::transaction(function () use ($store, $user, $data, $ipAddress) {
             $oldValues = [
                 'name' => $store->name,
+                'city' => $store->city,
                 'address' => $store->address,
             ];
 
+            $city = array_key_exists('city', $data)
+                ? (trim((string) $data['city']) !== '' ? trim((string) $data['city']) : null)
+                : $store->city;
+
             $store->update([
                 'name' => $data['name'] ?? $store->name,
+                'city' => $city,
                 'address' => $data['address'] ?? $store->address,
             ]);
 
             $newValues = [
                 'name' => $store->name,
+                'city' => $store->city,
                 'address' => $store->address,
             ];
 

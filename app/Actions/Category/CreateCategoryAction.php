@@ -34,17 +34,42 @@ class CreateCategoryAction
 
         $code = strtoupper(trim(Str::slug($data['code'], '_')));
 
-        // Check uniqueness for this store_id scope
-        $exists = PettyCashCategory::query()
-            ->when($storeId === null, fn ($q) => $q->whereNull('store_id'))
-            ->when($storeId !== null, fn ($q) => $q->where('store_id', $storeId))
+        // Prevent bidirectional code collisions between Global and Store-specific categories
+        $existingGlobal = PettyCashCategory::whereNull('store_id')
             ->where('code', $code)
             ->exists();
 
-        if ($exists) {
+        if ($existingGlobal) {
             throw ValidationException::withMessages([
-                'code' => ["Kode kategori '{$code}' sudah digunakan."],
+                'code' => ["Kode kategori '{$code}' sudah digunakan pada kategori Global."],
             ]);
+        }
+
+        if ($storeId === null) {
+            $existingStoreCategory = PettyCashCategory::with('store:id,code,name')
+                ->whereNotNull('store_id')
+                ->where('code', $code)
+                ->first();
+
+            if ($existingStoreCategory) {
+                $storeLabel = $existingStoreCategory->store
+                    ? "{$existingStoreCategory->store->name} ({$existingStoreCategory->store->code})"
+                    : 'salah satu toko';
+
+                throw ValidationException::withMessages([
+                    'code' => ["Kode kategori '{$code}' sudah digunakan oleh toko {$storeLabel}. Gunakan kode lain agar tidak bentrok."],
+                ]);
+            }
+        } else {
+            $existingInStore = PettyCashCategory::where('store_id', $storeId)
+                ->where('code', $code)
+                ->exists();
+
+            if ($existingInStore) {
+                throw ValidationException::withMessages([
+                    'code' => ["Kode kategori '{$code}' sudah digunakan pada toko ini."],
+                ]);
+            }
         }
 
         $category = PettyCashCategory::create([

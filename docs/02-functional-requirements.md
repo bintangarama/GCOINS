@@ -14,8 +14,8 @@
 - Destroy session cookie, redirect to login page (tetap dapat diakses saat `must_change_pin === true`)
 
 ### FR-AUTH-03: Session Check, Forced PIN Change & Immediate Revocation
-- Every page load validates active session and verifies `user.is_active === true` via `EnsureStoreScope` middleware
-- Auto-redirect to login if session expired or account is deactivated mid-session (session immediately invalidated)
+- Every page load validates active session and verifies `user.is_active === true` **serta** `user.store.is_active === true` (untuk pengguna non-`SYSTEM_ADMIN`) via `EnsureStoreScope` middleware (dan dicek ulang pada `LoginAction` saat login)
+- Auto-redirect to login if session expired, account is deactivated mid-session, or user's store is deactivated (session immediately invalidated)
 - `EnsurePinIsChanged` (`pin.changed`) middleware memaksa pengguna dengan `must_change_pin === true` kembali ke `/profile` untuk setiap rute selain `profile.show`, `profile.update-pin`, dan `logout`
 
 ### FR-AUTH-04: Change PIN
@@ -24,13 +24,17 @@
 - PIN baru wajib 6–14 digit angka, berbeda dari PIN saat ini (`different:current_pin`), dan lolos `StrongPinRule` (tidak sama dengan NIK, bukan semua angka identik seperti `000000`, dan bukan deret angka berurutan naik/turun seperti `123456` atau `654321`)
 - Saat berhasil: mereset `must_change_pin = false`, merotasi `remember_token`, menghapus seluruh sesi aktif perangkat lain di tabel `sessions`, meregenerasi session ID saat ini, dan mengarahkan ke `/dashboard` jika sebelumnya berada dalam status wajib ganti PIN
 
-### FR-AUTH-05: User CRUD & Segregation of Duties (SoD)
-- Create user: NIK, name, role, initial PIN (tepat 6 digit angka, default `123456`), phone number (optional); otomatis menandai `must_change_pin = true` (termasuk user baru hasil impor Excel)
-- Edit user: name, role, phone number, active status
+### FR-AUTH-05: User CRUD, Multi-Store Transfer Safeguards & Segregation of Duties (SoD)
+- Create user: NIK, name, role, initial PIN (tepat 6 digit angka, default `123456`), phone number (optional), dan `store_id` (wajib dipilih oleh `SYSTEM_ADMIN` untuk peran toko; otomatis `null` untuk peran `SYSTEM_ADMIN`); otomatis menandai `must_change_pin = true` (termasuk user baru hasil impor Excel)
+- Edit user (`UpdateUserAction`): name, role, phone number, `store_id` (`SYSTEM_ADMIN` only), active status
+- **Multi-Store User Transfer Safeguards (`UpdateUserAction`)**:
+  - **Anti-Deadlock PIC Opname**: Memindahkan user ke toko lain atau mengubah peran keluar dari `SS` **DITOLAK** (`ValidationException`) apabila user masih tercatat sebagai Pemegang Kas / PIC (`cash_holder_id`) pada sesi Cash Opname berstatus `SUBMITTED` di toko asal.
+  - **Pembersihan Draft Lama**: Jika user pindah toko / keluar dari `SS` saat hanya tertaut pada sesi `DRAFT`, kolom `cash_holder_id` pada draft toko lama otomatis dikosongkan (`null`).
+  - **Pencabutan Sesi & Notifikasi Toko Lama**: Saat `store_id` berubah, seluruh sesi login aktif & `remember_token` langsung dicabut, notifikasi belum dibaca di toko lama ditandai terbaca (`read_at = now()`), dan pesan sukses menyertakan catatan non-blokir jika user meninggalkan bon yang belum selesai di toko sebelumnya.
 - **Segregation of Duties (SoD) & Policy-Aligned UI**:
   - SAC DILARANG membuat, mengedit, mereset PIN, atau menonaktifkan user dengan role `SS`, `SM`, atau `SYSTEM_ADMIN`. Hanya SM dan SYSTEM_ADMIN yang berwenang mengelola role $\ge$ SS.
   - User DILARANG mengubah role, mereset PIN, atau menonaktifkan dirinya sendiri (anti-privilege escalation).
-  - Halaman Manajemen Pengguna (`Admin/Users.tsx`) menyembunyikan tombol aksi (*Edit*, *Reset PIN*, *Nonaktifkan/Aktifkan*) pada baris akun sendiri dan baris di luar kewenangan peran aktor (selaras dengan `UserPolicy`).
+  - Halaman Manajemen Pengguna (`Admin/Users.tsx`) menyediakan filter toko khusus `SYSTEM_ADMIN` (`Semua Toko`, `Global / Pusat`, per unit cabang) dan menyembunyikan tombol aksi (*Edit*, *Reset PIN*, *Nonaktifkan/Aktifkan*) pada baris akun sendiri dan baris di luar kewenangan peran aktor (selaras dengan `UserPolicy`).
 - Deactivate user: soft — set `is_active = false` dan langsung menghapus seluruh sesi aktif (`sessions` table purge) milik user tersebut. User tidak bisa menonaktifkan dirinya sendiri.
 - **PIN Reset Safeguards**:
   - SAC hanya boleh me-reset PIN user dengan role pemohon (`SOA`, `ME`, `CS`, `BM`) atau sesama `SAC` di toko yang sama.
@@ -38,11 +42,11 @@
   - User tidak boleh me-reset PIN miliknya sendiri via endpoint admin.
   - Reset PIN wajib tepat 6 digit angka sementara tanpa mencetak PIN terbuka di response/flash message, menandai `must_change_pin = true`, mereset `remember_token`, serta otomatis mencabut seluruh sesi aktif user target di tabel `sessions`.
 
-### FR-AUTH-06: SYSTEM_ADMIN Store Management
-- Create new store (code, name, address, imprest fund)
-- Assign initial SM to a new store
-- Configure opname types per store (plafon, active/inactive)
-- Configure item definitions per opname type per store
+### FR-AUTH-06: Multi-Store Lifecycle & Per-Store Opname Configuration
+- **Tambah Toko Baru (`CreateStoreAction` — `SYSTEM_ADMIN` only)**: input kode toko (unik), nama toko, kota (`city`, digunakan pada tanda tangan KKCL), alamat, dan plafon kas kecil awal; otomatis men-seed 5 `StoreOpnameConfig` + 40 `OpnameItemDefinition` standar melalui `StoreOpnameProvisioner::provision()`, serta opsi membuat akun **Store Manager (`SM`) pertama** (`must_change_pin = true`).
+- **Aktifkan / Nonaktifkan Toko (`ToggleStoreStatusAction` — `SYSTEM_ADMIN` only)**: melarang penonaktifan satu-satunya toko yang masih aktif; saat dinonaktifkan, seluruh sesi login aktif dan `remember_token` staf toko tersebut langsung dicabut dan login baru ditolak.
+- **Toggle Tipe Opname Per Toko (`ToggleOpnameConfigAction` — `SM` toko sendiri & `SYSTEM_ADMIN`)**: mengaktifkan/menonaktifkan 4 tipe opname opsional (`KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, `GIFT_VOUCHER`) secara independen per toko. `KAS_KECIL` bersifat wajib aktif dan tidak dapat dinonaktifkan; tipe yang sedang memiliki sesi terbuka (`DRAFT`/`SUBMITTED`/`CONFIRMED_PIC`/`VERIFIED_SS`) juga ditolak dinonaktifkan. Status `is_active` dihormati oleh `OpenSessionAction`, `OpnameController::active()`, dan `DailyClosingSwitcher`.
+- **Dashboard & Pengawasan Multi-Toko (`SYSTEM_ADMIN`)**: `SYSTEM_ADMIN` memiliki mode **Semua Toko** (KPI agregat + tabel ringkasan per toko) dan mode **Detail 1 Toko** (`/dashboard?store_id=...`) serta filter `?store_id=` *read-only* di Daftar Bon, Mutasi BRI, Riwayat Opname, Riwayat Rekap KKCL, Log Aktivitas, dan Ekspor/Impor.
 
 ---
 
@@ -51,7 +55,7 @@
 ### FR-VCH-01: Create & Edit Draft
 - Roles: SOA, SS, SAC
 - Fields: amount (> 0, ≤ imprest fund), receipt_date (optional, default: today), purpose, category, receipt attachment (photo/PDF), item attachment (photo/PDF)
-- Auto-generate voucher number: `{SEQ}/{TYPE_CODE}/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
+- Auto-generate voucher number: `{YYMM}-{SEQ}` (misal `2612-01`, unik per toko, reset bulanan; bon historis tetap mempertahankan format `{SEQ}/KKCL/...`)
 - Status: `DRAFT`
 - Photos compressed client-side to WebP (≤ 250KB); PDF documents supported up to 5 MB; dual mobile actions (kamera langsung & galeri/file)
 - **Edit Draft (`GET /vouchers/{voucher}/edit`, `PUT /vouchers/{voucher}`)**: Pemohon asli (`requester_id == current_user.id`) dapat mengubah nominal, tanggal bon, keperluan, kategori, serta mempertahankan/mengganti/menghapus berkas bukti selama status masih `DRAFT` (mencatat `UPDATE_VOUCHER`), atau langsung menyimpan sekaligus mengajukan (`SUBMIT_VOUCHER`).
@@ -104,7 +108,8 @@
 - **Role-Based Visibility Scoping (Least Privilege)**:
   - Peran pemohon (`User::REQUESTER_ROLES`: `SOA`, `ME`, `CS`, `BM`) hanya melihat bon miliknya sendiri (`requester_id == current_user.id`) dengan judul halaman **Bon Saya**; parameter filter `requester_id` diabaikan di server, kolom/filter *Pemohon* dan checkbox aksi massal disembunyikan.
   - Peran operasional/manajemen (`SS`, `SAC`, `SM`) melihat seluruh bon tokonya **kecuali `DRAFT` biasa (`reissued_from_voucher_id = null`) milik pengguna lain**; `DRAFT` hasil *reissue* (`reissued_from_voucher_id != null`) tetap dapat dilihat agar alur pengajuan ulang bon tanpa struk tetap konsisten.
-- Filterable by: status, date range, requester (non-pemohon), category
+  - `SYSTEM_ADMIN` memiliki akses baca *read-only* lintas toko dengan filter `?store_id=` dan penanda kode toko di baris bon serta header detail (tanpa tombol buat/edit/setujui/cairkan).
+- Filterable by: status, date range, requester (non-pemohon), category, store (`SYSTEM_ADMIN`)
 - Searchable by: voucher number, purpose
 - Paginated (default 20 per page; opsi 20 / 50 / 100)
 - Sortable by: date, amount, status
@@ -116,14 +121,14 @@
 - Action buttons & settlement recap links shown strictly based on current user's role and voucher status (peran pemohon melihat nomor rekap KKCL sebagai teks statis tanpa tautan `/vouchers/settlements/{id}`)
 
 ### FR-VCH-12: Master Kategori Kas Kecil (Expense Categories)
-- **Roles**: `SYSTEM_ADMIN` (Global Nasional), `SAC`/`SM` (Custom Store)
+- **Roles**: `SYSTEM_ADMIN` (Global Nasional & kustom toko target), `SAC`/`SM` (Custom Store)
 - **10 Kategori Standar Gramedia**: `BDL`, `BBM_MOBIL`, `BBM_MOTOR`, `KERTAS_FORMULIR`, `BIAYA_PEMASARAN`, `IKLAN`, `ONGKIR`, `EMBALLAGE`, `KEP_RT`, `LAINNYA`
-- **Scope Isolation**: Store SAC/SM can only add/edit categories belonging to their store (`store_id`)
-- **Ordering**: Kolom `order` untuk menentukan urutan kolom pada tabel matriks rekap
+- **Scope Isolation & Bidirectional Collision Guard**: Store SAC/SM can only add/edit categories belonging to their store (`store_id`). Kode kategori toko dilarang menimpa kode kategori Global, dan kode kategori Global baru dilarang bentrok dengan kode kustom toko mana pun (berlaku pada `CreateCategoryAction` dan `ImportCategoriesAction`). Dua toko berbeda tetap dapat memiliki kode kustom non-global masing-masing.
+- **Ordering**: Kolom `sort_order` untuk menentukan urutan kolom pada tabel matriks rekap
 - **Status Toggle**: Aktif / Nonaktif tanpa menghapus data historis voucher yang ada
 
 ### FR-VCH-13: Rekapitulasi Kas Kecil 2-Tahap (KKCL Columnar Matrix Settlement)
-- **Role**: SAC only
+- **Role**: SAC only (pembuatan & konfirmasi cair pusat); `SS`/`SM`/`SYSTEM_ADMIN` dapat memantau & mengekspor
 - **Tahap 1 — Pembuatan Rekap (`SUBMITTED` / Menunggu Cair Pusat)**:
   - Memilih bon `DISBURSED` yang belum terikat rekap (`settlement_id = null`) secara massal untuk dibuatkan dokumen KKCL
   - Penomoran dokumen otomatis format resmi `{SEQ}/KKCL/{STORE_CODE}/{ROMAN_MONTH}/{YEAR}`
@@ -131,8 +136,9 @@
 - **Tahap 2 — Konfirmasi Dana Cair (`POST /vouchers/settlements/{settlement}/confirm-reimbursement`)**:
   - Khusus `SAC` melalui dialog konfirmasi ringan (tanggal dana masuk + catatan referensi mutasi opsional)
   - Mengubah rekap & seluruh bon terikat ke `SETTLED` (`reimbursed_at`, `reimbursed_by_id`, `settled_at`), mengeluarkan bon dari $K_{\text{bon}}$, dan otomatis menyinkronkan sesi Cash Opname `DRAFT` aktif jika ada
-- **Dual Format Output**:
-  - Direct Web Print A4 Landscape (`@media print` CSS 1:1 replika fisik lembar Karawang `GAM435`)
+- **Dual Format Output (100% Dinamis Per Toko)**:
+  - Kop nama toko, alamat, kode unit, kota tanda tangan (`stores.city`), serta nama penyusun (`SAC`) dan `SM` aktif diambil dinamis dari database toko terkait tanpa nilai hardcode.
+  - Direct Web Print A4 Landscape (`@media print`)
   - Excel Columnar Matrix Pivot (`.xlsx`) dengan formula `=SUM()` dan kotak tanda tangan SAC & SM
 
 ### FR-VCH-14: Validasi Bukti Pengajuan (Receipt Evidence Guard)
@@ -378,10 +384,10 @@
 ## Module 6: Notifications
 
 ### FR-NTF-01: In-App Notification Center
-- Bell icon in topbar with unread count badge
-- Dropdown list of recent notifications
+- Bell icon in topbar with unread count badge (scoped ke `store_id` aktif pengguna agar mutasi antar-toko tidak menampilkan tautan toko lama yang 403)
+- Dropdown list of recent notifications (maks. 10 terbaru dari toko aktif)
 - Click to navigate to relevant page
-- Mark as read (individual or all)
+- Mark as read (individual or all, scoped ke toko aktif)
 
 ### FR-NTF-02: Notification Triggers
 - Voucher submitted → notify SS/SAC (approvers)
@@ -398,7 +404,7 @@
 
 ### FR-IMP-01: Data Export (All Modules)
 - Export vouchers, BRI postings, users, audit logs, categories, settlements as .xlsx
-- Respect current store scope and query filters
+- Respect current store scope and query filters (`SYSTEM_ADMIN` memilih **Toko Target** melalui `?store_id=`)
 
 ### FR-IMP-02: Data Import (Migration Support)
 - Import users from .xlsx/.csv (with validation preview)
@@ -423,9 +429,9 @@
 
 ### FR-AUD-02: Audit Log Viewer
 - Roles: SAC, SM, SYSTEM_ADMIN
-- Filterable by: entity type, entity ID, action, actor, date range
+- Filterable by: store (`SYSTEM_ADMIN`), entity type, entity ID, action, actor, date range
 - Searchable by actor name
-- Paginated, sortable by date
+- Paginated, sortable by date, dengan penanda kode toko bagi `SYSTEM_ADMIN`
 
 ---
 

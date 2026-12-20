@@ -507,6 +507,14 @@
 - [x] Pencatatan jejak audit `CANCEL_SETTLEMENT_RECAP` dan `UNSETTLE_VOUCHER`
 - [x] Test suite `CancelSettlementTest.php` (5 skenario pengujian lulus 100%)
 
+#### 9.7 Multi-Store Enablement, `SYSTEM_ADMIN` Oversight & Blindspot Hardening
+- [x] Kolom `stores.city` (`2026_12_19_000001_add_city_to_stores_table`) & `StoreOpnameProvisioner` terpusat (auto-seed 5 `StoreOpnameConfig` + 40 `OpnameItemDefinition`)
+- [x] Manajemen siklus hidup toko (`CreateStoreAction` + opsi akun `SM` pertama, `ToggleStoreStatusAction` + pencabutan sesi instan, guard login & middleware toko nonaktif)
+- [x] Pembersihan 100% hardcode Karawang/SM pada `PettyCashMatrixRecapExport` & `SettlementDetail.tsx`
+- [x] Dashboard Multi-Toko `SYSTEM_ADMIN` (Mode Semua Toko + Detail 1 Toko) & pengawasan *read-only* dengan filter `?store_id=` di Bon, Mutasi BRI, Opname, Rekap KKCL, Audit Log, Pengguna, dan Ekspor/Impor
+- [x] Hardening blindspot 2–5 toko: pemisahan backup harian DB vs mingguan storage di `deploy/cron-backup.sh`, guard tabrakan kode kategori Global ↔ Toko + perbaikan `sort_order` impor, `UpdateUserAction` (anti-deadlock PIC opname + scoping notifikasi per `store_id`), identitas toko & penyembunyian CTA operasional di detail view `SYSTEM_ADMIN`, toggle aktif/nonaktif tipe opname non-`KAS_KECIL` per toko (`ToggleOpnameConfigAction`), serta standarisasi folder upload `uploads/{modul}/{storeCode}/YYYY/MM`
+- [x] Suite pengujian lengkap (`MultiStoreManagementTest`, `MultiStoreHardeningTest` — total **343 tests, 1.840 assertions, 100% lulus**)
+
 ### Acceptance Criteria
 - ✅ Seluruh celah keamanan (import tampering, MIME bypass, session zombie, self-approval lintas role) tertutup dan teruji otomatis
 - ✅ Dokumen nota/invoice berformat `.pdf` (≤ 5 MB) dapat diunggah dan dipratinjau pada bon kas kecil
@@ -514,6 +522,7 @@
 - ✅ `SS`/`SAC`/`SM` dapat mereklasifikasi kategori bon yang salah pilih hingga sebelum dikunci ke Rekap KKCL (`SETTLED`) dengan jejak audit lengkap
 - ✅ Kasir (`SAC`) atau Manager (`SM`) dapat membatalkan rekap KKCL (`Undo Settlement`) dengan alasan wajib, memulihkan voucher ke `DISBURSED` dan menyeimbangkan kembali $K_{\text{bon}}$
 - ✅ Sesi aktif cash opname menyajikan pemisahan acuan pokok plafon 5 juta dan selisih kas secara transparan dan mudah dipahami kasir/auditor
+- ✅ Operasional multi-toko (2–5 cabang) siap pakai penuh dengan pengawasan *read-only* `SYSTEM_ADMIN`, zero hardcode per cabang, toggle tipe opname per toko, dan backup VPS aman disk
 
 ---
 
@@ -521,6 +530,6 @@
 
 ### Planned Enhancements
 - [ ] Dashboard analytics (grafik tren variansi per tipe, velocity rekonsiliasi kasir)
-- [ ] PWA installability (Add to Home Screen untuk smartphone supervisor/manager)
+- [x] PWA installability (Add to Home Screen untuk smartphone supervisor/manager)
 - [ ] WhatsApp notification webhook integration
-- [ ] Multi-store aggregated dashboard untuk SYSTEM_ADMIN & Regional Auditor
+- [x] Multi-store aggregated dashboard untuk SYSTEM_ADMIN & Regional Auditor

@@ -66,6 +66,7 @@ interface UsersProps {
     stores: Store[];
     filters?: {
         search?: string;
+        store_id?: string;
         sort?: string;
         direction?: 'asc' | 'desc';
     };
@@ -74,8 +75,12 @@ interface UsersProps {
 export default function UsersPage({ users, stores, filters }: UsersProps) {
     const { auth } = usePage<PageProps>().props;
     const currentUser = auth.user;
+    const isSystemAdmin = currentUser?.role === 'SYSTEM_ADMIN';
+    const defaultStoreId =
+        stores.find((s) => s.is_active)?.id || stores[0]?.id || '';
 
     const [search, setSearch] = useState(filters?.search || '');
+    const [storeFilter, setStoreFilter] = useState(filters?.store_id || 'ALL');
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [editDialogOpen, setEditDialogOpen] = useState(false);
     const [resetPinDialogOpen, setResetPinDialogOpen] = useState(false);
@@ -83,7 +88,8 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
     React.useEffect(() => {
         setSearch(filters?.search || '');
-    }, [filters?.search]);
+        setStoreFilter(filters?.store_id || 'ALL');
+    }, [filters?.search, filters?.store_id]);
 
     const handleSort = (field: string) => {
         const currentSort = filters?.sort || 'created_at';
@@ -94,6 +100,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
             usersRoutes.index.url(),
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeFilter !== 'ALL' ? storeFilter : undefined,
                 sort: field,
                 direction: nextDirection,
                 per_page: perPage,
@@ -109,6 +116,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                 usersRoutes.index.url(),
                 {
                     search: search || undefined,
+                    store_id: isSystemAdmin && storeFilter !== 'ALL' ? storeFilter : undefined,
                     sort: filters?.sort || undefined,
                     direction: filters?.direction || undefined,
                     per_page: perPage,
@@ -118,11 +126,28 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
         }
     };
 
+    const handleStoreFilterChange = (val: string) => {
+        setStoreFilter(val);
+        const perPage = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('per_page') || undefined : undefined;
+        router.get(
+            usersRoutes.index.url(),
+            {
+                search: search || undefined,
+                store_id: val !== 'ALL' ? val : undefined,
+                sort: filters?.sort || undefined,
+                direction: filters?.direction || undefined,
+                per_page: perPage,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
     // Create User Form
     const createForm = useForm({
         nik: '',
         name: '',
         role: 'SOA' as Role,
+        store_id: defaultStoreId,
         phone_number: '',
         pin: '123456',
     });
@@ -131,6 +156,7 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
     const editForm = useForm({
         name: '',
         role: 'SOA' as Role,
+        store_id: '',
         phone_number: '',
     });
 
@@ -141,6 +167,8 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
 
     const handleOpenCreate = () => {
         createForm.reset();
+        createForm.setData('store_id', defaultStoreId);
+        createForm.clearErrors();
         setCreateDialogOpen(true);
     };
 
@@ -149,8 +177,10 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
         editForm.setData({
             name: user.name,
             role: user.role,
+            store_id: user.store_id || (user.role === 'SYSTEM_ADMIN' ? '' : defaultStoreId),
             phone_number: user.phone_number || '',
         });
+        editForm.clearErrors();
         setEditDialogOpen(true);
     };
 
@@ -229,31 +259,54 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                 {/* Filter and Search Bar */}
                 <Card>
                     <CardContent className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 w-full sm:max-w-sm">
-                            <div className="relative flex-1">
-                                <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                                <Input
-                                    placeholder="Cari NIK, nama, atau peran..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    onKeyDown={handleSearchKeyDown}
-                                    className="pl-9 h-10 sm:h-9 text-base sm:text-xs"
-                                />
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:max-w-xl">
+                            <div className="flex items-center gap-2 flex-1">
+                                <div className="relative flex-1">
+                                    <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <Input
+                                        placeholder="Cari NIK, nama, atau peran..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        onKeyDown={handleSearchKeyDown}
+                                        className="pl-9 h-10 sm:h-9 text-base sm:text-xs"
+                                    />
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() =>
+                                        router.get(
+                                            usersRoutes.index.url(),
+                                            {
+                                                search: search || undefined,
+                                                store_id: isSystemAdmin && storeFilter !== 'ALL' ? storeFilter : undefined,
+                                                per_page: getActivePerPageParam(),
+                                            },
+                                            { preserveState: true }
+                                        )
+                                    }
+                                    className="h-10 sm:h-9 px-3.5 text-xs shrink-0"
+                                >
+                                    Cari
+                                </Button>
                             </div>
-                            <Button
-                                type="button"
-                                size="sm"
-                                onClick={() =>
-                                    router.get(
-                                        usersRoutes.index.url(),
-                                        { search: search || undefined, per_page: getActivePerPageParam() },
-                                        { preserveState: true }
-                                    )
-                                }
-                                className="h-10 sm:h-9 px-3.5 text-xs shrink-0"
-                            >
-                                Cari
-                            </Button>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <Select value={storeFilter} onValueChange={handleStoreFilterChange}>
+                                    <SelectTrigger className="w-full sm:w-56 h-10 sm:h-9 text-base sm:text-xs">
+                                        <SelectValue placeholder="Semua Toko" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL" className="text-xs">Semua Toko</SelectItem>
+                                        <SelectItem value="global" className="text-xs">Global / Pusat</SelectItem>
+                                        {stores.map((s) => (
+                                            <SelectItem key={s.id} value={s.id} className="text-xs">
+                                                <span className="font-mono">{s.code}</span> — {s.name}
+                                                {!s.is_active ? ' (Nonaktif)' : ''}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium self-end sm:self-center">
                             Total Pengguna Terdaftar: <span className="font-bold num text-foreground">{users.total}</span>
@@ -529,9 +582,19 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             </Label>
                             <Select
                                 value={createForm.data.role}
-                                onValueChange={(val) => createForm.setData('role', val as Role)}
+                                onValueChange={(val) => {
+                                    const nextRole = val as Role;
+                                    createForm.setData('role', nextRole);
+                                    if (isSystemAdmin) {
+                                        if (nextRole === 'SYSTEM_ADMIN') {
+                                            createForm.setData('store_id', '');
+                                        } else if (!createForm.data.store_id) {
+                                            createForm.setData('store_id', defaultStoreId);
+                                        }
+                                    }
+                                }}
                             >
-                                <SelectTrigger>
+                                <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Pilih Peran" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -555,6 +618,42 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                 <p className="text-xs text-destructive">{createForm.errors.role}</p>
                             )}
                         </div>
+
+                        {isSystemAdmin && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="create-store" className="text-xs font-semibold">
+                                    Toko / Unit
+                                </Label>
+                                {createForm.data.role === 'SYSTEM_ADMIN' ? (
+                                    <Input
+                                        id="create-store"
+                                        value="Global / Lintas Toko"
+                                        disabled
+                                        className="bg-muted text-muted-foreground cursor-not-allowed text-xs"
+                                    />
+                                ) : (
+                                    <Select
+                                        value={createForm.data.store_id}
+                                        onValueChange={(val) => createForm.setData('store_id', val)}
+                                    >
+                                        <SelectTrigger id="create-store" className="w-full">
+                                            <SelectValue placeholder="Pilih Toko Penempatan" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    <span className="font-mono">{s.code}</span> — {s.name}
+                                                    {!s.is_active ? ' (Nonaktif)' : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {createForm.errors.store_id && (
+                                    <p className="text-xs text-destructive">{createForm.errors.store_id}</p>
+                                )}
+                            </div>
+                        )}
 
                         <div className="space-y-1.5">
                             <Label htmlFor="phone" className="text-xs font-semibold">
@@ -629,9 +728,19 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                             </Label>
                             <Select
                                 value={editForm.data.role}
-                                onValueChange={(val) => editForm.setData('role', val as Role)}
+                                onValueChange={(val) => {
+                                    const nextRole = val as Role;
+                                    editForm.setData('role', nextRole);
+                                    if (isSystemAdmin) {
+                                        if (nextRole === 'SYSTEM_ADMIN') {
+                                            editForm.setData('store_id', '');
+                                        } else if (!editForm.data.store_id) {
+                                            editForm.setData('store_id', defaultStoreId);
+                                        }
+                                    }
+                                }}
                             >
-                                <SelectTrigger>
+                                <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Pilih Peran" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -651,7 +760,46 @@ export default function UsersPage({ users, stores, filters }: UsersProps) {
                                     )}
                                 </SelectContent>
                             </Select>
+                            {editForm.errors.role && (
+                                <p className="text-xs text-destructive">{editForm.errors.role}</p>
+                            )}
                         </div>
+
+                        {isSystemAdmin && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-store" className="text-xs font-semibold">
+                                    Toko / Unit
+                                </Label>
+                                {editForm.data.role === 'SYSTEM_ADMIN' ? (
+                                    <Input
+                                        id="edit-store"
+                                        value="Global / Lintas Toko"
+                                        disabled
+                                        className="bg-muted text-muted-foreground cursor-not-allowed text-xs"
+                                    />
+                                ) : (
+                                    <Select
+                                        value={editForm.data.store_id}
+                                        onValueChange={(val) => editForm.setData('store_id', val)}
+                                    >
+                                        <SelectTrigger id="edit-store" className="w-full">
+                                            <SelectValue placeholder="Pilih Toko Penempatan" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    <span className="font-mono">{s.code}</span> — {s.name}
+                                                    {!s.is_active ? ' (Nonaktif)' : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {editForm.errors.store_id && (
+                                    <p className="text-xs text-destructive">{editForm.errors.store_id}</p>
+                                )}
+                            </div>
+                        )}
 
                         <div className="space-y-1.5">
                             <Label htmlFor="edit-phone" className="text-xs font-semibold">

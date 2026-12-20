@@ -10,8 +10,10 @@ export type Store = {
     id: string;
     code: string;
     name: string;
+    city?: string | null;
     address?: string | null;
     is_active: boolean;
+    users_count?: number;
     created_at?: string;
     updated_at?: string;
 };

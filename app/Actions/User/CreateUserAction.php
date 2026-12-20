@@ -17,7 +17,9 @@ class CreateUserAction
     public function execute(array $data, ?string $ipAddress = null): User
     {
         $actor = Auth::user();
-        $storeId = $data['store_id'] ?? ($actor?->role === 'SYSTEM_ADMIN' ? null : $actor?->store_id);
+        $storeId = $data['role'] === 'SYSTEM_ADMIN'
+            ? null
+            : ($data['store_id'] ?? ($actor?->role === 'SYSTEM_ADMIN' ? null : $actor?->store_id));
         $pin = $data['pin'] ?? '123456';
 
         $user = User::create([

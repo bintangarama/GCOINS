@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import {
 import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { PaginatedBriPostings, BriFundPosting } from '@/types/bri';
+import { PageProps, Store } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import {
     Building2,
@@ -51,6 +52,7 @@ import {
 interface BriFundPostingsProps {
     postings: PaginatedBriPostings;
     filters: {
+        store_id?: string;
         category?: string;
         entity_name?: string;
         type?: string;
@@ -63,6 +65,7 @@ interface BriFundPostingsProps {
     };
     categories: string[];
     entities: string[];
+    stores?: Store[];
 }
 
 export default function BriFundPostings({
@@ -70,8 +73,14 @@ export default function BriFundPostings({
     filters,
     categories,
     entities,
+    stores = [],
 }: BriFundPostingsProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+    const canCreatePosting = Boolean(auth.user && ['SAC', 'SS'].includes(auth.user.role));
+
     const [search, setSearch] = useState(filters.search || '');
+    const [storeId, setStoreId] = useState(filters.store_id || 'ALL');
     const [category, setCategory] = useState(filters.category || 'all');
     const [entityName, setEntityName] = useState(filters.entity_name || 'all');
     const [type, setType] = useState(filters.type || 'all');
@@ -81,6 +90,7 @@ export default function BriFundPostings({
 
     useEffect(() => {
         setSearch(filters.search || '');
+        setStoreId(filters.store_id || 'ALL');
         setCategory(filters.category || 'all');
         setEntityName(filters.entity_name || 'all');
         setType(filters.type || 'all');
@@ -89,6 +99,7 @@ export default function BriFundPostings({
         setDateTo(filters.date_to || '');
     }, [
         filters.search,
+        filters.store_id,
         filters.category,
         filters.entity_name,
         filters.type,
@@ -106,10 +117,11 @@ export default function BriFundPostings({
         handleFilter({ sort: field, direction: nextDirection });
     };
 
-    const handleFilter = (customParams = {}) => {
+    const handleFilter = (customParams: Record<string, string | undefined> = {}) => {
         const activePerPage = getActivePerPageParam();
         const params: Record<string, string> = {
             ...(search ? { search } : {}),
+            ...(isSystemAdmin && storeId !== 'ALL' ? { store_id: storeId } : {}),
             ...(category !== 'all' ? { category } : {}),
             ...(entityName !== 'all' ? { entity_name: entityName } : {}),
             ...(type !== 'all' ? { type } : {}),
@@ -119,8 +131,15 @@ export default function BriFundPostings({
             ...(filters.sort ? { sort: filters.sort } : {}),
             ...(filters.direction ? { direction: filters.direction } : {}),
             ...(activePerPage ? { per_page: String(activePerPage) } : {}),
-            ...customParams,
         };
+
+        Object.entries(customParams).forEach(([k, v]) => {
+            if (v) {
+                params[k] = v;
+            } else {
+                delete params[k];
+            }
+        });
 
         router.get('/bri-funds/postings', params, {
             preserveState: true,
@@ -130,6 +149,7 @@ export default function BriFundPostings({
 
     const handleReset = () => {
         setSearch('');
+        setStoreId('ALL');
         setCategory('all');
         setEntityName('all');
         setType('all');
@@ -139,6 +159,9 @@ export default function BriFundPostings({
         const perPage = getActivePerPageParam();
         router.get('/bri-funds/postings', perPage ? { per_page: perPage } : {});
     };
+
+    const overviewHref = isSystemAdmin && storeId !== 'ALL' ? `/bri-funds?store_id=${encodeURIComponent(storeId)}` : '/bri-funds';
+    const exportStoreId = isSystemAdmin && storeId !== 'ALL' ? storeId : '';
 
     return (
         <AppLayout title="Riwayat Mutasi Dana BRI">
@@ -151,11 +174,12 @@ export default function BriFundPostings({
                     icon={Building2}
                 >
                     <Button asChild variant="outline" size="sm">
-                        <Link href="/bri-funds">Ringkasan Saldo</Link>
+                        <Link href={overviewHref}>Ringkasan Saldo</Link>
                     </Button>
-                    <Button asChild variant="outline" size="sm" className="gap-1.5 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold shadow-xs">
+                    <Button asChild variant="outline" size="sm" className="gap-1.5 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold">
                         <a
                             href={`/bri-funds/export?${new URLSearchParams({
+                                ...(exportStoreId ? { store_id: exportStoreId } : {}),
                                 category: category !== 'all' ? category : '',
                                 entity_name: entityName !== 'all' ? entityName : '',
                                 type: type !== 'all' ? type : '',
@@ -170,12 +194,14 @@ export default function BriFundPostings({
                             Ekspor Excel
                         </a>
                     </Button>
-                    <Button asChild size="sm" className="gap-2 bg-primary text-primary-foreground shadow-xs">
-                        <Link href="/bri-funds/create">
-                            <PlusCircle className="size-4" />
-                            Catat Mutasi Baru
-                        </Link>
-                    </Button>
+                    {canCreatePosting && (
+                        <Button asChild size="sm" className="gap-2 bg-primary text-primary-foreground">
+                            <Link href="/bri-funds/create">
+                                <PlusCircle className="size-4" />
+                                Catat Mutasi Baru
+                            </Link>
+                        </Button>
+                    )}
                 </PageHeader>
 
                 {/* Quick Type Filter Tabs */}
@@ -199,6 +225,7 @@ export default function BriFundPostings({
                     onSearchSubmit={() => handleFilter()}
                     searchPlaceholder="Cari rekanan atau keperluan..."
                     activeFilterCount={
+                        (isSystemAdmin && storeId !== 'ALL' ? 1 : 0) +
                         (category !== 'all' ? 1 : 0) +
                         (status !== 'all' ? 1 : 0) +
                         (dateFrom ? 1 : 0) +
@@ -206,6 +233,7 @@ export default function BriFundPostings({
                     }
                     hasAnyFilter={Boolean(
                         search ||
+                            (isSystemAdmin && storeId !== 'ALL') ||
                             category !== 'all' ||
                             entityName !== 'all' ||
                             type !== 'all' ||
@@ -223,6 +251,24 @@ export default function BriFundPostings({
                     }
                     mobileFilters={
                         <>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Toko</label>
+                                    <Select value={storeId} onValueChange={setStoreId}>
+                                        <SelectTrigger className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-xs font-semibold text-foreground">Kategori</label>
                                 <Select value={category} onValueChange={setCategory}>
@@ -282,7 +328,7 @@ export default function BriFundPostings({
                                     <Filter className="size-3.5 text-primary" />
                                     Filter Mutasi
                                 </span>
-                                {(search || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
+                                {(search || (isSystemAdmin && storeId !== 'ALL') || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
                                     <Button
                                         variant="ghost"
                                         size="sm"
@@ -294,7 +340,7 @@ export default function BriFundPostings({
                                     </Button>
                                 )}
                             </div>
-                            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                            <div className={isSystemAdmin && stores.length > 0 ? 'grid grid-cols-2 lg:grid-cols-7 gap-3 items-end' : 'grid grid-cols-2 lg:grid-cols-6 gap-3 items-end'}>
                                 <div className="col-span-2">
                                     <label className="text-xs font-medium text-muted-foreground block mb-1">Pencarian</label>
                                     <div className="relative">
@@ -308,6 +354,31 @@ export default function BriFundPostings({
                                         />
                                     </div>
                                 </div>
+
+                                {isSystemAdmin && stores.length > 0 && (
+                                    <div>
+                                        <label className="text-xs font-medium text-muted-foreground block mb-1">Toko</label>
+                                        <Select
+                                            value={storeId}
+                                            onValueChange={(val) => {
+                                                setStoreId(val);
+                                                handleFilter({ store_id: val !== 'ALL' ? val : '' });
+                                            }}
+                                        >
+                                            <SelectTrigger className="w-full h-9 text-xs">
+                                                <SelectValue placeholder="Semua Toko" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ALL">Semua Toko</SelectItem>
+                                                {stores.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id}>
+                                                        {s.code} — {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
 
                                 <div>
                                     <label className="text-xs font-medium text-muted-foreground block mb-1">Kategori</label>
@@ -449,17 +520,19 @@ export default function BriFundPostings({
                                         description="Coba ubah kata kunci pencarian, rentang tanggal, atau kriteria filter lainnya."
                                         action={
                                             <div className="flex items-center gap-2 mt-1">
-                                                {(search || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
+                                                {(search || (isSystemAdmin && storeId !== 'ALL') || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
                                                     <Button variant="outline" size="sm" onClick={handleReset} className="text-xs h-8">
                                                         Reset Filter
                                                     </Button>
                                                 )}
-                                                <Link href="/bri-funds/create">
-                                                    <Button size="sm" className="text-xs h-8 gap-1.5">
-                                                        <PlusCircle className="w-3.5 h-3.5" />
-                                                        Catat Mutasi Baru
-                                                    </Button>
-                                                </Link>
+                                                {canCreatePosting && (
+                                                    <Link href="/bri-funds/create">
+                                                        <Button size="sm" className="text-xs h-8 gap-1.5">
+                                                            <PlusCircle className="w-3.5 h-3.5" />
+                                                            Catat Mutasi Baru
+                                                        </Button>
+                                                    </Link>
+                                                )}
                                             </div>
                                         }
                                     />
@@ -499,11 +572,16 @@ export default function BriFundPostings({
                                             </DataTableCell>
                                             <DataTableCell>
                                                 <Link
-                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                    href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${isSystemAdmin && item.store_id ? `&store_id=${encodeURIComponent(item.store_id)}` : ''}`}
                                                     className="font-semibold text-foreground hover:text-primary transition-colors"
                                                 >
                                                     {item.entity_name}
                                                 </Link>
+                                                {isSystemAdmin && item.store && (
+                                                    <span className="text-[10px] font-mono text-muted-foreground block">
+                                                        {item.store.code} · {item.store.name}
+                                                    </span>
+                                                )}
                                                 {item.custom_category_name && (
                                                     <span className="text-[10px] text-muted-foreground block">
                                                         {item.custom_category_name}
@@ -565,17 +643,19 @@ export default function BriFundPostings({
                                 <p className="text-sm font-semibold text-foreground">Tidak ada mutasi yang sesuai filter</p>
                                 <p className="text-xs text-muted-foreground">Coba ubah kata kunci atau kriteria filter.</p>
                                 <div className="flex items-center gap-2 mt-3">
-                                    {(search || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
+                                    {(search || (isSystemAdmin && storeId !== 'ALL') || category !== 'all' || entityName !== 'all' || type !== 'all' || status !== 'all' || dateFrom || dateTo) && (
                                         <Button variant="outline" size="sm" onClick={handleReset} className="text-xs h-9">
                                             Reset Filter
                                         </Button>
                                     )}
-                                    <Link href="/bri-funds/create">
-                                        <Button size="sm" className="text-xs h-9 gap-1.5">
-                                            <PlusCircle className="w-3.5 h-3.5" />
-                                            Catat Mutasi
-                                        </Button>
-                                    </Link>
+                                    {canCreatePosting && (
+                                        <Link href="/bri-funds/create">
+                                            <Button size="sm" className="text-xs h-9 gap-1.5">
+                                                <PlusCircle className="w-3.5 h-3.5" />
+                                                Catat Mutasi
+                                            </Button>
+                                        </Link>
+                                    )}
                                 </div>
                             </div>
                         ) : (
@@ -603,7 +683,7 @@ export default function BriFundPostings({
                                         </div>
                                         <div className="flex items-center justify-between text-xs">
                                             <Link
-                                                href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${isSystemAdmin && item.store_id ? `&store_id=${encodeURIComponent(item.store_id)}` : ''}`}
                                                 className="font-semibold text-foreground hover:text-primary transition-colors"
                                             >
                                                 {item.entity_name}

@@ -23,6 +23,12 @@ export interface BriFundPosting {
     updated_at: string;
     created_by?: User;
     approved_by?: User;
+    store?: {
+        id: string;
+        code: string;
+        name: string;
+        city?: string | null;
+    } | null;
     current_entity_balance_cents?: number;
     is_balance_sufficient?: boolean;
 }

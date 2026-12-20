@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Coins,
     Receipt,
@@ -19,6 +19,9 @@ import {
     TrendingUp,
     XCircle,
     Sparkles,
+    Settings,
+    Eye,
+    Store as StoreIcon,
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -26,6 +29,24 @@ import { NoticeBanner } from '@/components/shared/NoticeBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
+    DataTable,
+    DataTableHead,
+    DataTableHeaderCell,
+    DataTableBody,
+    DataTableRow,
+    DataTableCell,
+    DataTableEmpty,
+    DataTableMobileList,
+    DataTableMobileCard,
+} from '@/components/shared/DataTable';
 import { StatusBadge, getOpnameStatusKey, getRoleLabel } from '@/components/shared/StatusBadge';
 import { isRequesterRole, PageProps, REQUESTER_ROLES, Role } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
@@ -74,6 +95,8 @@ interface DashboardData {
         entity_id: string;
         performer: string;
         performer_nik: string | null;
+        store_code?: string | null;
+        store_name?: string | null;
         created_at: string;
     }[];
     disbursed_pending_settlement_cents: number;
@@ -106,7 +129,61 @@ interface DashboardData {
     };
 }
 
-export default function Dashboard({ dashboardData }: { dashboardData?: DashboardData }) {
+interface StoreOption {
+    id: string;
+    code: string;
+    name: string;
+    city?: string | null;
+    is_active: boolean;
+}
+
+interface StoreSummaryRow extends StoreOption {
+    imprest_cents: number;
+    total_outstanding_bon_cents: number;
+    estimated_physical_cash_cents: number;
+    burn_rate_percentage: number;
+    pending_vouchers_count: number;
+    total_bri_allocation_cents: number;
+    active_users_count: number;
+    today_opname: {
+        id: string;
+        session_number: string;
+        status: string;
+        variance_status: string;
+        opname_type: string;
+        date_formatted?: string;
+        is_today?: boolean;
+    } | null;
+}
+
+interface MultiStoreOverview {
+    total_stores: number;
+    active_stores_count: number;
+    total_imprest_cents: number;
+    total_outstanding_bon_cents: number;
+    total_estimated_physical_cash_cents: number;
+    total_bri_allocation_cents: number;
+    total_pending_vouchers_count: number;
+    stores_with_open_opname_count: number;
+    stores_with_approved_today_count: number;
+    stores_summary: StoreSummaryRow[];
+}
+
+interface DashboardPageProps {
+    dashboardData?: DashboardData;
+    stores?: StoreOption[];
+    selectedStoreId?: string | null;
+    selectedStore?: StoreOption | null;
+    multiStoreOverview?: MultiStoreOverview | null;
+}
+
+export default function Dashboard({
+    dashboardData,
+    stores = [],
+    selectedStoreId = null,
+    selectedStore = null,
+    multiStoreOverview = null,
+}: DashboardPageProps) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -144,6 +221,17 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
     const isSS = user?.role === 'SS';
     const isSM = user?.role === 'SM';
     const isSystemAdmin = user?.role === 'SYSTEM_ADMIN';
+    const isMultiStoreAllMode = isSystemAdmin && Boolean(multiStoreOverview);
+    const adminStoreQuery = isSystemAdmin && selectedStoreId ? `?store_id=${encodeURIComponent(selectedStoreId)}` : '';
+    const adminStoreParam = isSystemAdmin && selectedStoreId ? `&store_id=${encodeURIComponent(selectedStoreId)}` : '';
+
+    const handleAdminStoreChange = (nextVal: string) => {
+        if (nextVal === 'ALL') {
+            router.get('/dashboard', {}, { preserveState: true });
+        } else {
+            router.get('/dashboard', { store_id: nextVal }, { preserveState: true });
+        }
+    };
 
     const formatRelativeTime = (dateStr: string) => {
         try {
@@ -242,19 +330,390 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                 {/* Welcome PageHeader */}
                 <PageHeader
                     eyebrow={{
-                        label: user?.store
-                            ? user.store.name.replace(/^Toko\s+/i, '')
-                            : 'Administrator Pusat',
+                        label: isSystemAdmin
+                            ? selectedStore
+                                ? `${selectedStore.code} · ${selectedStore.name}`
+                                : 'Pemantauan Lintas Toko'
+                            : user?.store
+                              ? user.store.name.replace(/^Toko\s+/i, '')
+                              : 'Administrator Pusat',
                     }}
                     title={`Halo, ${user?.name}`}
                 >
-                    <StatusBadge status={user?.role || 'SOA'} />
+                    <div className="flex flex-wrap items-center gap-2">
+                        {isSystemAdmin && stores.length > 0 && (
+                            <Select
+                                value={selectedStoreId || 'ALL'}
+                                onValueChange={handleAdminStoreChange}
+                            >
+                                <SelectTrigger className="w-60 h-9 text-xs font-medium">
+                                    <SelectValue placeholder="Pilih Toko" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="ALL" className="text-xs font-medium">
+                                        Semua Toko ({stores.length})
+                                    </SelectItem>
+                                    {stores.map((s) => (
+                                        <SelectItem key={s.id} value={s.id} className="text-xs">
+                                            <span className="font-mono">{s.code}</span> — {s.name}
+                                            {!s.is_active ? ' (Nonaktif)' : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                        <StatusBadge status={user?.role || 'SOA'} />
+                    </div>
                 </PageHeader>
 
                 {/* ==================================================================================== */}
-                {/* 1. OPERATIONAL NOTIFICATIONS (SAC, SS, SM, SYSTEM_ADMIN)                             */}
+                {/* SYSTEM_ADMIN ALL-STORES OVERVIEW MODE                                                */}
                 {/* ==================================================================================== */}
-                {!isSOA && (
+                {isMultiStoreAllMode && multiStoreOverview && (
+                    <>
+                        {/* 4 Aggregate KPI Cards */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <Link
+                                href="/admin/store-settings"
+                                className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                            >
+                                <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
+                                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                                        <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
+                                            Unit Toko Aktif
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                                <StoreIcon className="w-4 h-4" />
+                                            </div>
+                                            <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
+                                            {multiStoreOverview.active_stores_count}
+                                            <span className="text-sm font-medium text-muted-foreground">
+                                                {' '}
+                                                / {multiStoreOverview.total_stores} toko
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1.5">
+                                            Total plafon:{' '}
+                                            <strong className="font-mono text-foreground">
+                                                {formatMoney(multiStoreOverview.total_imprest_cents)}
+                                            </strong>
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+
+                            <Link
+                                href="/vouchers"
+                                className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                            >
+                                <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
+                                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                                        <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
+                                            Total Bon Gantung
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                                                <Receipt className="w-4 h-4" />
+                                            </div>
+                                            <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
+                                            {formatMoney(multiStoreOverview.total_outstanding_bon_cents)}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1.5">
+                                            <strong className="text-primary font-mono">
+                                                {multiStoreOverview.total_pending_vouchers_count}
+                                            </strong>{' '}
+                                            bon menunggu persetujuan
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+
+                            <Link
+                                href="/bri-funds"
+                                className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                            >
+                                <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
+                                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                                        <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
+                                            Total Dana Titipan BRI
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                                <Building2 className="w-4 h-4" />
+                                            </div>
+                                            <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
+                                            {formatMoney(multiStoreOverview.total_bri_allocation_cents)}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1.5">
+                                            Akumulasi saldo alokasi seluruh toko aktif
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+
+                            <Link
+                                href="/opname"
+                                className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                            >
+                                <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
+                                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                                        <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
+                                            Opname Harian Cabang
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                                <Coins className="w-4 h-4" />
+                                            </div>
+                                            <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
+                                            {multiStoreOverview.stores_with_approved_today_count}
+                                            <span className="text-sm font-medium text-muted-foreground">
+                                                {' '}
+                                                / {multiStoreOverview.active_stores_count} selesai
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground mt-1.5">
+                                            <strong className="font-mono text-amber-600 dark:text-amber-400">
+                                                {multiStoreOverview.stores_with_open_opname_count}
+                                            </strong>{' '}
+                                            toko memiliki sesi opname terbuka
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+                        </div>
+
+                        {/* Per-Store Comparison Table */}
+                        <Card>
+                            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3">
+                                <div>
+                                    <CardTitle className="text-base font-bold text-foreground">
+                                        Ringkasan Operasional Per Toko
+                                    </CardTitle>
+                                    <CardDescription className="text-xs text-muted-foreground mt-0.5">
+                                        Pilih salah satu cabang untuk melihat rincian plafon, bon, dan aktivitas harian
+                                    </CardDescription>
+                                </div>
+                                <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5 self-start sm:self-auto">
+                                    <Link href="/admin/store-settings">
+                                        <Settings className="size-3.5" />
+                                        Kelola &amp; Tambah Toko
+                                    </Link>
+                                </Button>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="hidden lg:block">
+                                    <DataTable>
+                                        <DataTableHead>
+                                            <tr>
+                                                <DataTableHeaderCell>Toko</DataTableHeaderCell>
+                                                <DataTableHeaderCell>Status</DataTableHeaderCell>
+                                                <DataTableHeaderCell align="right">Sisa / Plafon</DataTableHeaderCell>
+                                                <DataTableHeaderCell align="right">Bon Gantung</DataTableHeaderCell>
+                                                <DataTableHeaderCell align="right">Saldo BRI</DataTableHeaderCell>
+                                                <DataTableHeaderCell>Opname Terakhir</DataTableHeaderCell>
+                                                <DataTableHeaderCell align="center">Staf</DataTableHeaderCell>
+                                                <DataTableHeaderCell align="right">Aksi</DataTableHeaderCell>
+                                            </tr>
+                                        </DataTableHead>
+                                        <DataTableBody>
+                                            {multiStoreOverview.stores_summary.length === 0 ? (
+                                                <DataTableEmpty
+                                                    colSpan={8}
+                                                    icon={<StoreIcon className="size-8 text-muted-foreground/40" />}
+                                                    message="Belum ada toko terdaftar"
+                                                />
+                                            ) : (
+                                                multiStoreOverview.stores_summary.map((s) => (
+                                                    <DataTableRow key={s.id}>
+                                                        <DataTableCell>
+                                                            <div className="font-semibold text-foreground">{s.name}</div>
+                                                            <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                                                                <span className="font-mono">{s.code}</span>
+                                                                {s.city && <span>· {s.city}</span>}
+                                                            </div>
+                                                        </DataTableCell>
+                                                        <DataTableCell>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={
+                                                                    s.is_active
+                                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                                                        : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
+                                                                }
+                                                            >
+                                                                {s.is_active ? 'Aktif' : 'Nonaktif'}
+                                                            </Badge>
+                                                        </DataTableCell>
+                                                        <DataTableCell align="right">
+                                                            <div className="font-mono font-semibold text-foreground">
+                                                                {formatMoney(s.estimated_physical_cash_cents)}
+                                                            </div>
+                                                            <div className="text-[11px] text-muted-foreground font-mono">
+                                                                Plafon {formatMoney(s.imprest_cents)} ({s.burn_rate_percentage}%)
+                                                            </div>
+                                                        </DataTableCell>
+                                                        <DataTableCell align="right">
+                                                            <div className="font-mono font-semibold text-foreground">
+                                                                {formatMoney(s.total_outstanding_bon_cents)}
+                                                            </div>
+                                                            {s.pending_vouchers_count > 0 && (
+                                                                <div className="text-[11px] text-primary font-medium">
+                                                                    {s.pending_vouchers_count} menunggu ACC
+                                                                </div>
+                                                            )}
+                                                        </DataTableCell>
+                                                        <DataTableCell align="right" mono className="font-semibold text-foreground">
+                                                            {formatMoney(s.total_bri_allocation_cents)}
+                                                        </DataTableCell>
+                                                        <DataTableCell>
+                                                            {s.today_opname ? (
+                                                                <div className="space-y-0.5">
+                                                                    <StatusBadge status={getOpnameStatusKey(s.today_opname.status)} />
+                                                                    <div className="text-[11px] text-muted-foreground">
+                                                                        {s.today_opname.date_formatted}
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-xs text-muted-foreground">Belum mulai</span>
+                                                            )}
+                                                        </DataTableCell>
+                                                        <DataTableCell align="center" mono className="text-foreground">
+                                                            {s.active_users_count}
+                                                        </DataTableCell>
+                                                        <DataTableCell align="right">
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => handleAdminStoreChange(s.id)}
+                                                                    className="h-8 text-xs gap-1"
+                                                                >
+                                                                    <Eye className="size-3.5" />
+                                                                    Pantau
+                                                                </Button>
+                                                                <Button
+                                                                    asChild
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="size-8 text-muted-foreground"
+                                                                    title={`Pengaturan ${s.name}`}
+                                                                >
+                                                                    <Link href={`/admin/store-settings?store_id=${s.id}`}>
+                                                                        <Settings className="size-3.5" />
+                                                                    </Link>
+                                                                </Button>
+                                                            </div>
+                                                        </DataTableCell>
+                                                    </DataTableRow>
+                                                ))
+                                            )}
+                                        </DataTableBody>
+                                    </DataTable>
+                                </div>
+
+                                <div className="lg:hidden">
+                                    <DataTableMobileList breakpoint="lg">
+                                        {multiStoreOverview.stores_summary.map((s) => (
+                                            <DataTableMobileCard key={s.id}>
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div>
+                                                        <div className="font-semibold text-sm text-foreground">{s.name}</div>
+                                                        <div className="text-xs text-muted-foreground font-mono">
+                                                            {s.code}
+                                                            {s.city ? ` · ${s.city}` : ''}
+                                                        </div>
+                                                    </div>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={
+                                                            s.is_active
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                                                : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
+                                                        }
+                                                    >
+                                                        {s.is_active ? 'Aktif' : 'Nonaktif'}
+                                                    </Badge>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2 pt-2 text-xs">
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Sisa Plafon</span>
+                                                        <span className="font-mono font-semibold text-foreground">
+                                                            {formatMoney(s.estimated_physical_cash_cents)}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Bon Gantung</span>
+                                                        <span className="font-mono font-semibold text-foreground">
+                                                            {formatMoney(s.total_outstanding_bon_cents)}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Saldo BRI</span>
+                                                        <span className="font-mono font-semibold text-foreground">
+                                                            {formatMoney(s.total_bri_allocation_cents)}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Opname</span>
+                                                        {s.today_opname ? (
+                                                            <StatusBadge status={getOpnameStatusKey(s.today_opname.status)} />
+                                                        ) : (
+                                                            <span className="text-muted-foreground">Belum mulai</span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-9 text-xs"
+                                                    >
+                                                        <Link href={`/admin/store-settings?store_id=${s.id}`}>
+                                                            Pengaturan
+                                                        </Link>
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        onClick={() => handleAdminStoreChange(s.id)}
+                                                        className="h-9 text-xs gap-1"
+                                                    >
+                                                        <Eye className="size-3.5" />
+                                                        Pantau Toko
+                                                    </Button>
+                                                </div>
+                                            </DataTableMobileCard>
+                                        ))}
+                                    </DataTableMobileList>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </>
+                )}
+
+                {/* ==================================================================================== */}
+                {/* 1. OPERATIONAL NOTIFICATIONS (SAC, SS, SM, SYSTEM_ADMIN single-store mode)           */}
+                {/* ==================================================================================== */}
+                {!isSOA && !isMultiStoreAllMode && (
                     <div className="space-y-3">
                         {/* A. Peringatan Bon Kas Kecil Gantung (> 3 Hari Belum Direkap) */}
                         {data.aging_vouchers_count > 0 && (
@@ -280,7 +739,13 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         }
                                         className="text-xs h-9"
                                     >
-                                        <Link href={isSAC ? '/vouchers/settlement' : '/vouchers?status=DISBURSED'}>
+                                        <Link
+                                            href={
+                                                isSAC
+                                                    ? '/vouchers/settlement'
+                                                    : `/vouchers?status=DISBURSED${adminStoreParam}`
+                                            }
+                                        >
                                             {isSAC ? 'Rekap Bon Sekarang' : 'Lihat Bon Gantung'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
@@ -320,8 +785,16 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         variant={data.today_opname.status === 'APPROVED' ? 'outline' : 'default'}
                                         className="text-xs h-9"
                                     >
-                                        <Link href={`/opname/active?type=${encodeURIComponent(data.today_opname.opname_type || 'KAS_KECIL')}`}>
-                                            {data.today_opname.status === 'APPROVED' ? 'Lihat Sesi Opname' : 'Lanjutkan Opname'}
+                                        <Link
+                                            href={
+                                                isSystemAdmin
+                                                    ? `/opname/${data.today_opname.id}`
+                                                    : `/opname/active?type=${encodeURIComponent(data.today_opname.opname_type || 'KAS_KECIL')}`
+                                            }
+                                        >
+                                            {isSystemAdmin || data.today_opname.status === 'APPROVED'
+                                                ? 'Lihat Sesi Opname'
+                                                : 'Lanjutkan Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
                                     </Button>
@@ -351,8 +824,8 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         variant={isSAC ? 'default' : 'outline'}
                                         className="text-xs h-9"
                                     >
-                                        <Link href="/opname/active">
-                                            {isSAC ? 'Buka Cash Opname' : 'Periksa Opname'}
+                                        <Link href={isSystemAdmin ? `/opname${adminStoreQuery}` : '/opname/active'}>
+                                            {isSAC ? 'Buka Cash Opname' : isSystemAdmin ? 'Riwayat Opname' : 'Periksa Opname'}
                                             <ArrowRight className="size-3.5 ml-1.5" />
                                         </Link>
                                     </Button>
@@ -484,17 +957,20 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             </Card>
                         </Link>
                     </div>
-                ) : (
-                    /* Operational KPI Cards for SAC, SS, SM, SYSTEM_ADMIN */
-                    <div
-                        className={cn(
-                            'grid grid-cols-1 sm:grid-cols-2 gap-4',
-                            isSystemAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
-                        )}
-                    >
+                ) : !isMultiStoreAllMode ? (
+                    /* Operational KPI Cards for SAC, SS, SM, SYSTEM_ADMIN (single-store view) */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Card 1: Sisa Plafon Kas Kecil (100% sinkron dengan Plafon - Total Bon Gantung) */}
                         <Link
-                            href={isSM ? '/admin/store-settings' : isSAC ? '/opname/active' : '/vouchers'}
+                            href={
+                                isSystemAdmin
+                                    ? `/admin/store-settings${adminStoreQuery}`
+                                    : isSM
+                                      ? '/admin/store-settings'
+                                      : isSAC
+                                        ? '/opname/active'
+                                        : '/vouchers'
+                            }
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
@@ -556,11 +1032,13 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                         {/* Card 2: Total Bon Kas Kecil Gantung (Sinkron dengan K_bon Opname) */}
                         <Link
                             href={
-                                isSAC && data.unsettled_vouchers_count > 0
-                                    ? '/vouchers/settlement'
-                                    : data.pending_vouchers_count > 0 && ['SS', 'SM', 'SAC'].includes(user?.role || '')
-                                      ? '/vouchers/pending'
-                                      : '/vouchers'
+                                isSystemAdmin
+                                    ? `/vouchers${adminStoreQuery}`
+                                    : isSAC && data.unsettled_vouchers_count > 0
+                                      ? '/vouchers/settlement'
+                                      : data.pending_vouchers_count > 0 && ['SS', 'SM', 'SAC'].includes(user?.role || '')
+                                        ? '/vouchers/pending'
+                                        : '/vouchers'
                             }
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
@@ -603,50 +1081,56 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                         </Link>
 
                         {/* Card 3: Saldo Dana Titipan BRI (Sinkron 100% dengan BriFund/Overview) */}
-                        {!isSystemAdmin && (
-                            <Link
-                                href={
-                                    data.pending_outflows_count > 0 && ['SS', 'SM'].includes(user?.role || '')
-                                        ? '/bri-funds/pending'
-                                        : '/bri-funds'
-                                }
-                                className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
-                            >
-                                <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
-                                    <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                                        <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
-                                            Saldo Dana Titipan BRI
-                                        </CardTitle>
-                                        <div className="flex items-center gap-1.5">
-                                            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                                                <Building2 className="w-4 h-4" />
-                                            </div>
-                                            <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                        <Link
+                            href={
+                                isSystemAdmin
+                                    ? `/bri-funds${adminStoreQuery}`
+                                    : data.pending_outflows_count > 0 && ['SS', 'SM'].includes(user?.role || '')
+                                      ? '/bri-funds/pending'
+                                      : '/bri-funds'
+                            }
+                            className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                        >
+                            <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
+                                <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                                    <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider group-hover:text-primary transition-colors">
+                                        Saldo Dana Titipan BRI
+                                    </CardTitle>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                            <Building2 className="w-4 h-4" />
                                         </div>
-                                    </CardHeader>
-                                    <CardContent>
-                                        <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
-                                            {formatMoney(data.total_bri_allocation_cents)}
-                                        </div>
-                                        <p className="text-xs text-muted-foreground mt-1.5">
-                                            {data.pending_outflows_count > 0 ? (
-                                                <span className="text-amber-600 dark:text-amber-400 font-medium">
-                                                    {data.pending_outflows_count} penarikan menunggu ACC
-                                                </span>
-                                            ) : (
-                                                <span>
-                                                    <strong className="text-foreground">{data.active_bri_entities_count}</strong> rekanan bersaldo aktif
-                                                </span>
-                                            )}
-                                        </p>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-                        )}
+                                        <ArrowUpRight className="size-3.5 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                                    </div>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-xl sm:text-2xl font-bold font-mono text-foreground">
+                                        {formatMoney(data.total_bri_allocation_cents)}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-1.5">
+                                        {data.pending_outflows_count > 0 ? (
+                                            <span className="text-amber-600 dark:text-amber-400 font-medium">
+                                                {data.pending_outflows_count} penarikan menunggu ACC
+                                            </span>
+                                        ) : (
+                                            <span>
+                                                <strong className="text-foreground">{data.active_bri_entities_count}</strong> rekanan bersaldo aktif
+                                            </span>
+                                        )}
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        </Link>
 
                         {/* Card 4: Status Cash Opname Terakhir */}
                         <Link
-                            href="/opname/active"
+                            href={
+                                isSystemAdmin
+                                    ? data.last_opname
+                                        ? `/opname/${data.last_opname.id}`
+                                        : `/opname${adminStoreQuery}`
+                                    : '/opname/active'
+                            }
                             className="group block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
                         >
                             <Card className="h-full card-interactive hover:border-primary/50 cursor-pointer">
@@ -700,7 +1184,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             </Card>
                         </Link>
                     </div>
-                )}
+                ) : null}
 
                 {/* ==================================================================================== */}
                 {/* 3. SECONDARY OPERATIONAL WIDGETS ROW                                                 */}
@@ -864,8 +1348,8 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             </Card>
                         </div>
                     </div>
-                ) : (
-                    /* Operational Dashboard: Likuiditas & Komposisi Kategori (SAC, SS, SM, SYSTEM_ADMIN) */
+                ) : !isMultiStoreAllMode ? (
+                    /* Operational Dashboard: Likuiditas & Komposisi Kategori (SAC, SS, SM, SYSTEM_ADMIN single-store) */
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* Left: Likuiditas Kas Kecil & Burn Rate Monitor */}
                         <Card>
@@ -1032,7 +1516,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                             </CardContent>
                         </Card>
                     </div>
-                )}
+                ) : null}
 
                 {/* ==================================================================================== */}
                 {/* ==================================================================================== */}
@@ -1144,9 +1628,9 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                     </Link>
                                 )}
 
-                                {['SS', 'SAC', 'SM'].includes(user?.role || '') && (
+                                {['SS', 'SAC', 'SM', 'SYSTEM_ADMIN'].includes(user?.role || '') && (
                                     <Link
-                                        href="/bri-funds"
+                                        href={`/bri-funds${adminStoreQuery}`}
                                         className="p-4 rounded-xl border border-border hover:border-indigo-500/50 hover:bg-indigo-50/20 dark:hover:bg-indigo-950/20 transition-all flex items-start gap-3 group"
                                     >
                                         <div className="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
@@ -1157,7 +1641,28 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                 Mutasi Bank BRI
                                             </h4>
                                             <p className="text-xs text-muted-foreground mt-0.5">
-                                                Pencatatan alokasi B2B, Event, Aksel
+                                                {isSystemAdmin
+                                                    ? 'Pantau saldo titipan dan mutasi BRI cabang'
+                                                    : 'Pencatatan alokasi B2B, Event, Aksel'}
+                                            </p>
+                                        </div>
+                                    </Link>
+                                )}
+
+                                {isSystemAdmin && (
+                                    <Link
+                                        href={`/admin/store-settings${adminStoreQuery}`}
+                                        className="p-4 rounded-xl border border-border hover:border-primary/50 hover:bg-muted/40 transition-all flex items-start gap-3 group"
+                                    >
+                                        <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                                            <Settings className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                                                Pengaturan &amp; Tambah Toko
+                                            </h4>
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                Tambah cabang baru, atur kota dan plafon kas kecil
                                             </p>
                                         </div>
                                     </Link>
@@ -1165,7 +1670,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
 
                                 {['SAC', 'SM', 'SYSTEM_ADMIN'].includes(user?.role || '') && (
                                     <Link
-                                        href={usersRoutes.index.url()}
+                                        href={
+                                            isSystemAdmin && selectedStoreId
+                                                ? `${usersRoutes.index.url()}?store_id=${encodeURIComponent(selectedStoreId)}`
+                                                : usersRoutes.index.url()
+                                        }
                                         className="p-4 rounded-xl border border-border hover:border-slate-400 dark:hover:border-slate-600 hover:bg-muted/40 transition-all flex items-start gap-3 group"
                                     >
                                         <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0 group-hover:bg-slate-800 dark:group-hover:bg-slate-700 group-hover:text-white transition-colors">
@@ -1173,7 +1682,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                         </div>
                                         <div>
                                             <h4 className="text-sm font-semibold text-foreground">
-                                                Kelola Pengguna Toko
+                                                {isSystemAdmin ? 'Kelola Pengguna Lintas Toko' : 'Kelola Pengguna Toko'}
                                             </h4>
                                             <p className="text-xs text-muted-foreground mt-0.5">
                                                 Daftar akun staf, reset PIN, status
@@ -1196,7 +1705,7 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                     </div>
                                     {['SAC', 'SM', 'SYSTEM_ADMIN'].includes(user?.role || '') && (
                                         <Link
-                                            href="/admin/audit-logs"
+                                            href={`/admin/audit-logs${adminStoreQuery}`}
                                             className="text-xs font-medium text-primary hover:underline"
                                         >
                                             Lihat Semua
@@ -1225,6 +1734,11 @@ export default function Dashboard({ dashboardData }: { dashboardData?: Dashboard
                                                     </p>
                                                     <p className="text-xs text-muted-foreground mt-0.5 truncate">
                                                         {formatActivityEntity(item.entity_name)}
+                                                        {isMultiStoreAllMode && item.store_code && (
+                                                            <span className="ml-1.5 font-mono text-[10px] px-1.5 py-0.5 rounded bg-muted text-foreground">
+                                                                {item.store_code}
+                                                            </span>
+                                                        )}
                                                     </p>
                                                     <div className="flex items-center gap-1 mt-0.5 text-[10px] text-muted-foreground/80">
                                                         <Clock className="w-3 h-3" />

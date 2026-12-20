@@ -30,8 +30,23 @@ class EnsureStoreScope
         }
 
         if ($user && $user->store_id) {
+            $store = $user->store;
+
+            if ($store && ! $store->is_active) {
+                Auth::logout();
+
+                if ($request->hasSession()) {
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+                }
+
+                return redirect()->route('login')->withErrors([
+                    'nik' => __('Toko tempat Anda bertugas sedang dinonaktifkan. Silakan hubungi administrator sistem.'),
+                ]);
+            }
+
             $request->attributes->set('current_store_id', $user->store_id);
-            $request->attributes->set('current_store', $user->store);
+            $request->attributes->set('current_store', $store);
         }
 
         return $next($request);

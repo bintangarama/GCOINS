@@ -39,6 +39,7 @@ erDiagram
         varchar id PK
         varchar code UK
         varchar name
+        varchar city
         text address
         boolean is_active
     }
@@ -97,6 +98,8 @@ erDiagram
         integer outstanding_variance_cents
         varchar variance_status
         varchar created_by_id FK
+        varchar cash_holder_id FK
+        datetime confirmed_pic_at
         varchar verified_by_ss_id FK
         varchar approved_by_sm_id FK
     }

@@ -128,9 +128,12 @@ Route::middleware(['auth', 'store.scope', 'pin.changed'])->group(function () {
         Route::post('users/{user}/reset-pin', [UserController::class, 'resetPin'])->name('users.reset-pin');
         Route::post('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
 
-        // Store Settings
+        // Store Settings & Multi-Store Management
         Route::get('store-settings', [StoreSettingsController::class, 'show'])->name('store-settings.show');
         Route::put('store-settings', [StoreSettingsController::class, 'update'])->name('store-settings.update');
+        Route::post('store-settings/opname-configs/{config}/toggle', [StoreSettingsController::class, 'toggleOpnameConfig'])->name('store-settings.opname-configs.toggle');
+        Route::post('stores', [StoreSettingsController::class, 'store'])->name('stores.store');
+        Route::post('stores/{store}/toggle-status', [StoreSettingsController::class, 'toggleStatus'])->name('stores.toggle-status');
 
         // Petty Cash Categories
         Route::get('categories', [PettyCashCategoryController::class, 'index'])->name('categories.index');

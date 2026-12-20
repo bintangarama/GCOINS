@@ -126,7 +126,7 @@ export interface CashOpnameSession {
     cash_holder?: { id: string; name: string; nik: string; role?: string } | null;
     verified_by_ss?: { id: string; name: string; nik: string; role?: string } | null;
     approved_by_sm?: { id: string; name: string; nik: string; role?: string } | null;
-    store?: { id: string; name: string; code: string; address?: string };
+    store?: { id: string; name: string; code: string; city?: string | null; address?: string | null };
     item_counts?: OpnameItemCount[];
     sub_ledger?: BriSubLedger;
     variance_resolutions?: VarianceResolution[];

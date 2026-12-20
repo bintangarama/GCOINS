@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Coins,
     Banknote,
@@ -35,6 +35,7 @@ import { StatusBadge, getOpnameStatusKey } from '@/components/shared/StatusBadge
 import { formatMoney } from '@/lib/money';
 import { CashOpnameSession, DisbursedVoucher } from '@/types/opname';
 import { BriCategoryBalances, BriEntityBalance } from '@/types/bri';
+import { PageProps } from '@/types/auth';
 
 interface OpnameShowProps {
     session: CashOpnameSession;
@@ -62,6 +63,8 @@ export default function OpnameShowPage({
     briEntities = [],
     permissions = {},
 }: OpnameShowProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
     const [uploadOpen, setUploadOpen] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -163,7 +166,11 @@ export default function OpnameShowPage({
                 {/* Top Navigation & Header */}
                 <PageHeader
                     title={session.opname_number}
-                    description={`Tanggal: ${formatDateOnly(session.date)} • Kasir: ${session.created_by?.name || 'Kasir'}`}
+                    description={`${
+                        isSystemAdmin && session.store
+                            ? `${session.store.code} ${session.store.name} • `
+                            : ''
+                    }Tanggal: ${formatDateOnly(session.date)} • Kasir: ${session.created_by?.name || 'Kasir'}`}
                     backHref="/opname"
                     backLabel="Riwayat Opname"
                     badge={
@@ -194,7 +201,7 @@ export default function OpnameShowPage({
                             </a>
                         </Button>
                     )}
-                    {session.status !== 'APPROVED' && (
+                    {!isSystemAdmin && session.status !== 'APPROVED' && (
                         <Button asChild size="sm">
                             <Link href={`/opname/active?type=${encodeURIComponent(session.opname_type || 'KAS_KECIL')}`}>
                                 <Coins className="size-4 mr-1.5" />

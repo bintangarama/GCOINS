@@ -14,6 +14,7 @@ class MarkAllNotificationsAsReadAction
     {
         return Notification::withoutGlobalScopes()
             ->where('user_id', $user->id)
+            ->when($user->store_id, fn ($q) => $q->where('store_id', $user->store_id))
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
     }

@@ -256,7 +256,7 @@ Buka crontab dengan `crontab -e`:
 # 1. Jalankan Laravel Scheduler setiap menit
 * * * * * cd /var/www/gcoins && php artisan schedule:run >> /dev/null 2>&1
 
-# 2. Backup database harian jam 02:00 WIB
+# 2. Backup otomatis jam 02:00 WIB (DB harian retensi 30 hari; lampiran foto otomatis tiap Minggu retensi 4 arsip)
 0 2 * * * /var/www/gcoins/deploy/cron-backup.sh >> /var/log/gcoins-backup.log 2>&1
 ```
 
@@ -265,6 +265,20 @@ Pastikan script backup memiliki izin eksekusi:
 chmod +x /var/www/gcoins/deploy/cron-backup.sh
 chmod +x /var/www/gcoins/deploy/deploy.sh
 ```
+
+### Catatan Backup & Sizing Multi-Toko (2–5 Toko)
+- **Pemisahan Backup DB vs Lampiran**: Script `cron-backup.sh` membaca path `DB_DATABASE` otomatis dari `.env`, menyimpan backup SQLite WAL-safe harian di `/var/backups/gcoins/db/` (retensi 30 hari), dan men-stream backup lampiran `storage/app/public` setiap hari Minggu di `/var/backups/gcoins/storage/` (retensi 4 arsip terbaru, tanpa menduplikasi file ke `/tmp`). Untuk memicu backup penuh manual kapan saja:
+  ```bash
+  /var/www/gcoins/deploy/cron-backup.sh --include-storage
+  # Atau hanya backup database:
+  /var/www/gcoins/deploy/cron-backup.sh --db-only
+  ```
+- **Sinkronisasi Offsite (Sangat Disarankan untuk Multi-Toko)**: Agar data seluruh cabang tetap aman bila VPS bermasalah, tambahkan sinkronisasi harian ke Google Drive / S3 memakai `rclone`:
+  ```bash
+  # Contoh crontab jam 02:30 WIB setelah cron-backup.sh selesai
+  30 2 * * * rclone sync /var/backups/gcoins gdrive:gcoins-backups --transfers 2 >> /var/log/gcoins-offsite.log 2>&1
+  ```
+- **Rekomendasi RAM untuk 4–5 Toko Aktif**: Untuk 1–3 toko, VPS 1 GB RAM + 2 GB Swap sudah memadai. Bila operasional berkembang ke **4–5 toko** yang melakukan opname dan ekspor Excel secara bersamaan di jam tutup toko, disarankan VPS **2 GB RAM** dan menaikkan `pm.max_children = 5` pada `/etc/php/8.4/fpm/pool.d/gcoins.conf`.
 
 ---
 

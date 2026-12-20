@@ -168,7 +168,10 @@ class CreateVoucherAction
         string $category,
         User $actor
     ): string {
-        $path = $file->store('vouchers', 'public');
+        $voucher->loadMissing('store:id,code');
+        $storeCode = $voucher->store?->code ?? 'STORE';
+        $subPath = "uploads/vouchers/{$storeCode}/".now()->format('Y/m');
+        $path = $file->store($subPath, 'public');
         $url = Storage::url($path);
 
         Attachment::create([

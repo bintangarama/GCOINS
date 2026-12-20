@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     ArrowUpDown,
     Download,
@@ -31,9 +31,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { PageProps, Store } from '@/types/auth';
 
 interface ImportExportProps {
     store?: { id: string; code: string; name: string } | null;
+    stores?: Store[];
+    selectedStoreId?: string | null;
 }
 
 type ImportType = 'users' | 'vouchers' | 'bri-postings' | 'categories';
@@ -50,7 +53,16 @@ interface PreviewResult {
     total: number;
 }
 
-export default function ImportExportIndex({ store }: ImportExportProps) {
+export default function ImportExportIndex({
+    store,
+    stores = [],
+    selectedStoreId = null,
+}: ImportExportProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+    const [targetStoreId, setTargetStoreId] = useState<string>(
+        selectedStoreId || store?.id || stores[0]?.id || ''
+    );
     const [activeTab, setActiveTab] = useState<'export' | 'import'>('export');
 
     // Import State
@@ -79,6 +91,9 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
         const formData = new FormData();
         formData.append('type', importType);
         formData.append('file', selectedFile);
+        if (isSystemAdmin && targetStoreId) {
+            formData.append('store_id', targetStoreId);
+        }
 
         try {
             const metaToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content;
@@ -124,6 +139,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
             {
                 type: importType,
                 valid_rows: previewResult.valid_rows as any,
+                ...(isSystemAdmin && targetStoreId ? { store_id: targetStoreId } : {}),
             },
             {
                 preserveScroll: true,
@@ -139,7 +155,19 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
         );
     };
 
-    const getTemplateUrl = (type: ImportType) => `/admin/import-export/template/${type}`;
+    const storeQuery = isSystemAdmin && targetStoreId ? `?store_id=${encodeURIComponent(targetStoreId)}` : '';
+    const storeAmp = isSystemAdmin && targetStoreId ? `&store_id=${encodeURIComponent(targetStoreId)}` : '';
+    const activeTargetStore = isSystemAdmin
+        ? stores.find((s) => s.id === targetStoreId) || store
+        : store;
+
+    const getTemplateUrl = (type: ImportType) => `/admin/import-export/template/${type}${storeQuery}`;
+
+    const handleTargetStoreChange = (nextStoreId: string) => {
+        setTargetStoreId(nextStoreId);
+        setPreviewResult(null);
+        setAnalysisError(null);
+    };
 
     return (
         <AppLayout title="Pusat Import & Export">
@@ -147,10 +175,31 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                 <PageHeader
                     title="Ekspor & Impor Data"
                     icon={ArrowUpDown}
-                    description="Ekspor dan impor data operasional toko"
+                    description={
+                        activeTargetStore
+                            ? `Ekspor dan impor data operasional — ${activeTargetStore.code} ${activeTargetStore.name}`
+                            : 'Ekspor dan impor data operasional toko'
+                    }
                 >
-                    {/* Tab Switcher */}
-                    <div className="flex items-center gap-1 p-1 bg-muted rounded-lg border border-border">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {isSystemAdmin && stores.length > 0 && (
+                            <Select value={targetStoreId} onValueChange={handleTargetStoreChange}>
+                                <SelectTrigger className="w-56 h-9 text-xs font-medium">
+                                    <SelectValue placeholder="Pilih Toko Target" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {stores.map((s) => (
+                                        <SelectItem key={s.id} value={s.id} className="text-xs">
+                                            <span className="font-mono">{s.code}</span> — {s.name}
+                                            {!s.is_active ? ' (Nonaktif)' : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+
+                        {/* Tab Switcher */}
+                        <div className="flex items-center gap-1 p-1 bg-muted rounded-lg border border-border">
                         <button
                             type="button"
                             onClick={() => setActiveTab('export')}
@@ -176,6 +225,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             Impor Data
                         </button>
                     </div>
+                    </div>
                 </PageHeader>
 
                 {/* TAB 1: EXPORT */}
@@ -194,7 +244,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/users?format=xlsx"
+                                    href={`/admin/import-export/export/users?format=xlsx${storeAmp}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -216,7 +266,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/vouchers"
+                                    href={`/admin/import-export/export/vouchers${storeQuery}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -238,7 +288,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/bri-postings"
+                                    href={`/admin/import-export/export/bri-postings${storeQuery}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -260,7 +310,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/audit-logs"
+                                    href={`/admin/import-export/export/audit-logs${storeQuery}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -282,7 +332,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/categories"
+                                    href={`/admin/import-export/export/categories${storeQuery}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />
@@ -304,7 +354,7 @@ export default function ImportExportIndex({ store }: ImportExportProps) {
                             </CardHeader>
                             <CardContent className="pt-0 flex items-center gap-2">
                                 <a
-                                    href="/admin/import-export/export/settlements"
+                                    href={`/admin/import-export/export/settlements${storeQuery}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors"
                                 >
                                     <FileSpreadsheet className="w-4 h-4" />

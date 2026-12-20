@@ -9,6 +9,7 @@ use App\Exports\BriPostingSummaryExport;
 use App\Http\Requests\BriFund\RejectBriPostingRequest;
 use App\Http\Requests\BriFund\StoreBriPostingRequest;
 use App\Models\BriFundPosting;
+use App\Models\Store;
 use App\Services\BriBalanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,19 +27,49 @@ class BriFundController extends Controller
     ) {}
 
     /**
+     * Resolve target store ID for read/export actions (supports SYSTEM_ADMIN ?store_id= selector).
+     */
+    protected function resolveReadStoreId(Request $request, bool $allowAll = false): ?string
+    {
+        $user = $request->user();
+
+        if ($user->role !== 'SYSTEM_ADMIN') {
+            return $user->store_id;
+        }
+
+        $requested = $request->query('store_id');
+
+        if ($requested && $requested !== 'ALL') {
+            $store = Store::find($requested);
+            if ($store) {
+                return $store->id;
+            }
+        }
+
+        if ($allowAll) {
+            return null;
+        }
+
+        return Store::orderByDesc('is_active')->orderBy('code')->value('id');
+    }
+
+    /**
      * Export BRI fund postings summary and running balances to Excel (.xlsx) (FR-RPT-04).
      */
     public function export(Request $request): BinaryFileResponse
     {
         Gate::authorize('export', BriFundPosting::class);
 
-        $store = $request->user()->store;
+        $storeId = $this->resolveReadStoreId($request, allowAll: false);
+        abort_if(! $storeId, 404, __('Toko tidak ditemukan.'));
+
+        $store = Store::find($storeId);
         $storeCode = $store?->code ?? 'STORE';
         $filters = $request->only(['category', 'entity_name', 'type', 'status', 'date_from', 'date_to', 'search']);
 
         $filename = "BRI-Summary-{$storeCode}-".now()->format('Ymd-His').'.xlsx';
 
-        return Excel::download(new BriPostingSummaryExport($request->user()->store_id, $filters), $filename);
+        return Excel::download(new BriPostingSummaryExport($storeId, $filters), $filename);
     }
 
     /**
@@ -48,18 +79,42 @@ class BriFundController extends Controller
     {
         Gate::authorize('viewAny', BriFundPosting::class);
 
-        $storeId = $request->user()->store_id;
+        $user = $request->user();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $storeId = $this->resolveReadStoreId($request, allowAll: false);
         $category = $request->query('category');
 
-        $categoryBalances = $this->balanceService->getAllCategoryBalances($storeId);
-        $entities = $this->balanceService->getEntitiesWithBalances($storeId, $category);
-        $pendingCount = BriFundPosting::pending()->outflow()->count();
+        $categoryBalances = [
+            'B2B' => 0,
+            'EVENT' => 0,
+            'AKSEL' => 0,
+            'ANONYMOUS' => 0,
+            'CUSTOM' => 0,
+            'TOTAL' => 0,
+        ];
+        $entities = collect();
+        $pendingCount = 0;
+
+        if ($storeId) {
+            $categoryBalances = $this->balanceService->getAllCategoryBalances($storeId);
+            $entities = $this->balanceService->getEntitiesWithBalances($storeId, $category);
+            $pendingCount = BriFundPosting::where('store_id', $storeId)
+                ->pending()
+                ->outflow()
+                ->count();
+        }
+
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
 
         return Inertia::render('BriFund/Overview', [
             'categoryBalances' => $categoryBalances,
             'entities' => $entities,
             'selectedCategory' => $category,
             'pendingCount' => $pendingCount,
+            'stores' => $stores,
+            'selectedStoreId' => $isSystemAdmin ? $storeId : null,
         ]);
     }
 
@@ -70,7 +125,15 @@ class BriFundController extends Controller
     {
         Gate::authorize('viewAny', BriFundPosting::class);
 
-        $query = BriFundPosting::with(['createdBy', 'approvedBy'])->latest();
+        $user = $request->user();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $selectedStoreId = $this->resolveReadStoreId($request, allowAll: true);
+
+        $query = BriFundPosting::with(['store:id,code,name', 'createdBy', 'approvedBy'])->latest();
+
+        if ($isSystemAdmin && $selectedStoreId) {
+            $query->where('store_id', $selectedStoreId);
+        }
 
         if ($request->filled('category')) {
             $query->where('category', $request->input('category'));
@@ -125,19 +188,30 @@ class BriFundController extends Controller
         $perPage = $this->resolvePerPage($request);
         $postings = $query->paginate($perPage)->withQueryString();
 
-        $existingEntities = BriFundPosting::select('entity_name')
+        $existingEntities = BriFundPosting::query()
+            ->when($isSystemAdmin && $selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId))
+            ->select('entity_name')
             ->distinct()
             ->orderBy('entity_name')
             ->pluck('entity_name');
+
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
 
         return Inertia::render('BriFund/Postings', [
             'postings' => $postings,
             'filters' => array_merge(
                 $request->only(['category', 'entity_name', 'type', 'status', 'date_from', 'date_to', 'search']),
-                ['sort' => $sort, 'direction' => $direction]
+                [
+                    'store_id' => $isSystemAdmin ? ($selectedStoreId ?? '') : '',
+                    'sort' => $sort,
+                    'direction' => $direction,
+                ]
             ),
             'categories' => BriFundPosting::CATEGORIES,
             'entities' => $existingEntities,
+            'stores' => $stores,
         ]);
     }
 
@@ -201,25 +275,28 @@ class BriFundController extends Controller
     {
         Gate::authorize('viewAny', BriFundPosting::class);
 
-        $storeId = $request->user()->store_id;
+        $storeId = $this->resolveReadStoreId($request, allowAll: false);
 
-        $pendingPostings = BriFundPosting::with(['createdBy'])
-            ->pending()
-            ->outflow()
-            ->latest()
-            ->get()
-            ->map(function ($posting) use ($storeId) {
-                $currentBalance = $this->balanceService->getEntityBalance(
-                    $storeId,
-                    $posting->entity_name,
-                    $posting->category
-                );
+        $pendingPostings = $storeId
+            ? BriFundPosting::with(['createdBy'])
+                ->where('store_id', $storeId)
+                ->pending()
+                ->outflow()
+                ->latest()
+                ->get()
+                ->map(function ($posting) use ($storeId) {
+                    $currentBalance = $this->balanceService->getEntityBalance(
+                        $storeId,
+                        $posting->entity_name,
+                        $posting->category
+                    );
 
-                $posting->current_entity_balance_cents = $currentBalance;
-                $posting->is_balance_sufficient = $currentBalance >= $posting->amount_cents;
+                    $posting->current_entity_balance_cents = $currentBalance;
+                    $posting->is_balance_sufficient = $currentBalance >= $posting->amount_cents;
 
-                return $posting;
-            });
+                    return $posting;
+                })
+            : collect();
 
         return Inertia::render('BriFund/Pending', [
             'pendingPostings' => $pendingPostings,
@@ -262,7 +339,11 @@ class BriFundController extends Controller
     {
         Gate::authorize('viewAny', BriFundPosting::class);
 
-        $storeId = $request->user()->store_id;
+        $user = $request->user();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $storeId = $this->resolveReadStoreId($request, allowAll: false);
+        abort_if(! $storeId, 404, __('Toko tidak ditemukan.'));
+
         $requestedCategory = $request->query('category');
         $selectedCategory = in_array($requestedCategory, BriFundPosting::CATEGORIES, true)
             ? $requestedCategory
@@ -270,13 +351,15 @@ class BriFundController extends Controller
 
         $runningBalance = $this->balanceService->getEntityBalance($storeId, $entityName, $selectedCategory);
 
-        $inflowTotal = (int) BriFundPosting::where('entity_name', $entityName)
+        $inflowTotal = (int) BriFundPosting::where('store_id', $storeId)
+            ->where('entity_name', $entityName)
             ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->approved()
             ->inflow()
             ->sum('amount_cents');
 
-        $outflowTotal = (int) BriFundPosting::where('entity_name', $entityName)
+        $outflowTotal = (int) BriFundPosting::where('store_id', $storeId)
+            ->where('entity_name', $entityName)
             ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->approved()
             ->outflow()
@@ -284,23 +367,30 @@ class BriFundController extends Controller
 
         $perPage = $this->resolvePerPage($request);
         $postings = BriFundPosting::with(['createdBy', 'approvedBy'])
+            ->where('store_id', $storeId)
             ->where('entity_name', $entityName)
             ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->latest()
             ->paginate($perPage)
             ->withQueryString();
 
-        $latestPosting = BriFundPosting::where('entity_name', $entityName)
+        $latestPosting = BriFundPosting::where('store_id', $storeId)
+            ->where('entity_name', $entityName)
             ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
             ->latest()
             ->first();
         $primaryCategory = $selectedCategory ?? $latestPosting?->category ?? 'B2B';
         $customCategoryName = $latestPosting?->custom_category_name
-            ?? BriFundPosting::where('entity_name', $entityName)
+            ?? BriFundPosting::where('store_id', $storeId)
+                ->where('entity_name', $entityName)
                 ->when($selectedCategory, fn ($query, $category) => $query->where('category', $category))
                 ->whereNotNull('custom_category_name')
                 ->latest()
                 ->value('custom_category_name');
+
+        $selectedStore = $isSystemAdmin
+            ? Store::find($storeId, ['id', 'code', 'name'])
+            : null;
 
         return Inertia::render('BriFund/EntityDetail', [
             'entityName' => $entityName,
@@ -310,6 +400,8 @@ class BriFundController extends Controller
             'inflowTotalCents' => $inflowTotal,
             'outflowTotalCents' => $outflowTotal,
             'postings' => $postings,
+            'selectedStoreId' => $isSystemAdmin ? $storeId : null,
+            'selectedStore' => $selectedStore,
         ]);
     }
 
@@ -320,7 +412,22 @@ class BriFundController extends Controller
     {
         Gate::authorize('viewAny', BriFundPosting::class);
 
-        $storeId = $request->user()->store_id;
+        $storeId = $this->resolveReadStoreId($request, allowAll: false);
+        if (! $storeId) {
+            return response()->json([
+                'categories' => [
+                    'B2B' => 0,
+                    'EVENT' => 0,
+                    'AKSEL' => 0,
+                    'ANONYMOUS' => 0,
+                    'CUSTOM' => 0,
+                    'TOTAL' => 0,
+                ],
+                'total_allocations_cents' => 0,
+                'entities' => [],
+            ]);
+        }
+
         $categoryBalances = $this->balanceService->getAllCategoryBalances($storeId);
         $entities = $this->balanceService->getEntitiesWithBalances($storeId);
 

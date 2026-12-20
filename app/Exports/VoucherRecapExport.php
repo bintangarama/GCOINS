@@ -28,7 +28,7 @@ class VoucherRecapExport implements Export, WithEvents, WithTitle
      * @param  array{status?: string, category?: string, requester_id?: string, date_from?: string, date_to?: string, search?: string}  $filters
      */
     public function __construct(
-        protected string $storeId,
+        protected ?string $storeId = null,
         protected array $filters = []
     ) {}
 
@@ -77,9 +77,8 @@ class VoucherRecapExport implements Export, WithEvents, WithTitle
         $sheet->getColumnDimension('L')->setWidth(20);
         $sheet->getColumnDimension('M')->setWidth(26);
 
-        $store = Store::find($this->storeId);
-        $storeName = $store?->name ?? 'Gramedia Store';
-        $storeCode = $store?->code ?? '-';
+        $store = $this->storeId ? Store::find($this->storeId) : null;
+        $storeName = $store ? "{$store->name} ({$store->code})" : 'Semua Unit Toko';
 
         // Title Block
         $sheet->setCellValue('A1', 'REKAPITULASI VOUCHER BON KAS KECIL');
@@ -87,7 +86,7 @@ class VoucherRecapExport implements Export, WithEvents, WithTitle
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $sheet->setCellValue('A2', "UNIT TOKO: {$storeName} ({$storeCode})");
+        $sheet->setCellValue('A2', "UNIT TOKO: {$storeName}");
         $sheet->mergeCells('A2:M2');
         $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(10)->setColor(new Color('475569'));
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -131,7 +130,8 @@ class VoucherRecapExport implements Export, WithEvents, WithTitle
         $row++;
 
         // Query Vouchers
-        $query = PettyCashVoucher::where('store_id', $this->storeId)
+        $query = PettyCashVoucher::query()
+            ->when($this->storeId, fn (Builder $q) => $q->where('store_id', $this->storeId))
             ->with(['requester', 'approvedBy', 'disbursedBy', 'settlement'])
             ->latest('created_at');
 

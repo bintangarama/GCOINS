@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Coins,
     Search,
@@ -50,12 +50,15 @@ import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
 import { PaginatedOpnameSessions, CashOpnameSession } from '@/types/opname';
+import { PageProps, Store } from '@/types/auth';
 
 interface OpnameIndexProps {
     sessions: PaginatedOpnameSessions;
+    stores?: Store[];
     filters: {
         status?: string;
         opname_type?: string;
+        store_id?: string;
         date_from?: string;
         date_to?: string;
         search?: string;
@@ -73,13 +76,18 @@ interface OpnameIndexProps {
 
 export default function OpnameIndexPage({
     sessions,
+    stores = [],
     filters,
     stats,
     canCreate,
 }: OpnameIndexProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || 'ALL');
     const [opnameType, setOpnameType] = useState(filters.opname_type || 'ALL');
+    const [storeId, setStoreId] = useState(filters.store_id || 'ALL');
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');
     const [dateTo, setDateTo] = useState(filters.date_to || '');
 
@@ -87,9 +95,10 @@ export default function OpnameIndexPage({
         setSearch(filters.search || '');
         setStatus(filters.status || 'ALL');
         setOpnameType(filters.opname_type || 'ALL');
+        setStoreId(filters.store_id || 'ALL');
         setDateFrom(filters.date_from || '');
         setDateTo(filters.date_to || '');
-    }, [filters.search, filters.status, filters.opname_type, filters.date_from, filters.date_to]);
+    }, [filters.search, filters.status, filters.opname_type, filters.store_id, filters.date_from, filters.date_to]);
 
     const handleSort = (field: string) => {
         const currentSort = filters.sort || 'date';
@@ -101,6 +110,7 @@ export default function OpnameIndexPage({
                 search: search || undefined,
                 status: status !== 'ALL' ? status : undefined,
                 opname_type: opnameType !== 'ALL' ? opnameType : undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: field,
@@ -122,6 +132,7 @@ export default function OpnameIndexPage({
                 search: search || undefined,
                 status: status !== 'ALL' ? status : undefined,
                 opname_type: opnameType !== 'ALL' ? opnameType : undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: filters.sort || undefined,
@@ -139,6 +150,7 @@ export default function OpnameIndexPage({
         setSearch('');
         setStatus('ALL');
         setOpnameType('ALL');
+        setStoreId('ALL');
         setDateFrom('');
         setDateTo('');
         const perPage = getActivePerPageParam();
@@ -149,6 +161,7 @@ export default function OpnameIndexPage({
         filters.search ||
             (filters.status && filters.status !== 'ALL') ||
             (filters.opname_type && filters.opname_type !== 'ALL') ||
+            (isSystemAdmin && filters.store_id) ||
             filters.date_from ||
             filters.date_to
     );
@@ -161,6 +174,7 @@ export default function OpnameIndexPage({
                 search: search || undefined,
                 status: status !== 'ALL' ? status : undefined,
                 opname_type: nextType !== 'ALL' ? nextType : undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 sort: filters.sort || undefined,
@@ -202,12 +216,14 @@ export default function OpnameIndexPage({
                     icon={Coins}
                     description="Riwayat sesi cash opname toko"
                 >
-                    <Button asChild>
-                        <Link href="/opname/active">
-                            <Coins className="size-4 mr-1.5" />
-                            Buka Sesi Aktif
-                        </Link>
-                    </Button>
+                    {!isSystemAdmin && (
+                        <Button asChild>
+                            <Link href="/opname/active">
+                                <Coins className="size-4 mr-1.5" />
+                                Buka Sesi Aktif
+                            </Link>
+                        </Button>
+                    )}
                 </PageHeader>
 
                 {/* Summary Metric Cards */}
@@ -290,6 +306,7 @@ export default function OpnameIndexPage({
                     onSearchSubmit={applyFilters}
                     searchPlaceholder="Cari nomor opname..."
                     activeFilterCount={
+                        (isSystemAdmin && storeId !== 'ALL' ? 1 : 0) +
                         (status !== 'ALL' ? 1 : 0) +
                         (dateFrom ? 1 : 0) +
                         (dateTo ? 1 : 0)
@@ -305,6 +322,24 @@ export default function OpnameIndexPage({
                     }
                     mobileFilters={
                         <>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Toko</label>
+                                    <Select value={storeId} onValueChange={setStoreId}>
+                                        <SelectTrigger className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-xs font-semibold text-foreground">Status</label>
                                 <Select value={status} onValueChange={setStatus}>
@@ -345,7 +380,7 @@ export default function OpnameIndexPage({
                         </>
                     }
                     desktopFilters={
-                        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                        <div className={isSystemAdmin && stores.length > 0 ? 'grid grid-cols-2 lg:grid-cols-7 gap-3 items-end' : 'grid grid-cols-2 lg:grid-cols-6 gap-3 items-end'}>
                             <div className="col-span-2">
                                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
                                     Cari No. Opname
@@ -361,6 +396,27 @@ export default function OpnameIndexPage({
                                     />
                                 </div>
                             </div>
+
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div>
+                                    <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                                        Toko
+                                    </label>
+                                    <Select value={storeId} onValueChange={setStoreId}>
+                                        <SelectTrigger className="w-full text-xs h-9">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
 
                             <div>
                                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
@@ -513,6 +569,11 @@ export default function OpnameIndexPage({
                                                 >
                                                     {session.opname_number}
                                                 </Link>
+                                                {isSystemAdmin && session.store && (
+                                                    <span className="block text-[10px] font-normal text-muted-foreground mt-0.5">
+                                                        {session.store.code} · {session.store.name}
+                                                    </span>
+                                                )}
                                             </DataTableCell>
                                             <DataTableCell className="text-muted-foreground whitespace-nowrap">
                                                 {formatDateOnly(session.date)}

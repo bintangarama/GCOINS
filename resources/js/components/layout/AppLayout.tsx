@@ -143,7 +143,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                         !cleanUrl.startsWith('/vouchers/pending') &&
                         !cleanUrl.startsWith('/vouchers/settlement') &&
                         !cleanUrl.startsWith('/vouchers/settlements'),
-                    show: hasRole(...REQUESTER_ROLES, 'SS', 'SAC', 'SM'),
+                    show: hasRole(...REQUESTER_ROLES, 'SS', 'SAC', 'SM', 'SYSTEM_ADMIN'),
                     badge:
                         navBadges && navBadges.ready_disburse_vouchers > 0
                             ? `${navBadges.ready_disburse_vouchers} cair`
@@ -232,7 +232,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                         cleanUrl === '/bri-funds' ||
                         cleanUrl === '/bri-funds/create' ||
                         cleanUrl.startsWith('/bri-funds/entity/'),
-                    show: hasRole('SS', 'SAC', 'SM'),
+                    show: hasRole('SS', 'SAC', 'SM', 'SYSTEM_ADMIN'),
                     badge: null,
                     badgeTone: 'primary' as const,
                 },
@@ -241,7 +241,7 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                     href: '/bri-funds/postings',
                     icon: History,
                     active: cleanUrl.startsWith('/bri-funds/postings'),
-                    show: hasRole('SS', 'SAC', 'SM'),
+                    show: hasRole('SS', 'SAC', 'SM', 'SYSTEM_ADMIN'),
                     badge: null,
                     badgeTone: 'primary' as const,
                 },

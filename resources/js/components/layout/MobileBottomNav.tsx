@@ -92,11 +92,14 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                 active: !isMenuActive && cleanUrl === dashboard.url(),
             },
             {
-                key: 'settlements',
-                label: 'Rekap',
-                href: '/vouchers/settlements',
-                icon: FileText,
-                active: !isMenuActive && cleanUrl.startsWith('/vouchers/settlements'),
+                key: 'vouchers',
+                label: 'Bon Kas',
+                href: '/vouchers',
+                icon: Receipt,
+                active:
+                    !isMenuActive &&
+                    cleanUrl.startsWith('/vouchers') &&
+                    !cleanUrl.startsWith('/vouchers/settlements'),
             },
             {
                 key: 'opname',
@@ -104,6 +107,13 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
                 href: '/opname',
                 icon: Coins,
                 active: !isMenuActive && cleanUrl.startsWith('/opname'),
+            },
+            {
+                key: 'bri',
+                label: 'BRI',
+                href: '/bri-funds',
+                icon: Building2,
+                active: !isMenuActive && cleanUrl.startsWith('/bri-funds'),
             },
             {
                 key: 'menu',

@@ -27,10 +27,13 @@ use App\Models\AuditLog;
 use App\Models\CashOpnameSession;
 use App\Models\OpnameReferenceLine;
 use App\Models\PettyCashVoucher;
+use App\Models\Store;
+use App\Models\StoreOpnameConfig;
 use App\Models\User;
 use App\Models\VarianceResolution;
 use App\Services\BriBalanceService;
 use App\Services\Opname\OpnameReconcilerFactory;
+use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +56,14 @@ class OpnameController extends Controller
     {
         Gate::authorize('viewAny', CashOpnameSession::class);
 
+        $user = $request->user();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $selectedStoreId = $isSystemAdmin && $request->filled('store_id') && $request->input('store_id') !== 'ALL'
+            ? (string) $request->input('store_id')
+            : null;
+
         $query = CashOpnameSession::with([
+            'store:id,code,name',
             'createdBy:id,name,nik,role',
             'cashHolder:id,name,nik,role',
             'verifiedBySs:id,name,nik,role',
@@ -61,6 +71,10 @@ class OpnameController extends Controller
         ])
             ->latest('date')
             ->latest('created_at');
+
+        if ($isSystemAdmin && $selectedStoreId) {
+            $query->where('store_id', $selectedStoreId);
+        }
 
         if ($request->filled('status') && $request->input('status') !== 'ALL') {
             $query->where('status', $request->input('status'));
@@ -105,23 +119,31 @@ class OpnameController extends Controller
         $perPage = $this->resolvePerPage($request);
         $sessions = $query->paginate($perPage)->withQueryString();
 
-        $user = $request->user();
+        $statsBase = CashOpnameSession::query()
+            ->when($isSystemAdmin && $selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId));
+
         $stats = [
-            'total_sessions' => CashOpnameSession::count(),
-            'approved_count' => CashOpnameSession::where('status', CashOpnameSession::STATUS_APPROVED)->count(),
-            'pending_review' => CashOpnameSession::whereIn('status', [
+            'total_sessions' => (clone $statsBase)->count(),
+            'approved_count' => (clone $statsBase)->where('status', CashOpnameSession::STATUS_APPROVED)->count(),
+            'pending_review' => (clone $statsBase)->whereIn('status', [
                 CashOpnameSession::STATUS_SUBMITTED,
                 CashOpnameSession::STATUS_CONFIRMED_PIC,
                 CashOpnameSession::STATUS_VERIFIED_SS,
             ])->count(),
-            'draft_count' => CashOpnameSession::where('status', CashOpnameSession::STATUS_DRAFT)->count(),
+            'draft_count' => (clone $statsBase)->where('status', CashOpnameSession::STATUS_DRAFT)->count(),
         ];
+
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
 
         return Inertia::render('Opname/Index', [
             'sessions' => $sessions,
+            'stores' => $stores,
             'filters' => [
                 'status' => $request->input('status', 'ALL'),
                 'opname_type' => $request->input('opname_type', 'ALL'),
+                'store_id' => $isSystemAdmin ? ($selectedStoreId ?? '') : '',
                 'date_from' => $request->input('date_from', ''),
                 'date_to' => $request->input('date_to', ''),
                 'search' => $request->input('search', ''),
@@ -161,6 +183,7 @@ class OpnameController extends Controller
         $briEntities = [];
         $dailySummaries = [];
         $ssUsers = [];
+        $enabledTypes = CashOpnameSession::TYPES;
 
         if ($storeId) {
             $briCategoryBalances = $this->briBalanceService->getAllCategoryBalances($storeId);
@@ -170,6 +193,12 @@ class OpnameController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'nik', 'role']);
+
+            $configsByType = StoreOpnameConfig::where('store_id', $storeId)
+                ->get()
+                ->keyBy('opname_type');
+
+            $enabledTypes = [];
 
             // Fetch daily status summaries for all 5 opname types
             foreach (CashOpnameSession::TYPES as $type) {
@@ -184,6 +213,8 @@ class OpnameController extends Controller
                     ->latest()
                     ->first();
 
+                $hasOpenSession = $sessionForType !== null;
+
                 if (! $sessionForType) {
                     $sessionForType = CashOpnameSession::where('store_id', $storeId)
                         ->where('opname_type', $type)
@@ -191,6 +222,15 @@ class OpnameController extends Controller
                         ->latest('approved_sm_at')
                         ->latest('created_at')
                         ->first();
+                }
+
+                $cfg = $configsByType->get($type);
+                $isConfigActive = $type === CashOpnameSession::TYPE_KAS_KECIL
+                    || $cfg === null
+                    || (bool) $cfg->is_active;
+
+                if ($isConfigActive || $hasOpenSession) {
+                    $enabledTypes[] = $type;
                 }
 
                 $dailySummaries[$type] = [
@@ -201,6 +241,10 @@ class OpnameController extends Controller
                     'total_actual_cents' => $sessionForType?->total_actual_cents ?? 0,
                     'variance_status' => $sessionForType?->variance_status,
                 ];
+            }
+
+            if (! in_array($activeType, $enabledTypes, true)) {
+                $activeType = CashOpnameSession::TYPE_KAS_KECIL;
             }
 
             // First find active pending/draft session for selected type
@@ -263,6 +307,7 @@ class OpnameController extends Controller
         return Inertia::render('Opname/Active', [
             'session' => $session,
             'activeType' => $activeType,
+            'enabledTypes' => $enabledTypes,
             'dailySummaries' => $dailySummaries,
             'disbursedVouchers' => $disbursedVouchers,
             'briCategoryBalances' => $briCategoryBalances,
@@ -297,7 +342,11 @@ class OpnameController extends Controller
             $opnameType = CashOpnameSession::TYPE_KAS_KECIL;
         }
 
-        $session = $action->execute($user, $opnameType, $request->ip());
+        try {
+            $session = $action->execute($user, $opnameType, $request->ip());
+        } catch (DomainException $e) {
+            return redirect()->route('opname.active')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('opname.active', ['type' => $opnameType])->with('success', "Sesi Cash Opname {$session->opname_number} berhasil dibuka.");
     }
@@ -572,6 +621,7 @@ class OpnameController extends Controller
         Gate::authorize('view', $session);
 
         $session->load([
+            'store:id,code,name,city',
             'itemCounts' => function ($q) {
                 $q->join('opname_item_definitions', 'opname_item_counts.item_definition_id', '=', 'opname_item_definitions.id')
                     ->orderBy('opname_item_definitions.sort_order')
@@ -718,7 +768,7 @@ class OpnameController extends Controller
             );
 
             return redirect()->back()->with('success', 'Scan Berita Acara fisik bertanda tangan berhasil diunggah.');
-        } catch (\DomainException $e) {
+        } catch (DomainException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
@@ -748,7 +798,7 @@ class OpnameController extends Controller
             );
 
             return redirect()->back()->with('success', 'Pengajuan resolusi selisih berhasil disimpan.');
-        } catch (\DomainException|\InvalidArgumentException $e) {
+        } catch (DomainException|\InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
@@ -765,7 +815,7 @@ class OpnameController extends Controller
             $action->execute($resolution, $request->user(), $request->ip());
 
             return redirect()->back()->with('success', 'Resolusi selisih berhasil disetujui.');
-        } catch (\DomainException|AuthorizationException $e) {
+        } catch (DomainException|AuthorizationException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
     }
@@ -786,7 +836,7 @@ class OpnameController extends Controller
             $action->execute($resolution, $validated['rejection_reason'], $request->user(), $request->ip());
 
             return redirect()->back()->with('success', 'Resolusi selisih berhasil ditolak.');
-        } catch (\DomainException|AuthorizationException $e) {
+        } catch (DomainException|AuthorizationException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
     }

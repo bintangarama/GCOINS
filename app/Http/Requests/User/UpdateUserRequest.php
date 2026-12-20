@@ -20,6 +20,22 @@ class UpdateUserRequest extends FormRequest
     }
 
     /**
+     * Normalize input before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->user()?->role !== 'SYSTEM_ADMIN') {
+            return;
+        }
+
+        if ($this->input('role') === 'SYSTEM_ADMIN') {
+            $this->merge(['store_id' => null]);
+        } elseif ($this->input('store_id') === '') {
+            $this->merge(['store_id' => null]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -41,10 +57,31 @@ class UpdateUserRequest extends FormRequest
             $allowedRoles = [$actor->role];
         }
 
-        return [
+        $rules = [
             'name' => ['required', 'string', 'max:100'],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
             'phone_number' => ['nullable', 'string', 'max:20'],
+        ];
+
+        if ($actor?->role === 'SYSTEM_ADMIN') {
+            $rules['store_id'] = $this->input('role') === 'SYSTEM_ADMIN'
+                ? ['nullable']
+                : ['required', 'string', 'exists:stores,id'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Custom error messages.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'store_id.required' => 'Toko penempatan wajib dipilih untuk peran ini.',
+            'store_id.exists' => 'Toko penempatan yang dipilih tidak ditemukan.',
         ];
     }
 }

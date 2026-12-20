@@ -113,25 +113,25 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 ### Sidebar Navigation Tree
 
 ```
-📊 Dashboard
+📊 Dashboard (Per-toko untuk staf toko; Mode Semua Toko & Detail 1 Toko untuk SYSTEM_ADMIN)
 📝 Bon Kas Kecil
-   ├── Daftar Bon / Bon Saya (Label "Bon Saya" & scoped ke milik sendiri untuk SOA/ME/CS/BM; Badge: siap cair untuk SAC / wajib refund untuk pemohon)
+   ├── Daftar Bon / Bon Saya (Label "Bon Saya" & scoped ke milik sendiri untuk SOA/ME/CS/BM; Read-only + filter toko untuk SYSTEM_ADMIN; Badge: siap cair untuk SAC / wajib refund untuk pemohon)
    ├── Antrean Persetujuan (SS/SAC/SM — Badge: pending_vouchers)
    ├── Penyelesaian Bon (SAC — Badge: unsettled_vouchers)
-   └── Riwayat Rekap (Badge: pending_reimbursement_settlements khusus SAC)
+   └── Riwayat Rekap (SS/SAC/SM/SYSTEM_ADMIN — Read-only + filter toko untuk SYSTEM_ADMIN; Badge: pending_reimbursement_settlements khusus SAC)
 💰 Cash Opname (SAC / SS / SM / SYSTEM_ADMIN — 403 untuk peran pemohon)
-   ├── Sesi Aktif (SAC/SS/SM — Badge: actionable_opnames sesuai peran)
-   └── Riwayat Opname (Semua tipe opname)
-🏦 Mutasi BRI
-   ├── Ringkasan Saldo (Sub-ledger & breakdown)
-   ├── Riwayat Mutasi (Dana Masuk & Dana Keluar)
+   ├── Sesi Aktif (SAC/SS/SM — Badge: actionable_opnames sesuai peran; tidak tampil untuk SYSTEM_ADMIN)
+   └── Riwayat Opname (Semua tipe opname; Read-only + filter toko untuk SYSTEM_ADMIN)
+🏦 Mutasi BRI (SAC / SS / SM / SYSTEM_ADMIN)
+   ├── Ringkasan Saldo (Sub-ledger & breakdown; pemilih toko + read-only untuk SYSTEM_ADMIN)
+   ├── Riwayat Mutasi (Dana Masuk & Dana Keluar; filter toko + read-only untuk SYSTEM_ADMIN)
    └── Antrean Persetujuan (SS/SM — Badge: pending_bri_outflows)
 ⚙️ Administrasi (SAC / SM / SYSTEM_ADMIN)
-   ├── Kelola Pengguna
-   ├── Pengaturan Toko (SM / SYSTEM_ADMIN)
+   ├── Kelola Pengguna (Filter & penugasan toko khusus SYSTEM_ADMIN)
+   ├── Pengaturan Toko (SM / SYSTEM_ADMIN — Tambah/Nonaktifkan Toko & Toggle Tipe Opname)
    ├── Kategori Kas Kecil
-   ├── Log Aktivitas
-   └── Ekspor & Impor
+   ├── Log Aktivitas (Filter toko khusus SYSTEM_ADMIN)
+   └── Ekspor & Impor (Pemilih Toko Target khusus SYSTEM_ADMIN)
 ```
 
 ## 4. Page Specifications
@@ -146,9 +146,13 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
   - Ketika `user.must_change_pin === true`, tampilkan `<NoticeBanner tone="warning" title="Wajib Ganti PIN Keamanan">` secara kontekstual (tanpa kotak pastel-on-pastel) hingga pengguna memperbarui PIN sementara ke PIN pribadi 6–14 digit yang kuat.
 - **Manajemen Pengguna (`/admin/users`)**:
   - Modal Tambah Pengguna & Reset PIN membatasi input PIN awal/sementara tepat 6 digit angka (`inputMode="numeric"`, `maxLength={6}`).
+  - Khusus `SYSTEM_ADMIN`: tersedia filter toko (`Semua Toko`, `Global / Pusat`, per unit cabang) serta dropdown **Toko / Unit** pada modal Tambah & Edit Pengguna (otomatis terkunci *Global / Lintas Toko* untuk peran `SYSTEM_ADMIN`). Error validasi anti-deadlock PIC opname ditampilkan langsung di bawah field `store_id` atau `role`.
   - Tombol aksi (*Edit*, *Reset PIN*, *Nonaktifkan/Aktifkan*) pada tabel desktop maupun kartu mobile hanya ditampilkan pada baris yang diizinkan oleh `UserPolicy` (`canManageUser`: disembunyikan untuk baris akun sendiri dan baris `SS`/`SM`/`SYSTEM_ADMIN` saat dilihat oleh `SAC`).
 
 ### 4.2. Dashboard (`/dashboard`)
+- **Dashboard Multi-Toko `SYSTEM_ADMIN` (`/dashboard` & `/dashboard?store_id=...`)**:
+  - **Mode Semua Toko** (default): 4 kartu KPI agregat lintas toko aktif, tabel **Ringkasan Operasional Per Toko** (dengan tombol *Pantau* dan *Pengaturan* per cabang), tautan cepat admin, serta feed aktivitas terbaru dengan badge kode toko.
+  - **Mode Detail 1 Toko** (via pemilih toko di kanan atas): 4 kartu KPI terisolasi per toko terpilih, grafik likuiditas & kategori, serta aktivitas terbaru dengan seluruh tautan mengarah ke rute *read-only* membawa `?store_id=...`.
 - **Banner Status Cash Opname Terbuka / Harian**:
   - Mendeteksi sesi opname hari ini, dan bila belum ada sesi hari ini namun masih ada sesi terbuka (`DRAFT`, `SUBMITTED`, `CONFIRMED_PIC`, `VERIFIED_SS`) dari tanggal sebelumnya, menampilkan banner *"Sesi Cash Opname Masih Terbuka"* + tombol *"Lanjutkan Opname"* (`/opname/active?type=...`) agar selalu sinkron dengan `/opname/active`.
 - **4 Interactive Synchronized KPI Cards (Peran Operasional: SAC / SS / SM)**:
@@ -208,8 +212,8 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 - Submit options (Create): `"Ajukan"` (creates as `SUBMITTED`) or `"Simpan Draft"` (creates as `DRAFT`, bukti struk opsional).
 - Cancel: navigate back
 
-### 4.5. Voucher Detail (`/vouchers/:id`)
-- Header: voucher number, status badge, dates
+### 4.5. Voucher Detail (`/vouchers/:id`) & Opname Detail (`/opname/:id`)
+- Header: nomor dokumen, status badge, tanggal; khusus `SYSTEM_ADMIN`, menampilkan identitas toko (`[kode] nama toko`) pada deskripsi header (serta menyembunyikan tombol operasional `"Buka Sesi Aktif"` pada `/opname/:id`).
 - Content: amount, purpose, category (dengan tombol koreksi `Ubah Kategori` sebelum `SETTLED`), requester info
 - Attachments: receipt and item evidence (zoomable photo lightbox atau kartu pratinjau `Buka Dokumen PDF` di tab baru untuk berkas `.pdf`)
 - Banner Status Rekap KKCL (`DISBURSED` terikat `settlement`): menampilkan nomor rekap; tombol `Buka Rekap` dan tautan `/vouchers/settlements/{id}` hanya dirender bagi `SAC`/`SS`/`SM`/`SYSTEM_ADMIN` (peran pemohon melihat teks nomor rekap statis).
@@ -225,7 +229,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
   - `Confirm Refund` (`SAC`, when `REJECTED_REFUND_PENDING`)
 
 ### 4.5.1. Petty Cash Settlement Matrix Workspace (`/vouchers/settlements/:id`)
-- Rekapitulasi Pengeluaran Kas Kecil (KKCL) berbasis **Matriks Akuntansi Kolom Kolom (Columnar Matrix)** sesuai standar fisik Toko Gramedia Karawang:
+- Rekapitulasi Pengeluaran Kas Kecil (KKCL) berbasis **Matriks Akuntansi Kolom (Columnar Matrix)** 100% dinamis per toko (kop nama toko, alamat, kode unit, kota tanda tangan dari `stores.city`, dan nama Store Manager aktif toko terkait — tanpa nilai hardcode):
   - **Header Dokumen**:
     - Judul: REKAPITULASI PENGELUARAN KAS KECIL (KKCL)
     - Metadata: Toko / Store Code, Periode Tanggal, No. Dokumen KKCL (`{SEQ}/KKCL/{STORE}/{MONTH}/{YEAR}`), Dibuat oleh (SAC).
@@ -251,7 +255,7 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
 ### 4.6. Active Opname Workspace (`/opname/active`)
 
 - **Top Indicator: Daily Closing Switcher (`<DailyClosingSwitcher>`)**
-  - 5 interactive cards showing daily status: `KAS_KECIL`, `KAS_BESAR`, `ACTIVE_SELLING`, `MATERAI`, `GIFT_VOUCHER`.
+  - Menampilkan kartu tipe opname yang **aktif** untuk toko tersebut (`enabledTypes` dari `StoreOpnameConfig.is_active`, 1–5 tipe dengan `KAS_KECIL` selalu aktif; tipe yang sedang memiliki sesi terbuka tetap tampil). Progres (`X dari N selesai`) dan kolom grid menyesuaikan secara dinamis.
   - Badges (via `getOpnameStatusKey()`): `NOT_STARTED` (abu-abu), `DRAFT` (abu-abu), `OPNAME_SUBMITTED` / *Menunggu Konfirmasi PIC* (biru), `CONFIRMED_PIC` / *Menunggu Persetujuan SS* (amber), `VERIFIED_SS` / *Menunggu Mengetahui SM* (indigo), `APPROVED` (hijau).
   - One-click navigation and instant creation for unstarted sessions.
 
@@ -304,6 +308,13 @@ Untuk mencegah kelelahan mata (*eye-strain*) saat operasional kasir, tema gelap 
   - Action bar menyediakan tombol **`Simpan & Catat Lagi`** (`create_another: true`) di samping tombol simpan utama untuk pencatatan mutasi beruntun.
 - **Pre-Filled Quick Action Shortcuts (`/bri-funds`, `BreakdownModal`, `/bri-funds/entity/:name`)**:
   - Setiap baris entitas pada tabel **Daftar Entitas & Saldo Berjalan**, modal **Breakdown Alokasi**, serta header **Rincian Entitas** menyediakan tombol pintasan **`+ Masuk`** dan **`- Tarik`** (khusus saldo `> Rp 0`) yang mengarahkan ke `/bri-funds/create?type={INFLOW|OUTFLOW}&entity={name}&category={cat}` dengan seluruh metadata entitas langsung terpilih otomatis.
+
+### 4.10. Pengaturan Toko & Manajemen Multi-Toko (`/admin/store-settings`)
+- **Identitas Unit Toko**: Kode toko (permanen), Nama Toko, **Kota** (`city`, tampil pada tanggal tanda tangan KKCL), Alamat Lengkap, Plafon Kas Kecil, serta jumlah akun terdaftar.
+- **Khusus `SYSTEM_ADMIN`**:
+  - Pemilih toko lintas cabang (`?store_id=`), modal **Tambah Toko Baru** (auto-provision 5 tipe opname + 40 item pecahan, disertai opsi *Sekaligus buat akun Store Manager pertama*), serta tombol **Aktifkan / Nonaktifkan Toko** (dengan `ConfirmDialog` dan proteksi tidak dapat menonaktifkan satu-satunya toko aktif).
+- **Toggle Tipe Opname Aktif (`SM` & `SYSTEM_ADMIN`)**:
+  - Menampilkan 5 tipe opname toko: `Kas Kecil` ditandai `Wajib Aktif`, sedangkan 4 tipe lainnya (`Kas Besar`, `Kas Bazar / Event`, `Stok Bea Materai`, `Stok Gift Voucher`) memiliki tombol **Nonaktifkan / Aktifkan** (dengan `ConfirmDialog` saat menonaktifkan dan proteksi otomatis saat `Sesi sedang berjalan`).
 
 ### 4.11. Master Petty Cash Categories Management (`/admin/categories`)
 - Workspace pengelolaan master kategori pengeluaran kas kecil toko.

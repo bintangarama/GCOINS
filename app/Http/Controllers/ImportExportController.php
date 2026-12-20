@@ -22,10 +22,52 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ImportExportController extends Controller
 {
+    /**
+     * Resolve target Store for single-store actions (templates, imports, BRI export).
+     */
+    protected function resolveTargetStore(Request $request): ?Store
+    {
+        $user = $request->user();
+
+        if ($user->role !== 'SYSTEM_ADMIN') {
+            return $user->store;
+        }
+
+        $requestedStoreId = $request->input('store_id') ?? $request->query('store_id');
+        if ($requestedStoreId && $requestedStoreId !== 'ALL') {
+            $store = Store::find($requestedStoreId);
+            if ($store) {
+                return $store;
+            }
+        }
+
+        return Store::orderByDesc('is_active')->orderBy('code')->first();
+    }
+
+    /**
+     * Resolve optional store_id for exports supporting cross-store (null = all stores).
+     */
+    protected function resolveOptionalStoreId(Request $request): ?string
+    {
+        $user = $request->user();
+
+        if ($user->role !== 'SYSTEM_ADMIN') {
+            return $user->store_id;
+        }
+
+        $requested = $request->query('store_id');
+        if (! $requested || $requested === 'ALL') {
+            return null;
+        }
+
+        return Store::whereKey($requested)->value('id');
+    }
+
     /**
      * Display the Import/Export Center.
      */
@@ -33,14 +75,20 @@ class ImportExportController extends Controller
     {
         $user = $request->user();
 
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403, __('Anda tidak memiliki hak akses ke Pusat Import/Export.'));
         }
 
-        $store = $user->store ?? Store::first();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
+        $store = $this->resolveTargetStore($request);
 
         return Inertia::render('Admin/ImportExport', [
             'store' => $store,
+            'stores' => $stores,
+            'selectedStoreId' => $isSystemAdmin ? $store?->id : null,
         ]);
     }
 
@@ -50,11 +98,11 @@ class ImportExportController extends Controller
     public function exportUsers(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->role !== 'SYSTEM_ADMIN' ? $user->store_id : $request->query('store_id');
+        $storeId = $this->resolveOptionalStoreId($request);
         $format = $request->query('format', 'xlsx');
         $fileName = 'Data-Users-'.now()->format('Ymd-His').'.'.$format;
 
@@ -67,11 +115,11 @@ class ImportExportController extends Controller
     public function exportVouchers(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->role !== 'SYSTEM_ADMIN' ? $user->store_id : ($request->query('store_id') ?? $user->store_id ?? Store::first()->id);
+        $storeId = $this->resolveOptionalStoreId($request);
         $fileName = 'Rekap-Voucher-'.now()->format('Ymd-His').'.xlsx';
 
         $filters = array_filter([
@@ -91,11 +139,11 @@ class ImportExportController extends Controller
     public function exportCategories(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->role !== 'SYSTEM_ADMIN' ? $user->store_id : $request->query('store_id');
+        $storeId = $this->resolveOptionalStoreId($request);
         $fileName = 'Data-Kategori-Kas-Kecil-'.now()->format('Ymd-His').'.xlsx';
 
         return (new PettyCashCategoriesExport(
@@ -111,11 +159,11 @@ class ImportExportController extends Controller
     public function exportSettlements(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->role !== 'SYSTEM_ADMIN' ? $user->store_id : $request->query('store_id');
+        $storeId = $this->resolveOptionalStoreId($request);
         $fileName = 'Daftar-Rekap-Kas-Kecil-'.now()->format('Ymd-His').'.xlsx';
 
         $filters = array_filter([
@@ -134,19 +182,22 @@ class ImportExportController extends Controller
     public function exportBriPostings(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->store_id ?? Store::first()->id;
+        $store = $this->resolveTargetStore($request);
+        abort_if(! $store, 404, __('Toko tidak ditemukan.'));
+
         $fileName = 'Rekap-BRI-Postings-'.now()->format('Ymd-His').'.xlsx';
 
-        return (new BriPostingSummaryExport(
-            storeId: $storeId,
-            category: $request->query('category'),
-            startDate: $request->query('start_date'),
-            endDate: $request->query('end_date')
-        ))->download($fileName);
+        $filters = array_filter([
+            'category' => $request->query('category'),
+            'date_from' => $request->query('start_date') ?? $request->query('date_from'),
+            'date_to' => $request->query('end_date') ?? $request->query('date_to'),
+        ]);
+
+        return Excel::download(new BriPostingSummaryExport($store->id, $filters), $fileName);
     }
 
     /**
@@ -155,11 +206,11 @@ class ImportExportController extends Controller
     public function exportAuditLogs(Request $request): BinaryFileResponse
     {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
-        $storeId = $user->role !== 'SYSTEM_ADMIN' ? $user->store_id : $request->query('store_id');
+        $storeId = $this->resolveOptionalStoreId($request);
         $fileName = 'Audit-Logs-'.now()->format('Ymd-His').'.xlsx';
 
         return (new AuditLogsExport(storeId: $storeId))->download($fileName);
@@ -175,7 +226,7 @@ class ImportExportController extends Controller
             abort(403, __('Anda tidak memiliki hak akses untuk mengunduh template impor.'));
         }
 
-        $storeId = $user?->store_id;
+        $storeId = $this->resolveTargetStore($request)?->id;
 
         return match ($type) {
             'users' => (new UsersImportTemplate)->download('Template-Import-Users.xlsx'),
@@ -204,6 +255,7 @@ class ImportExportController extends Controller
         $request->validate([
             'type' => ['required', 'string', 'in:users,vouchers,bri-postings,categories'],
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'], // Max 5MB
+            'store_id' => ['nullable', 'string', 'exists:stores,id'],
         ], [
             'file.required' => __('File spreadsheet wajib diunggah.'),
             'file.mimes' => __('Format file harus berupa .xlsx, .xls, atau .csv.'),
@@ -214,7 +266,8 @@ class ImportExportController extends Controller
         $file = $request->file('file');
         $filePath = $file->getRealPath();
 
-        $store = $user->store ?? Store::first();
+        $store = $this->resolveTargetStore($request);
+        abort_if(! $store, 422, __('Toko target impor wajib dipilih.'));
 
         $result = match ($type) {
             'users' => $usersAction->preview($filePath, $store, $user),
@@ -237,13 +290,14 @@ class ImportExportController extends Controller
         ImportCategoriesAction $categoriesAction
     ): RedirectResponse {
         $user = $request->user();
-        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'])) {
+        if (! in_array($user->role, ['SAC', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403);
         }
 
         $request->validate([
             'type' => ['required', 'string', 'in:users,vouchers,bri-postings,categories'],
             'valid_rows' => ['required', 'array', 'min:1'],
+            'store_id' => ['nullable', 'string', 'exists:stores,id'],
         ], [
             'valid_rows.required' => __('Tidak ada data valid yang dapat diimpor.'),
             'valid_rows.min' => __('Minimal 1 data valid untuk melakukan impor.'),
@@ -251,7 +305,8 @@ class ImportExportController extends Controller
 
         $type = $request->input('type');
         $validRows = $request->input('valid_rows');
-        $store = $user->store ?? Store::first();
+        $store = $this->resolveTargetStore($request);
+        abort_if(! $store, 422, __('Toko target impor wajib dipilih.'));
 
         $count = match ($type) {
             'users' => $usersAction->commit($validRows, $store, $user, $request->ip()),

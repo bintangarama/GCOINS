@@ -115,6 +115,15 @@ class OpenSessionAction
                 ]);
             }
 
+            // Fetch store opname config and enforce active status before opening a new session
+            $config = StoreOpnameConfig::where('store_id', $store->id)
+                ->where('opname_type', $opnameType)
+                ->first();
+
+            if ($config && ! $config->is_active) {
+                throw new DomainException('Tipe opname ini sedang dinonaktifkan untuk toko Anda.');
+            }
+
             // Fetch V_prev from last APPROVED session of the same opname type (Rule 3)
             $lastApproved = CashOpnameSession::withoutGlobalScopes()
                 ->where('store_id', $store->id)
@@ -128,10 +137,6 @@ class OpenSessionAction
                 ? (int) ($lastApproved->outstanding_variance_cents ?: $lastApproved->current_variance_cents)
                 : 0;
 
-            // Fetch imprest fund ceiling
-            $config = StoreOpnameConfig::where('store_id', $store->id)
-                ->where('opname_type', $opnameType)
-                ->first();
             $imprestFundCents = $config ? $config->imprest_fund_cents : ($opnameType === CashOpnameSession::TYPE_KAS_KECIL ? 500000000 : 0);
 
             // Generate unique opname number (Rule 12)

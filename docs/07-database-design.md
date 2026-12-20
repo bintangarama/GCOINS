@@ -18,8 +18,9 @@
 | `id` | VARCHAR(32) | NO | CUID | PK |
 | `code` | VARCHAR(10) | NO | — | Store code (e.g., `10435`). UNIQUE. |
 | `name` | VARCHAR(150) | NO | — | Full store name |
+| `city` | VARCHAR(100) | YES | NULL | Store city (displayed on KKCL signature dates) |
 | `address` | TEXT | YES | NULL | Physical address |
-| `is_active` | BOOLEAN | NO | TRUE | Store active status |
+| `is_active` | BOOLEAN | NO | TRUE | Store active status (blocks login & revokes sessions when FALSE) |
 | `created_at` | DATETIME | NO | NOW() | |
 | `updated_at` | DATETIME | NO | NOW() | |
 

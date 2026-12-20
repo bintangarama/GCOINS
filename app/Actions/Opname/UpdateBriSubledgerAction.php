@@ -224,7 +224,10 @@ class UpdateBriSubledgerAction
             return $file;
         }
 
-        $path = $file->store('opnames', 'public');
+        $session->loadMissing('store:id,code');
+        $storeCode = $session->store?->code ?? 'STORE';
+        $subPath = "uploads/opname/{$storeCode}/".now()->format('Y/m');
+        $path = $file->store($subPath, 'public');
         $url = Storage::url($path);
 
         Attachment::create([

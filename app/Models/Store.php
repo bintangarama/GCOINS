@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $id
  * @property string $code
  * @property string $name
+ * @property string|null $city
  * @property string|null $address
  * @property bool $is_active
  */
@@ -21,6 +22,7 @@ class Store extends Model
     protected $fillable = [
         'code',
         'name',
+        'city',
         'address',
         'is_active',
     ];

@@ -29,6 +29,7 @@ use App\Models\BriSubLedger;
 use App\Models\CashOpnameSession;
 use App\Models\PettyCashCategory;
 use App\Models\PettyCashVoucher;
+use App\Models\Store;
 use App\Models\StoreOpnameConfig;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -49,13 +50,20 @@ class VoucherController extends Controller
     {
         Gate::authorize('export', PettyCashVoucher::class);
 
-        $store = $request->user()->store;
-        $storeCode = $store?->code ?? 'STORE';
+        $user = $request->user();
+        $isSystemAdmin = $user->role === 'SYSTEM_ADMIN';
+        $requestedStoreId = $request->query('store_id');
+        $storeId = $isSystemAdmin
+            ? ($requestedStoreId && $requestedStoreId !== 'ALL' ? (string) $requestedStoreId : null)
+            : $user->store_id;
+
+        $store = $storeId ? Store::find($storeId) : null;
+        $storeCode = $store?->code ?? ($isSystemAdmin ? 'ALL-STORES' : 'STORE');
         $filters = $request->only(['status', 'category', 'requester_id', 'date_from', 'date_to', 'search', 'voucher_ids']);
 
         $filename = "Voucher-Recap-{$storeCode}-".now()->format('Ymd-His').'.xlsx';
 
-        return Excel::download(new VoucherRecapExport($request->user()->store_id, $filters), $filename);
+        return Excel::download(new VoucherRecapExport($storeId, $filters), $filename);
     }
 
     /**
@@ -67,8 +75,13 @@ class VoucherController extends Controller
 
         $currentUser = $request->user();
         $isRequester = $currentUser->isRequesterRole();
+        $isSystemAdmin = $currentUser->role === 'SYSTEM_ADMIN';
+        $selectedStoreId = $isSystemAdmin && $request->filled('store_id') && $request->input('store_id') !== 'ALL'
+            ? (string) $request->input('store_id')
+            : null;
 
         $query = PettyCashVoucher::with([
+            'store:id,code,name',
             'requester',
             'approvedBy',
             'disbursedBy',
@@ -76,6 +89,10 @@ class VoucherController extends Controller
             'reissuedFrom:id,voucher_number,status',
             'activeReissue:id,voucher_number,status,reissued_from_voucher_id',
         ]);
+
+        if ($isSystemAdmin && $selectedStoreId) {
+            $query->where('store_id', $selectedStoreId);
+        }
 
         if ($isRequester) {
             $query->where('requester_id', $currentUser->id);
@@ -149,18 +166,28 @@ class VoucherController extends Controller
         $perPage = $this->resolvePerPage($request);
         $vouchers = $query->paginate($perPage)->withQueryString();
 
+        $requesterStoreId = $isSystemAdmin ? $selectedStoreId : $currentUser->store_id;
         $requesters = $isRequester
             ? collect()
-            : User::where('store_id', $currentUser->store_id)
+            : User::query()
+                ->when($requesterStoreId, fn ($q) => $q->where('store_id', $requesterStoreId))
+                ->when($isSystemAdmin && ! $requesterStoreId, fn ($q) => $q->whereNotNull('store_id'))
                 ->where('is_active', true)
                 ->select('id', 'name', 'nik', 'role')
+                ->orderBy('name')
                 ->get();
 
-        $categories = PettyCashCategory::forStore($currentUser->store_id)
+        $categoriesQuery = $isSystemAdmin && ! $selectedStoreId
+            ? PettyCashCategory::query()
+            : PettyCashCategory::forStore($isSystemAdmin ? $selectedStoreId : $currentUser->store_id);
+
+        $categories = $categoriesQuery
             ->active()
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'code', 'name']);
+            ->get(['id', 'code', 'name'])
+            ->unique('code')
+            ->values();
 
         if ($categories->isEmpty()) {
             $categories = collect(PettyCashVoucher::CATEGORIES)->map(fn ($c) => [
@@ -170,16 +197,25 @@ class VoucherController extends Controller
             ]);
         }
 
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
+
         return Inertia::render('Voucher/Index', [
             'vouchers' => $vouchers,
             'filters' => array_merge(
                 $request->only($isRequester
                     ? ['status', 'category', 'date_from', 'date_to', 'search']
                     : ['status', 'category', 'requester_id', 'date_from', 'date_to', 'search']),
-                ['sort' => $sort, 'direction' => $direction]
+                [
+                    'store_id' => $isSystemAdmin ? ($selectedStoreId ?? '') : '',
+                    'sort' => $sort,
+                    'direction' => $direction,
+                ]
             ),
             'categories' => $categories,
             'requesters' => $requesters,
+            'stores' => $stores,
         ]);
     }
 

@@ -74,6 +74,7 @@ export interface PettyCashSettlement {
         id: string;
         name: string;
         code: string;
+        city?: string | null;
         address?: string | null;
     } | null;
     vouchers?: PettyCashVoucher[];
@@ -112,6 +113,12 @@ export interface PettyCashVoucher {
     requester?: User;
     approved_by?: User;
     disbursed_by?: User;
+    store?: {
+        id: string;
+        name: string;
+        code: string;
+        city?: string | null;
+    } | null;
     settlement?: PettyCashSettlement | null;
     reissued_from?: VoucherReference | null;
     active_reissue?: VoucherReference | null;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     Dialog,
     DialogClose,
@@ -22,6 +22,7 @@ import {
     DataTableEmpty,
 } from '@/components/shared/DataTable';
 import { BriCategoryBalances, BriEntityBalance } from '@/types/bri';
+import { PageProps } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import {
@@ -39,6 +40,7 @@ interface BreakdownModalProps {
     entities: BriEntityBalance[];
     trigger?: React.ReactNode;
     initialCategory?: string | null;
+    storeId?: string | null;
 }
 
 export function BreakdownModal({
@@ -46,7 +48,11 @@ export function BreakdownModal({
     entities,
     trigger,
     initialCategory = null,
+    storeId = null,
 }: BreakdownModalProps) {
+    const { auth } = usePage<PageProps>().props;
+    const canCreatePosting = Boolean(auth.user && ['SAC', 'SS'].includes(auth.user.role));
+    const storeParam = storeId ? `&store_id=${encodeURIComponent(storeId)}` : '';
     const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'ALL');
     const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -234,18 +240,20 @@ export function BreakdownModal({
                                             </DataTableCell>
                                             <DataTableCell align="center">
                                                 <div className="inline-flex items-center justify-center gap-1">
-                                                    <Button
-                                                        asChild
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="h-8 px-2 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-                                                    >
-                                                        <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
-                                                            <ArrowDownLeft className="size-3" />
-                                                            Masuk
-                                                        </Link>
-                                                    </Button>
-                                                    {item.running_balance_cents > 0 && (
+                                                    {canCreatePosting && (
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-8 px-2 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
+                                                        >
+                                                            <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                                <ArrowDownLeft className="size-3" />
+                                                                Masuk
+                                                            </Link>
+                                                        </Button>
+                                                    )}
+                                                    {canCreatePosting && item.running_balance_cents > 0 && (
                                                         <Button
                                                             asChild
                                                             variant="outline"
@@ -259,7 +267,7 @@ export function BreakdownModal({
                                                         </Button>
                                                     )}
                                                     <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-xs gap-1 text-primary">
-                                                        <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}>
+                                                        <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${storeParam}`}>
                                                             Rincian
                                                             <ChevronRight className="size-3" />
                                                         </Link>
@@ -295,13 +303,15 @@ export function BreakdownModal({
                                             <span className="num font-bold text-sm text-foreground">{formatMoney(item.running_balance_cents)}</span>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-1.5">
-                                            <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
-                                                <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
-                                                    <ArrowDownLeft className="size-3.5" />
-                                                    Masuk
-                                                </Link>
-                                            </Button>
-                                            {item.running_balance_cents > 0 && (
+                                            {canCreatePosting && (
+                                                <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
+                                                    <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                        <ArrowDownLeft className="size-3.5" />
+                                                        Masuk
+                                                    </Link>
+                                                </Button>
+                                            )}
+                                            {canCreatePosting && item.running_balance_cents > 0 && (
                                                 <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1 border-amber-500/30 text-amber-700 dark:text-amber-400">
                                                     <Link href={`/bri-funds/create?type=OUTFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
                                                         <ArrowUpRight className="size-3.5" />
@@ -310,7 +320,7 @@ export function BreakdownModal({
                                                 </Button>
                                             )}
                                             <Button asChild variant="outline" size="sm" className="h-9 px-2.5 text-xs gap-1">
-                                                <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}>
+                                                <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${storeParam}`}>
                                                     Rincian
                                                     <ChevronRight className="size-3.5" />
                                                 </Link>

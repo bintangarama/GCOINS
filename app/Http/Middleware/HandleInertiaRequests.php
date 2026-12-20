@@ -58,10 +58,12 @@ class HandleInertiaRequests extends Middleware
             'notifications' => fn () => $user ? [
                 'unread_count' => Notification::withoutGlobalScopes()
                     ->where('user_id', $user->id)
+                    ->when($user->store_id, fn ($q) => $q->where('store_id', $user->store_id))
                     ->whereNull('read_at')
                     ->count(),
                 'recent' => Notification::withoutGlobalScopes()
                     ->where('user_id', $user->id)
+                    ->when($user->store_id, fn ($q) => $q->where('store_id', $user->store_id))
                     ->latest('created_at')
                     ->limit(10)
                     ->get(),

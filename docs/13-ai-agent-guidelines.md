@@ -84,6 +84,7 @@ Before writing any code, the AI agent MUST:
 - **DO** drop SQLite partial unique indexes (`DROP INDEX IF EXISTS uq_active_opname_session`) **before** `Schema::table()` operations that rebuild a table (e.g., adding foreign keys) and recreate them with their `WHERE` clause **after** `Schema::table()` (in both `up()` and `down()`)
 - **DO** write `YYMM-XX` `voucher_number` cells to PhpSpreadsheet (`VoucherRecapExport`, `BacoExport`) using `setCellValueExplicit(..., DataType::TYPE_STRING)` so Excel never coerces them into dates
 - **DO** enforce 4-stage BACO Strict SoD (`cash_holder_id !== verified_by_ss_id`), keep SM emergency escape-hatch rejection (`reject-sm`) available on `SUBMITTED`/`CONFIRMED_PIC`/`VERIFIED_SS`, render Opname status badges via `getOpnameStatusKey()`, and include `?type={opname_type}` on `/opname/active` links
+- **DO** auto-provision every new store via `StoreOpnameProvisioner::provision()`, use `stores.city` + dynamic store/SM metadata in KKCL exports/views, apply explicit `where('store_id', $storeId)` in `SYSTEM_ADMIN` single-store queries, enforce bidirectional Global ↔ Store category code uniqueness (using `sort_order`), route user updates through `UpdateUserAction` (PIC anti-deadlock + active `store_id` notification scoping), honor `StoreOpnameConfig.is_active` across opname flows, and store all new uploads under `uploads/{module}/{storeCode}/YYYY/MM`
 
 ### ❌ DON'T
 
@@ -107,6 +108,7 @@ Before writing any code, the AI agent MUST:
 - **DON'T** add a `border-b` divider or decorative `h1` icon on `PageHeader`, add a redundant `Home` icon on `Breadcrumbs`, or apply `font-mono` to Indonesian sentences (reserve `font-mono` for document codes and money figures)
 - **DON'T** overwrite the shared `SUBMITTED` entry in `STATUS_META` (`StatusBadge.tsx`) for Opname-specific labels — use `getOpnameStatusKey()` (`OPNAME_SUBMITTED`) so Voucher `SUBMITTED` badges stay unaffected
 - **DON'T** let a designated Cash Holder / PIC (`cash_holder_id`) approve or reject Stage 3 (`CONFIRMED_PIC`) of their own opname session, and **DON'T** mutate legacy `/KKCL/` voucher numbers when generating new `YYMM-XX` vouchers
+- **DON'T** hardcode `"Gramedia World Karawang"`, `"GAM435"`, `"Karawang"`, or fixed manager names in any UI or export, **DON'T** expose store-operational CTAs (`Ajukan Bon Baru`, `Catat Mutasi`, `Buka Sesi Aktif`) to `SYSTEM_ADMIN`, and **DON'T** pass multiple space-separated test files in one `vendor/bin/pest` call on Windows (pass a single file/directory or run `php artisan test --compact`)
 
 ## 4. Multi-Tenancy Reminder
 

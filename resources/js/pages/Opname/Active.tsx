@@ -77,6 +77,7 @@ import { MobileApprovalCard } from '@/components/opname/MobileApprovalCard';
 interface ActiveOpnameProps {
     session: CashOpnameSession | null;
     activeType?: string;
+    enabledTypes?: OpnameType[];
     dailySummaries?: Record<string, TypeSummary>;
     disbursedVouchers?: DisbursedVoucher[];
     briCategoryBalances?: BriCategoryBalances;
@@ -100,6 +101,7 @@ interface ActiveOpnameProps {
 export default function Active({
     session,
     activeType = 'KAS_KECIL',
+    enabledTypes,
     dailySummaries = {},
     disbursedVouchers = [],
     briCategoryBalances = {
@@ -698,6 +700,7 @@ export default function Active({
                 <DailyClosingSwitcher
                     activeType={currentType}
                     summaries={dailySummaries}
+                    enabledTypes={enabledTypes}
                     onSelectType={handleSelectType}
                     disabled={isStarting}
                 />

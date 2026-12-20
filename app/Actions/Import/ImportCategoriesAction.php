@@ -29,12 +29,23 @@ class ImportCategoriesAction
         $errorRows = [];
         $seenCodes = [];
 
-        // Existing codes in this store + global
-        $existingCodes = PettyCashCategory::where(function ($q) use ($store) {
-            $q->whereNull('store_id')->orWhere('store_id', $store->id);
-        })->pluck('code')->map(fn ($c) => strtoupper($c))->toArray();
+        // Existing codes across global, this store, and all stores (for bidirectional collision checks)
+        $existingGlobalCodes = PettyCashCategory::whereNull('store_id')
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
 
-        $maxOrder = (int) PettyCashCategory::max('order');
+        $existingStoreCodes = PettyCashCategory::where('store_id', $store->id)
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
+
+        $existingAnyStoreCodes = PettyCashCategory::whereNotNull('store_id')
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
+
+        $maxOrder = (int) PettyCashCategory::max('sort_order');
 
         foreach ($rows as $index => $row) {
             $rowNum = $index + 2;
@@ -48,6 +59,7 @@ class ImportCategoriesAction
             $description = trim((string) ($row[2] ?? ''));
             $orderRaw = trim((string) ($row[3] ?? ''));
             $scopeRaw = strtoupper(trim((string) ($row[4] ?? 'TOKO')));
+            $isGlobal = ($scopeRaw === 'GLOBAL');
 
             $errors = [];
 
@@ -62,8 +74,12 @@ class ImportCategoriesAction
                 $errors[] = 'Kode kategori maksimal 50 karakter.';
             } elseif (in_array($code, $seenCodes, true)) {
                 $errors[] = "Kode kategori '{$code}' duplikat dalam file spreadsheet ini.";
-            } elseif (in_array($code, $existingCodes, true)) {
-                $errors[] = "Kode kategori '{$code}' sudah ada di database (global atau toko ini).";
+            } elseif (in_array($code, $existingGlobalCodes, true)) {
+                $errors[] = "Kode kategori '{$code}' sudah terdaftar sebagai kategori Global.";
+            } elseif ($isGlobal && in_array($code, $existingAnyStoreCodes, true)) {
+                $errors[] = "Kode kategori '{$code}' sudah digunakan oleh kategori khusus toko sehingga tidak dapat diimpor sebagai Global.";
+            } elseif (! $isGlobal && in_array($code, $existingStoreCodes, true)) {
+                $errors[] = "Kode kategori '{$code}' sudah terdaftar pada toko ini.";
             }
 
             // Name
@@ -77,7 +93,6 @@ class ImportCategoriesAction
             $order = $orderRaw !== '' && is_numeric($orderRaw) ? (int) $orderRaw : ++$maxOrder;
 
             // Scope permission
-            $isGlobal = ($scopeRaw === 'GLOBAL');
             if ($isGlobal && $user->role !== 'SYSTEM_ADMIN') {
                 $errors[] = 'Hanya SYSTEM_ADMIN yang diizinkan mengimpor kategori Global Nasional.';
             }
@@ -116,9 +131,20 @@ class ImportCategoriesAction
      */
     public function commit(array $validRows, Store $store, User $performedBy, ?string $ipAddress = null): int
     {
-        $existingCodes = PettyCashCategory::where(function ($q) use ($store) {
-            $q->whereNull('store_id')->orWhere('store_id', $store->id);
-        })->pluck('code')->map(fn ($c) => strtoupper((string) $c))->toArray();
+        $existingGlobalCodes = PettyCashCategory::whereNull('store_id')
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
+
+        $existingStoreCodes = PettyCashCategory::where('store_id', $store->id)
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
+
+        $existingAnyStoreCodes = PettyCashCategory::whereNotNull('store_id')
+            ->pluck('code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->all();
 
         $seenCodes = [];
         $validatedRows = [];
@@ -128,6 +154,7 @@ class ImportCategoriesAction
             $name = trim((string) ($row['name'] ?? ''));
             $description = isset($row['description']) ? trim((string) $row['description']) : null;
             $scope = strtoupper(trim((string) ($row['scope'] ?? 'TOKO')));
+            $isGlobal = ($scope === 'GLOBAL');
             $sortOrder = (int) ($row['sort_order'] ?? $row['order'] ?? 0);
 
             if ($code === '' || strlen($code) > 50 || ! preg_match('/^[A-Z0-9_]+$/', $code)) {
@@ -136,9 +163,27 @@ class ImportCategoriesAction
                 ]);
             }
 
-            if (in_array($code, $seenCodes, true) || in_array($code, $existingCodes, true)) {
+            if ($isGlobal && $performedBy->role !== 'SYSTEM_ADMIN') {
                 throw ValidationException::withMessages([
-                    "valid_rows.{$index}.code" => "Kode kategori '{$code}' duplikat atau sudah terdaftar.",
+                    "valid_rows.{$index}.scope" => 'Hanya SYSTEM_ADMIN yang berwenang mengimpor kategori Global.',
+                ]);
+            }
+
+            if (in_array($code, $seenCodes, true) || in_array($code, $existingGlobalCodes, true)) {
+                throw ValidationException::withMessages([
+                    "valid_rows.{$index}.code" => "Kode kategori '{$code}' duplikat atau sudah terdaftar sebagai kategori Global.",
+                ]);
+            }
+
+            if ($isGlobal && in_array($code, $existingAnyStoreCodes, true)) {
+                throw ValidationException::withMessages([
+                    "valid_rows.{$index}.code" => "Kode kategori '{$code}' sudah digunakan oleh kategori khusus toko sehingga tidak dapat diimpor sebagai Global.",
+                ]);
+            }
+
+            if (! $isGlobal && in_array($code, $existingStoreCodes, true)) {
+                throw ValidationException::withMessages([
+                    "valid_rows.{$index}.code" => "Kode kategori '{$code}' sudah terdaftar pada toko ini.",
                 ]);
             }
 
@@ -148,15 +193,9 @@ class ImportCategoriesAction
                 ]);
             }
 
-            if ($scope === 'GLOBAL' && $performedBy->role !== 'SYSTEM_ADMIN') {
-                throw ValidationException::withMessages([
-                    "valid_rows.{$index}.scope" => 'Hanya SYSTEM_ADMIN yang berwenang mengimpor kategori Global.',
-                ]);
-            }
-
             $seenCodes[] = $code;
             $validatedRows[] = [
-                'store_id' => ($scope === 'GLOBAL' && $performedBy->role === 'SYSTEM_ADMIN') ? null : $store->id,
+                'store_id' => ($isGlobal && $performedBy->role === 'SYSTEM_ADMIN') ? null : $store->id,
                 'code' => $code,
                 'name' => $name,
                 'description' => $description !== '' ? $description : null,

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\AuditLogsExport;
 use App\Models\AuditLog;
+use App\Models\Store;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -86,15 +87,20 @@ class AuditLogController extends Controller
         $availableActions = (clone $dropdownQuery)->select('action')->distinct()->orderBy('action')->pluck('action');
         $availableEntities = (clone $dropdownQuery)->select('entity_name')->distinct()->orderBy('entity_name')->pluck('entity_name');
 
+        $stores = $user->role === 'SYSTEM_ADMIN'
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
+
         return Inertia::render('Admin/AuditLogs', [
             'logs' => $logs,
+            'stores' => $stores,
             'filters' => [
                 'entity_name' => $request->query('entity_name', ''),
                 'action' => $request->query('action', ''),
                 'search' => $request->query('search', ''),
                 'date_from' => $request->query('date_from', ''),
                 'date_to' => $request->query('date_to', ''),
-                'store_id' => $request->query('store_id', ''),
+                'store_id' => $user->role === 'SYSTEM_ADMIN' ? $request->query('store_id', '') : '',
                 'sort' => $sort,
                 'direction' => $direction,
             ],

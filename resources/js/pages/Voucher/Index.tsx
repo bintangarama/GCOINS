@@ -48,11 +48,13 @@ import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
 import { PaginatedVouchers, PettyCashCategoryItem } from '@/types/voucher';
-import { isRequesterRole, PageProps, User } from '@/types/auth';
+import { isRequesterRole, PageProps, Store, User } from '@/types/auth';
 
 interface VoucherIndexProps {
     vouchers: PaginatedVouchers;
+    stores?: Store[];
     filters: {
+        store_id?: string;
         status?: string;
         category?: string;
         requester_id?: string;
@@ -68,12 +70,14 @@ interface VoucherIndexProps {
 
 export default function VoucherIndexPage({
     vouchers,
+    stores = [],
     filters,
     categories,
     requesters,
 }: VoucherIndexProps) {
     const { auth } = usePage<PageProps>().props;
     const currentUser = auth.user;
+    const isSystemAdmin = currentUser?.role === 'SYSTEM_ADMIN';
     const isRequester = isRequesterRole(currentUser?.role);
     const canCreateRole = Boolean(currentUser && (isRequester || ['SS', 'SAC'].includes(currentUser.role)));
     const canViewSettlementRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));
@@ -84,6 +88,7 @@ export default function VoucherIndexPage({
     const canSelectRows = canApproveRole || canExportRole || canReissueBulkRole || canDisburseRole;
 
     const [search, setSearch] = useState(filters.search || '');
+    const [storeId, setStoreId] = useState(filters.store_id || 'ALL');
     const [status, setStatus] = useState(filters.status || 'ALL');
     const [category, setCategory] = useState(filters.category || 'ALL');
     const [requesterId, setRequesterId] = useState(filters.requester_id || 'ALL');
@@ -99,6 +104,7 @@ export default function VoucherIndexPage({
 
     useEffect(() => {
         setSearch(filters.search || '');
+        setStoreId(filters.store_id || 'ALL');
         setStatus(filters.status || 'ALL');
         setCategory(filters.category || 'ALL');
         setRequesterId(filters.requester_id || 'ALL');
@@ -107,6 +113,7 @@ export default function VoucherIndexPage({
         setSelectedIds([]);
     }, [
         vouchers.current_page,
+        filters.store_id,
         filters.status,
         filters.category,
         filters.requester_id,
@@ -232,6 +239,7 @@ export default function VoucherIndexPage({
             '/vouchers',
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 status: status !== 'ALL' ? status : undefined,
                 category: category !== 'ALL' ? category : undefined,
                 requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
@@ -254,6 +262,7 @@ export default function VoucherIndexPage({
             '/vouchers',
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 status: status !== 'ALL' ? status : undefined,
                 category: category !== 'ALL' ? category : undefined,
                 requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
@@ -272,6 +281,7 @@ export default function VoucherIndexPage({
 
     const resetFilters = () => {
         setSearch('');
+        setStoreId('ALL');
         setStatus('ALL');
         setCategory('ALL');
         setRequesterId('ALL');
@@ -288,6 +298,7 @@ export default function VoucherIndexPage({
             '/vouchers',
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 status: nextStatus !== 'ALL' ? nextStatus : undefined,
                 category: category !== 'ALL' ? category : undefined,
                 requester_id: !isRequester && requesterId !== 'ALL' ? requesterId : undefined,
@@ -328,6 +339,7 @@ export default function VoucherIndexPage({
                         <Button asChild variant="outline" size="sm" className="gap-1.5 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold shadow-xs">
                             <a
                                 href={`/vouchers/export?${new URLSearchParams({
+                                    ...(isSystemAdmin && storeId !== 'ALL' ? { store_id: storeId } : {}),
                                     status: status !== 'ALL' ? status : '',
                                     category: category !== 'ALL' ? category : '',
                                     requester_id: requesterId !== 'ALL' ? requesterId : '',
@@ -376,6 +388,7 @@ export default function VoucherIndexPage({
                     onSearchSubmit={applyFilters}
                     searchPlaceholder="Cari nomor bon atau keperluan..."
                     activeFilterCount={
+                        (isSystemAdmin && storeId !== 'ALL' ? 1 : 0) +
                         (category !== 'ALL' ? 1 : 0) +
                         (!isRequester && requesterId !== 'ALL' ? 1 : 0) +
                         (dateFrom ? 1 : 0) +
@@ -383,6 +396,7 @@ export default function VoucherIndexPage({
                     }
                     hasAnyFilter={Boolean(
                         search ||
+                            (isSystemAdmin && storeId !== 'ALL') ||
                             status !== 'ALL' ||
                             category !== 'ALL' ||
                             (!isRequester && requesterId !== 'ALL') ||
@@ -399,6 +413,26 @@ export default function VoucherIndexPage({
                     }
                     mobileFilters={
                         <>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="voucher-store-m" className="text-xs font-semibold text-foreground">
+                                        Toko
+                                    </Label>
+                                    <Select value={storeId} onValueChange={(val) => setStoreId(val)}>
+                                        <SelectTrigger id="voucher-store-m" className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL" className="text-xs font-medium">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id} className="text-xs">
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             <div className="flex flex-col gap-1.5">
                                 <Label htmlFor="voucher-category-m" className="text-xs font-semibold text-foreground">
                                     Kategori
@@ -475,7 +509,7 @@ export default function VoucherIndexPage({
                         <>
                             <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                                 {/* Search */}
-                                <div className="col-span-2 lg:col-span-4 flex flex-col gap-1">
+                                <div className={isSystemAdmin && stores.length > 0 ? 'col-span-2 lg:col-span-2 flex flex-col gap-1' : 'col-span-2 lg:col-span-4 flex flex-col gap-1'}>
                                     <Label htmlFor="voucher-search" className="text-xs font-medium text-muted-foreground">
                                         Cari Bon
                                     </Label>
@@ -491,6 +525,27 @@ export default function VoucherIndexPage({
                                         />
                                     </div>
                                 </div>
+
+                                {isSystemAdmin && stores.length > 0 && (
+                                    <div className="lg:col-span-2 flex flex-col gap-1">
+                                        <Label htmlFor="voucher-store" className="text-xs font-medium text-muted-foreground">
+                                            Toko
+                                        </Label>
+                                        <Select value={storeId} onValueChange={(val) => setStoreId(val)}>
+                                            <SelectTrigger id="voucher-store" className="w-full h-9 text-xs">
+                                                <SelectValue placeholder="Semua Toko" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ALL" className="text-xs font-medium">Semua Toko</SelectItem>
+                                                {stores.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                                                        {s.code} — {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
 
                                 {/* Category Filter */}
                                 <div className="lg:col-span-2 flex flex-col gap-1">
@@ -676,7 +731,7 @@ export default function VoucherIndexPage({
                                         }
                                         action={
                                             <div className="flex items-center gap-2 mt-1">
-                                                {(filters.search || filters.status || filters.category || filters.requester_id || filters.date_from || filters.date_to) && (
+                                                {(filters.search || filters.store_id || filters.status || filters.category || filters.requester_id || filters.date_from || filters.date_to) && (
                                                     <Button variant="outline" size="sm" onClick={resetFilters} className="text-xs h-8">
                                                         Reset Filter
                                                     </Button>
@@ -708,6 +763,11 @@ export default function VoucherIndexPage({
                                                 )}
                                                 <DataTableCell className="font-mono font-semibold text-primary">
                                                     <div>{v.voucher_number}</div>
+                                                    {isSystemAdmin && v.store && (
+                                                        <span className="block text-[10px] font-normal text-muted-foreground mt-0.5">
+                                                            {v.store.code} · {v.store.name}
+                                                        </span>
+                                                    )}
                                                     {v.active_reissue && (
                                                         <Link
                                                             href={`/vouchers/${v.active_reissue.id}`}
@@ -1051,6 +1111,7 @@ export default function VoucherIndexPage({
                         >
                             <a
                                 href={`/vouchers/export?${new URLSearchParams({
+                                    ...(isSystemAdmin && storeId !== 'ALL' ? { store_id: storeId } : {}),
                                     voucher_ids: selectedIds.join(','),
                                 }).toString()}`}
                                 download

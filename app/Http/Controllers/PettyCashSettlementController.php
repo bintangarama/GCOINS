@@ -9,6 +9,7 @@ use App\Http\Requests\Voucher\CancelSettlementRequest;
 use App\Http\Requests\Voucher\ConfirmSettlementReimbursementRequest;
 use App\Models\PettyCashCategory;
 use App\Models\PettyCashSettlement;
+use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,14 +26,22 @@ class PettyCashSettlementController extends Controller
     public function index(Request $request): Response
     {
         $currentUser = $request->user();
+        $isSystemAdmin = $currentUser->role === 'SYSTEM_ADMIN';
+        $selectedStoreId = $isSystemAdmin && $request->filled('store_id') && $request->input('store_id') !== 'ALL'
+            ? (string) $request->input('store_id')
+            : null;
 
         if (! in_array($currentUser->role, ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'], true)) {
             abort(403, __('Anda tidak memiliki hak akses untuk melihat daftar rekap penyelesaian kas kecil.'));
         }
 
-        $query = PettyCashSettlement::with(['settledBy:id,name,nik', 'reimbursedBy:id,name,nik'])
+        $query = PettyCashSettlement::with(['store:id,code,name', 'settledBy:id,name,nik', 'reimbursedBy:id,name,nik'])
             ->withCount('vouchers')
             ->latest('created_at');
+
+        if ($isSystemAdmin && $selectedStoreId) {
+            $query->where('store_id', $selectedStoreId);
+        }
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -54,15 +63,24 @@ class PettyCashSettlementController extends Controller
         $perPage = $this->resolvePerPage($request);
         $settlements = $query->paginate($perPage)->withQueryString();
 
-        $pendingQuery = PettyCashSettlement::where('status', PettyCashSettlement::STATUS_SUBMITTED);
+        $pendingQuery = PettyCashSettlement::where('status', PettyCashSettlement::STATUS_SUBMITTED)
+            ->when($isSystemAdmin && $selectedStoreId, fn ($q) => $q->where('store_id', $selectedStoreId));
         $pendingSummary = [
             'count' => (clone $pendingQuery)->count(),
             'total_amount_cents' => (int) (clone $pendingQuery)->sum('total_amount_cents'),
         ];
 
+        $stores = $isSystemAdmin
+            ? Store::orderBy('code')->get(['id', 'code', 'name', 'is_active'])
+            : [];
+
         return Inertia::render('Voucher/SettlementIndex', [
             'settlements' => $settlements,
-            'filters' => $request->only(['search', 'status', 'date_from', 'date_to']),
+            'stores' => $stores,
+            'filters' => array_merge(
+                $request->only(['search', 'status', 'date_from', 'date_to']),
+                ['store_id' => $isSystemAdmin ? ($selectedStoreId ?? '') : '']
+            ),
             'pendingSummary' => $pendingSummary,
             'canConfirmReimbursement' => $currentUser->role === 'SAC',
         ]);
@@ -118,9 +136,10 @@ class PettyCashSettlementController extends Controller
 
         $orderedCategories = array_values($categoryMap);
 
-        // Find store manager for signature block
+        // Find store manager for signature block (prefer active SM for this store)
         $storeManager = User::where('store_id', $settlement->store_id)
             ->where('role', 'SM')
+            ->orderByDesc('is_active')
             ->first(['id', 'name', 'nik', 'role']);
 
         return Inertia::render('Voucher/SettlementDetail', [

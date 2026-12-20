@@ -56,7 +56,7 @@ These are used in flash messages and policy rejections:
 ### Dashboard
 | Method | URI | Controller | Action |
 |---|---|---|---|
-| GET | `/dashboard` | `DashboardController` | Main overview dashboard |
+| GET | `/dashboard` | `DashboardController` | Main overview dashboard (supports `?store_id=` for `SYSTEM_ADMIN`: All-Store Overview vs Single-Store Detail) |
 
 ### Profile
 | Method | URI | Controller | Action |
@@ -149,15 +149,18 @@ These are used in flash messages and policy rejections:
 ### Administration & Settings
 | Method | URI | Controller | Action |
 |---|---|---|---|
-| GET | `/admin/users` | `UserController@index` | User management list |
-| POST | `/admin/users` | `UserController@store` | Create user (SoD enforced) |
-| PUT | `/admin/users/{user}` | `UserController@update` | Update user (Anti-escalation enforced) |
+| GET | `/admin/users` | `UserController@index` | User management list (supports `?store_id=` filter for `SYSTEM_ADMIN`) |
+| POST | `/admin/users` | `UserController@store` | Create user (SoD enforced; `store_id` assignable by `SYSTEM_ADMIN`) |
+| PUT | `/admin/users/{user}` | `UserController@update` | Update user via `UpdateUserAction` (anti-escalation + store-transfer active PIC anti-deadlock guard + session/notification cleanup) |
 | POST | `/admin/users/{user}/reset-pin` | `UserController@resetPin` | Reset user PIN (SoD protected) |
 | POST | `/admin/users/{user}/toggle-status` | `UserController@toggleStatus` | Activate/deactivate user |
-| GET | `/admin/store-settings` | `StoreSettingsController@show` | View store configuration |
-| PUT | `/admin/store-settings` | `StoreSettingsController@update` | Update store configuration |
-| GET | `/admin/audit-logs` | `AuditLogController@index` | Audit log viewer |
-| GET | `/admin/audit-logs/export` | `AuditLogController@export` | Export audit log dataset |
+| GET | `/admin/store-settings` | `StoreSettingsController@show` | View store configuration (supports `?store_id=` for `SYSTEM_ADMIN`) |
+| PUT | `/admin/store-settings` | `StoreSettingsController@update` | Update store configuration (`name`, `city`, `address`, `imprest_fund_cents`) |
+| POST | `/admin/store-settings/opname-configs/{config}/toggle` | `StoreSettingsController@toggleOpnameConfig` | Toggle active/inactive status of non-`KAS_KECIL` opname type (`SM` own store / `SYSTEM_ADMIN`, blocks if open session exists) |
+| POST | `/admin/stores` | `StoreSettingsController@store` | Create new store (`SYSTEM_ADMIN` only; auto-provisions 5 opname configs & 40 items + optional initial `SM`) |
+| POST | `/admin/stores/{store}/toggle-status` | `StoreSettingsController@toggleStatus` | Activate/deactivate store (`SYSTEM_ADMIN` only; forbids last active store; revokes all store sessions) |
+| GET | `/admin/audit-logs` | `AuditLogController@index` | Audit log viewer (supports `?store_id=` filter for `SYSTEM_ADMIN`) |
+| GET | `/admin/audit-logs/export` | `AuditLogController@export` | Export audit log dataset (respects `?store_id=`) |
 
 ### Import & Export Center
 | Method | URI | Controller | Action |
@@ -178,14 +181,16 @@ These are used in flash messages and policy rejections:
 ### Notifications
 | Method | URI | Controller | Action |
 |---|---|---|---|
-| GET | `/notifications` | `NotificationController@index` | All notifications page |
+| GET | `/notifications` | `NotificationController@index` | All notifications page (scoped to user's active `store_id`) |
 | POST | `/notifications/{notification}/read` | `NotificationController@markAsRead` | Mark notification as read |
-| POST | `/notifications/read-all` | `NotificationController@markAllAsRead` | Mark all notifications as read |
+| POST | `/notifications/read-all` | `NotificationController@markAllAsRead` | Mark all notifications in active store as read |
 | DELETE | `/notifications/{notification}` | `NotificationController@destroy` | Delete notification |
 
-> **Catatan Media & File Upload**: Tidak ada rute umum `/upload`. Seluruh pengunggahan dokumen (foto/PDF nota struk, foto/PDF barang, scan rekening koran, foto struk Z-Report, dan scan BACO fisik) dikompresi di sisi klien untuk gambar (WebP $\le$ 250 KB) serta mendukung dokumen `.pdf` (hingga 5 MB pada Bon Kas Kecil dan 2 MB pada rekening koran BRI) dengan antarmuka ganda (Kamera Langsung & Pilih File / Galeri) dan dikirim langsung sebagai *multipart form payload* ke rute entitas masing-masing.
+> **Catatan Multi-Toko `SYSTEM_ADMIN` (`?store_id=`)**: Seluruh rute pemantauan lintas toko (`/dashboard`, `/vouchers`, `/vouchers/export`, `/vouchers/settlements`, `/opname`, `/bri-funds`, `/bri-funds/postings`, `/bri-funds/entity/{entityName}`, `/bri-funds/export`, `/admin/users`, `/admin/store-settings`, `/admin/audit-logs`, `/admin/audit-logs/export`, dan seluruh rute `/admin/import-export/*`) mendukung parameter `?store_id=` khusus untuk `SYSTEM_ADMIN`.
 
-> **Unread Notification Count**: Disediakan secara terpusat oleh server di setiap response Inertia melalui shared props `$page.props.auth.unreadNotificationsCount` via `HandleInertiaRequests` middleware.
+> **Catatan Media & File Upload**: Tidak ada rute umum `/upload`. Seluruh pengunggahan dokumen (foto/PDF nota struk, foto/PDF barang, scan rekening koran, foto struk Z-Report, dan scan BACO fisik) dikompresi di sisi klien untuk gambar (WebP $\le$ 250 KB) serta mendukung dokumen `.pdf` (hingga 5 MB pada Bon Kas Kecil dan 2 MB pada rekening koran BRI) dengan antarmuka ganda (Kamera Langsung & Pilih File / Galeri), dikirim langsung sebagai *multipart form payload* ke rute entitas masing-masing, dan disimpan terpisah per kode toko di `storage/app/public/uploads/{modul}/{storeCode}/{YYYY}/{MM}/`.
+
+> **Unread Notification Count**: Disediakan secara terpusat oleh server di setiap response Inertia melalui shared props `$page.props.notifications` (`unread_count` dan `recent`, tersaring ke `store_id` aktif pengguna) via `HandleInertiaRequests` middleware.
 
 ## 4. Validation Rules (Form Requests)
 

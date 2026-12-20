@@ -185,7 +185,11 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
             <div className="max-w-5xl mx-auto flex flex-col gap-5">
                 <PageHeader
                     title={voucher.voucher_number}
-                    description={`Dibuat pada ${new Date(voucher.created_at).toLocaleDateString('id-ID', {
+                    description={`${
+                        currentUser?.role === 'SYSTEM_ADMIN' && voucher.store
+                            ? `${voucher.store.code} ${voucher.store.name} • `
+                            : ''
+                    }Dibuat pada ${new Date(voucher.created_at).toLocaleDateString('id-ID', {
                         day: 'numeric',
                         month: 'long',
                         year: 'numeric',

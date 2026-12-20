@@ -46,15 +46,17 @@ import { Pagination } from '@/components/shared/Pagination';
 import { getActivePerPageParam } from '@/lib/list-url-memory';
 import { formatMoney } from '@/lib/money';
 import { PaginatedSettlements, PettyCashSettlement } from '@/types/voucher';
-import { PageProps } from '@/types/auth';
+import { PageProps, Store } from '@/types/auth';
 import { CancelSettlementDialog } from '@/components/voucher/CancelSettlementDialog';
 import { ConfirmReimbursementDialog } from '@/components/voucher/ConfirmReimbursementDialog';
 
 interface SettlementIndexProps {
     settlements: PaginatedSettlements;
+    stores?: Store[];
     filters: {
         search?: string;
         status?: string;
+        store_id?: string;
         date_from?: string;
         date_to?: string;
     };
@@ -67,26 +69,31 @@ interface SettlementIndexProps {
 
 export default function SettlementIndexPage({
     settlements,
+    stores = [],
     filters,
     pendingSummary = { count: 0, total_amount_cents: 0 },
     canConfirmReimbursement = false,
 }: SettlementIndexProps) {
     const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+    const isSAC = auth.user?.role === 'SAC';
     const canCancel = ['SAC', 'SM', 'SYSTEM_ADMIN'].includes(auth.user?.role || '');
     const [cancelTarget, setCancelTarget] = useState<PettyCashSettlement | null>(null);
     const [confirmTarget, setConfirmTarget] = useState<PettyCashSettlement | null>(null);
 
     const [search, setSearch] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status || 'ALL');
+    const [storeId, setStoreId] = useState(filters.store_id || 'ALL');
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');
     const [dateTo, setDateTo] = useState(filters.date_to || '');
 
     useEffect(() => {
         setSearch(filters.search || '');
         setStatusFilter(filters.status || 'ALL');
+        setStoreId(filters.store_id || 'ALL');
         setDateFrom(filters.date_from || '');
         setDateTo(filters.date_to || '');
-    }, [filters.search, filters.status, filters.date_from, filters.date_to]);
+    }, [filters.search, filters.status, filters.store_id, filters.date_from, filters.date_to]);
 
     const applyFilters = () => {
         router.get(
@@ -94,6 +101,7 @@ export default function SettlementIndexPage({
             {
                 search: search || undefined,
                 status: statusFilter !== 'ALL' ? statusFilter : undefined,
+                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                 date_from: dateFrom || undefined,
                 date_to: dateTo || undefined,
                 per_page: getActivePerPageParam(),
@@ -119,9 +127,10 @@ export default function SettlementIndexPage({
                     description="Arsip rekap bon kas kecil (KKCL)"
                 >
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 shadow-xs">
+                        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
                             <a
                                 href={`/admin/import-export/export/settlements?${new URLSearchParams({
+                                    ...(isSystemAdmin && storeId !== 'ALL' ? { store_id: storeId } : {}),
                                     ...(search ? { search } : {}),
                                     ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
                                     ...(dateFrom ? { date_from: dateFrom } : {}),
@@ -132,12 +141,14 @@ export default function SettlementIndexPage({
                                 <span>Ekspor Excel</span>
                             </a>
                         </Button>
-                        <Button asChild variant="outline" size="sm" className="h-9 gap-2 shadow-xs">
-                            <Link href="/vouchers/settlement">
-                                <ArrowLeft className="size-4" />
-                                Kembali ke Penyelesaian
-                            </Link>
-                        </Button>
+                        {isSAC && (
+                            <Button asChild variant="outline" size="sm" className="h-9 gap-2">
+                                <Link href="/vouchers/settlement">
+                                    <ArrowLeft className="size-4" />
+                                    Kembali ke Penyelesaian
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 </PageHeader>
 
@@ -163,7 +174,11 @@ export default function SettlementIndexPage({
                                         setStatusFilter('SUBMITTED');
                                         router.get(
                                             '/vouchers/settlements',
-                                            { status: 'SUBMITTED', per_page: getActivePerPageParam() },
+                                            {
+                                                status: 'SUBMITTED',
+                                                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
+                                                per_page: getActivePerPageParam(),
+                                            },
                                             { preserveState: true }
                                         );
                                     }}
@@ -189,6 +204,7 @@ export default function SettlementIndexPage({
                             {
                                 search: search || undefined,
                                 status: nextVal !== 'ALL' ? nextVal : undefined,
+                                store_id: isSystemAdmin && storeId !== 'ALL' ? storeId : undefined,
                                 date_from: dateFrom || undefined,
                                 date_to: dateTo || undefined,
                                 per_page: getActivePerPageParam(),
@@ -209,12 +225,13 @@ export default function SettlementIndexPage({
                     onSearchChange={setSearch}
                     onSearchSubmit={applyFilters}
                     searchPlaceholder="Cari nomor rekap (026/KKCL/...)"
-                    activeFilterCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0)}
-                    hasAnyFilter={Boolean(search || statusFilter !== 'ALL' || dateFrom || dateTo)}
+                    activeFilterCount={(isSystemAdmin && storeId !== 'ALL' ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0)}
+                    hasAnyFilter={Boolean(search || statusFilter !== 'ALL' || (isSystemAdmin && storeId !== 'ALL') || dateFrom || dateTo)}
                     onApply={applyFilters}
                     onReset={() => {
                         setSearch('');
                         setStatusFilter('ALL');
+                        setStoreId('ALL');
                         setDateFrom('');
                         setDateTo('');
                         const perPage = getActivePerPageParam();
@@ -227,36 +244,56 @@ export default function SettlementIndexPage({
                         </span>
                     }
                     mobileFilters={
-                        <div className="grid grid-cols-2 gap-2.5">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="settlement-date-from-m" className="text-xs font-semibold text-foreground">
-                                    Dari Tanggal
-                                </Label>
-                                <Input
-                                    id="settlement-date-from-m"
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(e) => setDateFrom(e.target.value)}
-                                    className="h-10 text-sm"
-                                />
+                        <>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label className="text-xs font-semibold text-foreground">Toko</Label>
+                                    <Select value={storeId} onValueChange={setStoreId}>
+                                        <SelectTrigger className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="settlement-date-from-m" className="text-xs font-semibold text-foreground">
+                                        Dari Tanggal
+                                    </Label>
+                                    <Input
+                                        id="settlement-date-from-m"
+                                        type="date"
+                                        value={dateFrom}
+                                        onChange={(e) => setDateFrom(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="settlement-date-to-m" className="text-xs font-semibold text-foreground">
+                                        Sampai Tanggal
+                                    </Label>
+                                    <Input
+                                        id="settlement-date-to-m"
+                                        type="date"
+                                        value={dateTo}
+                                        onChange={(e) => setDateTo(e.target.value)}
+                                        className="h-10 text-sm"
+                                    />
+                                </div>
                             </div>
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="settlement-date-to-m" className="text-xs font-semibold text-foreground">
-                                    Sampai Tanggal
-                                </Label>
-                                <Input
-                                    id="settlement-date-to-m"
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                    className="h-10 text-sm"
-                                />
-                            </div>
-                        </div>
+                        </>
                     }
                     desktopFilters={
                         <>
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                            <div className={isSystemAdmin && stores.length > 0 ? 'grid grid-cols-2 lg:grid-cols-5 gap-3 items-end' : 'grid grid-cols-2 lg:grid-cols-4 gap-3 items-end'}>
                                 <div className="col-span-2 flex flex-col gap-1">
                                     <Label htmlFor="settlement-search" className="text-xs font-medium text-muted-foreground">
                                         Cari Nomor Rekap
@@ -273,6 +310,27 @@ export default function SettlementIndexPage({
                                         />
                                     </div>
                                 </div>
+
+                                {isSystemAdmin && stores.length > 0 && (
+                                    <div className="flex flex-col gap-1">
+                                        <Label className="text-xs font-medium text-muted-foreground">
+                                            Toko
+                                        </Label>
+                                        <Select value={storeId} onValueChange={setStoreId}>
+                                            <SelectTrigger className="w-full h-9 text-xs">
+                                                <SelectValue placeholder="Semua Toko" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ALL">Semua Toko</SelectItem>
+                                                {stores.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id}>
+                                                        {s.code} — {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
 
                                 <div className="flex flex-col gap-1">
                                     <Label htmlFor="settlement-date-from" className="text-xs font-medium text-muted-foreground">
@@ -308,6 +366,7 @@ export default function SettlementIndexPage({
                                     onClick={() => {
                                         setSearch('');
                                         setStatusFilter('ALL');
+                                        setStoreId('ALL');
                                         setDateFrom('');
                                         setDateTo('');
                                         const perPage = getActivePerPageParam();
@@ -350,12 +409,14 @@ export default function SettlementIndexPage({
                                         message="Belum ada riwayat rekap pengeluaran"
                                         description="Dokumen rekap pengeluaran kas kecil terbentuk saat kasir membuat rekap bon."
                                         action={
-                                            <Button asChild size="sm" className="text-xs h-9 gap-2">
-                                                <Link href="/vouchers/settlement">
-                                                    <Layers className="size-4" />
-                                                    Buka Penyelesaian Bon
-                                                </Link>
-                                            </Button>
+                                            isSAC ? (
+                                                <Button asChild size="sm" className="text-xs h-9 gap-2">
+                                                    <Link href="/vouchers/settlement">
+                                                        <Layers className="size-4" />
+                                                        Buka Penyelesaian Bon
+                                                    </Link>
+                                                </Button>
+                                            ) : undefined
                                         }
                                     />
                                 ) : (
@@ -371,6 +432,11 @@ export default function SettlementIndexPage({
                                                 >
                                                     {item.settlement_number}
                                                 </Link>
+                                                {isSystemAdmin && item.store && (
+                                                    <span className="block text-[10px] font-normal text-muted-foreground mt-0.5">
+                                                        {item.store.code} · {item.store.name}
+                                                    </span>
+                                                )}
                                             </DataTableCell>
                                             <DataTableCell className="text-muted-foreground whitespace-nowrap">
                                                 {item.created_at
@@ -466,12 +532,14 @@ export default function SettlementIndexPage({
                             <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center gap-2 shadow-xs">
                                 <FileText className="size-10 text-muted-foreground stroke-1" />
                                 <p className="text-sm font-semibold text-foreground">Belum ada riwayat rekap pengeluaran</p>
-                                <Button asChild size="sm" className="text-xs h-10 mt-2 gap-1.5">
-                                    <Link href="/vouchers/settlement">
-                                        <Layers className="size-4" />
-                                        Buka Penyelesaian Bon
-                                    </Link>
-                                </Button>
+                                {isSAC && (
+                                    <Button asChild size="sm" className="text-xs h-10 mt-2 gap-1.5">
+                                        <Link href="/vouchers/settlement">
+                                            <Layers className="size-4" />
+                                            Buka Penyelesaian Bon
+                                        </Link>
+                                    </Button>
+                                )}
                             </div>
                         ) : (
                             <DataTableMobileList breakpoint="lg">

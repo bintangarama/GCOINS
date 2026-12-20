@@ -227,8 +227,10 @@ class ReissueVoucherAction
         $mimeType = $sourceAttachment?->mime_type ?? 'application/octet-stream';
 
         if ($relativePath !== null && $relativePath !== '' && Storage::disk('public')->exists($relativePath)) {
+            $newVoucher->loadMissing('store:id,code');
+            $storeCode = $newVoucher->store?->code ?? 'STORE';
             $extension = pathinfo($relativePath, PATHINFO_EXTENSION);
-            $newRelativePath = 'vouchers/'.Str::lower((string) Str::ulid()).($extension ? ".{$extension}" : '');
+            $newRelativePath = "uploads/vouchers/{$storeCode}/".now()->format('Y/m').'/'.Str::lower((string) Str::ulid()).($extension ? ".{$extension}" : '');
 
             if (Storage::disk('public')->copy($relativePath, $newRelativePath)) {
                 $newUrl = Storage::url($newRelativePath);

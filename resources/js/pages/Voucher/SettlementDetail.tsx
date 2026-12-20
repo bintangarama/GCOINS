@@ -49,9 +49,9 @@ export default function SettlementDetailPage({
     };
 
     const store = settlement.store;
-    const storeName = store?.name || 'Gramedia World Karawang';
-    const storeAddress = store?.address || 'Kavling Komersial blok V, Jl. Galuh Mas Raya';
-    const rawStoreCode = store?.code || 'GAM435';
+    const storeName = store?.name || 'Unit Toko';
+    const storeAddress = store?.address || '';
+    const rawStoreCode = store?.code || '-';
     const storeCode =
         rawStoreCode.startsWith('10') && rawStoreCode.length === 5
             ? `GAM${rawStoreCode.slice(2)}`
@@ -91,15 +91,18 @@ export default function SettlementDetailPage({
         });
     };
 
-    // Extract city name from store name or default
-    let cityName = 'Karawang';
-    const cityMatch = storeName.match(/(Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Karawang|Bekasi|Bogor|Depok|Tangerang|Palembang|Medan|Denpasar|Makassar)/i);
-    if (cityMatch) {
-        cityName = cityMatch[1];
+    // Resolve city name from store.city first, falling back to store name/address detection
+    let cityName = (store?.city || '').trim();
+    if (!cityName) {
+        const cityRegex = /\b(Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Karawang|Bekasi|Bogor|Depok|Tangerang|Cirebon|Cikarang|Purwakarta|Cilegon|Serang|Sukabumi|Tasikmalaya|Solo|Surakarta|Malang|Palembang|Medan|Denpasar|Makassar|Balikpapan|Banjarmasin|Pontianak|Manado|Padang|Pekanbaru|Batam|Lampung)\b/i;
+        const cityMatch = storeName.match(cityRegex) || storeAddress.match(cityRegex);
+        if (cityMatch) {
+            cityName = cityMatch[1].charAt(0).toUpperCase() + cityMatch[1].slice(1).toLowerCase();
+        }
     }
 
-    const sacName = settlement.settled_by?.name || 'AULIA NUR ENDAYANI';
-    const smName = storeManager?.name || 'ENY SUSANTI';
+    const sacName = settlement.settled_by?.name || 'Store Administrative Clerk';
+    const smName = storeManager?.name || 'Store Manager';
 
     return (
         <AppLayout title={`Rekap Kas Kecil - ${settlement.settlement_number}`}>
@@ -246,9 +249,11 @@ export default function SettlementDetailPage({
                                 <h1 className="text-base font-bold text-slate-900 tracking-tight uppercase">
                                     {storeName}
                                 </h1>
-                                <p className="text-[11px] text-slate-600">
-                                    {storeAddress}
-                                </p>
+                                {storeAddress && (
+                                    <p className="text-[11px] text-slate-600">
+                                        {storeAddress}
+                                    </p>
+                                )}
                                 <p className="text-[11px] text-slate-500 font-mono">
                                     Kode Toko: {storeCode}
                                 </p>
@@ -379,7 +384,8 @@ export default function SettlementDetailPage({
                             {/* Date Line */}
                             <div className="col-span-2 pb-2">
                                 <span>
-                                    {cityName}, {formatDateLong(settlement.created_at)}
+                                    {cityName ? `${cityName}, ` : ''}
+                                    {formatDateLong(settlement.created_at)}
                                 </span>
                             </div>
 

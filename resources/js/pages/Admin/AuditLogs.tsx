@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ShieldCheck,
     Search,
@@ -47,6 +47,7 @@ import {
     DialogTitle,
     DialogDescription,
 } from '@/components/ui/dialog';
+import { PageProps, Store } from '@/types/auth';
 
 interface AuditLogItem {
     id: string;
@@ -80,6 +81,7 @@ interface PaginatedData<T> {
 
 interface AuditLogsProps {
     logs: PaginatedData<AuditLogItem>;
+    stores?: Store[];
     filters: {
         entity_name: string;
         action: string;
@@ -96,11 +98,16 @@ interface AuditLogsProps {
 
 export default function AuditLogs({
     logs,
+    stores = [],
     filters,
     availableActions,
     availableEntities,
 }: AuditLogsProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+
     const [search, setSearch] = useState(filters.search || '');
+    const [storeId, setStoreId] = useState(filters.store_id || '');
     const [entityName, setEntityName] = useState(filters.entity_name || '');
     const [action, setAction] = useState(filters.action || '');
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');
@@ -108,11 +115,12 @@ export default function AuditLogs({
 
     React.useEffect(() => {
         setSearch(filters.search || '');
+        setStoreId(filters.store_id || '');
         setEntityName(filters.entity_name || '');
         setAction(filters.action || '');
         setDateFrom(filters.date_from || '');
         setDateTo(filters.date_to || '');
-    }, [filters.search, filters.entity_name, filters.action, filters.date_from, filters.date_to]);
+    }, [filters.search, filters.store_id, filters.entity_name, filters.action, filters.date_from, filters.date_to]);
 
     const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
     const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -126,6 +134,7 @@ export default function AuditLogs({
             '/admin/audit-logs',
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeId ? storeId : undefined,
                 entity_name: entityName || undefined,
                 action: action || undefined,
                 date_from: dateFrom || undefined,
@@ -144,6 +153,7 @@ export default function AuditLogs({
             '/admin/audit-logs',
             {
                 search: search || undefined,
+                store_id: isSystemAdmin && storeId ? storeId : undefined,
                 entity_name: entityName || undefined,
                 action: action || undefined,
                 date_from: dateFrom || undefined,
@@ -163,6 +173,7 @@ export default function AuditLogs({
 
     const handleReset = () => {
         setSearch('');
+        setStoreId('');
         setEntityName('');
         setAction('');
         setDateFrom('');
@@ -174,6 +185,7 @@ export default function AuditLogs({
     const handleExport = () => {
         const params = new URLSearchParams();
         if (search) params.append('search', search);
+        if (isSystemAdmin && storeId) params.append('store_id', storeId);
         if (entityName) params.append('entity_name', entityName);
         if (action) params.append('action', action);
         if (dateFrom) params.append('date_from', dateFrom);
@@ -244,12 +256,13 @@ export default function AuditLogs({
                     onSearchSubmit={applyFilters}
                     searchPlaceholder="Cari nama, NIK, atau ID..."
                     activeFilterCount={
+                        (isSystemAdmin && storeId ? 1 : 0) +
                         (entityName ? 1 : 0) +
                         (action ? 1 : 0) +
                         (dateFrom ? 1 : 0) +
                         (dateTo ? 1 : 0)
                     }
-                    hasAnyFilter={Boolean(search || entityName || action || dateFrom || dateTo)}
+                    hasAnyFilter={Boolean(search || (isSystemAdmin && storeId) || entityName || action || dateFrom || dateTo)}
                     onApply={applyFilters}
                     onReset={handleReset}
                     sheetTitle="Filter Log Aktivitas"
@@ -260,6 +273,27 @@ export default function AuditLogs({
                     }
                     mobileFilters={
                         <>
+                            {isSystemAdmin && stores.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label className="text-xs font-semibold text-foreground">Toko</Label>
+                                    <Select
+                                        value={storeId || 'ALL'}
+                                        onValueChange={(val) => setStoreId(val === 'ALL' ? '' : val)}
+                                    >
+                                        <SelectTrigger className="w-full h-10 text-base">
+                                            <SelectValue placeholder="Semua Toko" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">Semua Toko</SelectItem>
+                                            {stores.map((s) => (
+                                                <SelectItem key={s.id} value={s.id}>
+                                                    {s.code} — {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             <div className="flex flex-col gap-1.5">
                                 <Label className="text-xs font-semibold text-foreground">Modul</Label>
                                 <Select
@@ -324,7 +358,7 @@ export default function AuditLogs({
                     }
                     desktopFilters={
                         <form onSubmit={handleFilterSubmit} className="space-y-3">
-                            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div className={isSystemAdmin && stores.length > 0 ? 'grid grid-cols-2 lg:grid-cols-6 gap-3' : 'grid grid-cols-2 lg:grid-cols-5 gap-3'}>
                                 <div className="space-y-1">
                                     <Label className="text-xs font-semibold text-foreground">Pencarian</Label>
                                     <div className="relative">
@@ -337,6 +371,28 @@ export default function AuditLogs({
                                         />
                                     </div>
                                 </div>
+
+                                {isSystemAdmin && stores.length > 0 && (
+                                    <div className="flex flex-col gap-1">
+                                        <Label className="text-xs font-semibold text-foreground">Toko</Label>
+                                        <Select
+                                            value={storeId || 'ALL'}
+                                            onValueChange={(val) => setStoreId(val === 'ALL' ? '' : val)}
+                                        >
+                                            <SelectTrigger className="w-full h-9 text-xs">
+                                                <SelectValue placeholder="Semua Toko" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ALL">Semua Toko</SelectItem>
+                                                {stores.map((s) => (
+                                                    <SelectItem key={s.id} value={s.id}>
+                                                        {s.code} — {s.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
 
                                 <div className="flex flex-col gap-1">
                                     <Label className="text-xs font-semibold text-foreground">Modul</Label>
@@ -469,7 +525,7 @@ export default function AuditLogs({
                                     message="Tidak ada log aktivitas yang cocok dengan filter"
                                     description="Coba sesuaikan tanggal atau kriteria filter untuk melihat riwayat aktivitas."
                                     action={
-                                        (entityName || action || search || dateFrom || dateTo) && (
+                                        (storeId || entityName || action || search || dateFrom || dateTo) && (
                                             <Button variant="outline" size="sm" onClick={handleReset} className="text-xs h-8">
                                                 Reset Filter
                                             </Button>
@@ -506,9 +562,16 @@ export default function AuditLogs({
 
                                         {/* Modul & ID */}
                                         <DataTableCell className="whitespace-nowrap">
-                                            <span className="font-semibold text-foreground">
-                                                {log.entity_name}
-                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="font-semibold text-foreground">
+                                                    {log.entity_name}
+                                                </span>
+                                                {isSystemAdmin && log.store && (
+                                                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                                                        {log.store.code}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <p className="text-[11px] font-mono text-muted-foreground truncate max-w-[180px]">
                                                 ID: {log.entity_id}
                                             </p>

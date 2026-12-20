@@ -20,7 +20,7 @@ class LoginAction
     public function execute(string $nik, string $pin, bool $remember = false, ?Request $request = null): User
     {
         $normalizedNik = Str::upper(trim($nik));
-        $user = User::where('nik', $normalizedNik)->first();
+        $user = User::with('store')->where('nik', $normalizedNik)->first();
 
         if (! $user || ! Hash::check($pin, $user->pin_hash)) {
             throw ValidationException::withMessages([
@@ -31,6 +31,12 @@ class LoginAction
         if (! $user->is_active) {
             throw ValidationException::withMessages([
                 'nik' => __('Akun ini sedang dinonaktifkan. Silakan hubungi admin toko.'),
+            ]);
+        }
+
+        if ($user->store_id !== null && $user->store && ! $user->store->is_active) {
+            throw ValidationException::withMessages([
+                'nik' => __('Toko tempat Anda bertugas sedang dinonaktifkan. Silakan hubungi administrator sistem.'),
             ]);
         }
 

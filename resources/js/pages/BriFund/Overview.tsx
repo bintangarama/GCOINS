@@ -1,10 +1,18 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { BriCategoryBalances, BriEntityBalance } from '@/types/bri';
+import { PageProps, Store } from '@/types/auth';
 import { formatMoney } from '@/lib/money';
 import { BreakdownModal } from '@/components/bri/BreakdownModal';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -39,13 +47,27 @@ interface BriFundOverviewProps {
     entities: BriEntityBalance[];
     selectedCategory?: string | null;
     pendingCount: number;
+    stores?: Store[];
+    selectedStoreId?: string | null;
 }
 
 export default function BriFundOverview({
     categoryBalances,
     entities,
     pendingCount,
+    stores = [],
+    selectedStoreId = null,
 }: BriFundOverviewProps) {
+    const { auth } = usePage<PageProps>().props;
+    const isSystemAdmin = auth.user?.role === 'SYSTEM_ADMIN';
+    const canCreatePosting = Boolean(auth.user && ['SAC', 'SS'].includes(auth.user.role));
+    const canApprovePending = Boolean(auth.user && ['SS', 'SM'].includes(auth.user.role));
+    const storeQuery = isSystemAdmin && selectedStoreId ? `?store_id=${encodeURIComponent(selectedStoreId)}` : '';
+    const storeParam = isSystemAdmin && selectedStoreId ? `&store_id=${encodeURIComponent(selectedStoreId)}` : '';
+
+    const handleStoreChange = (nextStoreId: string) => {
+        router.get('/bri-funds', { store_id: nextStoreId }, { preserveState: true });
+    };
     const categoryCards = [
         {
             key: 'B2B',
@@ -104,22 +126,40 @@ export default function BriFundOverview({
                     description="Saldo dana titipan di rekening BRI toko"
                     icon={Building2}
                 >
+                    {isSystemAdmin && stores.length > 0 && selectedStoreId && (
+                        <Select value={selectedStoreId} onValueChange={handleStoreChange}>
+                            <SelectTrigger className="w-56 h-9 text-xs font-medium">
+                                <SelectValue placeholder="Pilih Toko" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {stores.map((s) => (
+                                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                                        <span className="font-mono">{s.code}</span> — {s.name}
+                                        {!s.is_active ? ' (Nonaktif)' : ''}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
                     <BreakdownModal
                         categoryBalances={categoryBalances}
                         entities={entities}
+                        storeId={selectedStoreId}
                     />
                     <Button asChild variant="outline" size="sm" className="h-9 gap-2">
-                        <Link href="/bri-funds/postings">
+                        <Link href={`/bri-funds/postings${storeQuery}`}>
                             <History className="size-4" />
                             Riwayat Mutasi
                         </Link>
                     </Button>
-                    <Button asChild size="sm" className="h-9 gap-2 shadow-xs">
-                        <Link href="/bri-funds/create">
-                            <PlusCircle className="size-4" />
-                            Catat Mutasi
-                        </Link>
-                    </Button>
+                    {canCreatePosting && (
+                        <Button asChild size="sm" className="h-9 gap-2">
+                            <Link href="/bri-funds/create">
+                                <PlusCircle className="size-4" />
+                                Catat Mutasi
+                            </Link>
+                        </Button>
+                    )}
                 </PageHeader>
 
                 {/* Pending Approval Alert Banner */}
@@ -129,12 +169,14 @@ export default function BriFundOverview({
                         icon={Clock}
                         title={`${pendingCount} Pengajuan Penarikan Dana Menunggu Persetujuan`}
                         action={
-                            <Button asChild size="sm" variant="outline" className="h-9">
-                                <Link href="/bri-funds/pending">
-                                    Buka Antrean ({pendingCount})
-                                    <ChevronRight className="size-4 ml-1" />
-                                </Link>
-                            </Button>
+                            canApprovePending ? (
+                                <Button asChild size="sm" variant="outline" className="h-9">
+                                    <Link href="/bri-funds/pending">
+                                        Buka Antrean ({pendingCount})
+                                        <ChevronRight className="size-4 ml-1" />
+                                    </Link>
+                                </Button>
+                            ) : undefined
                         }
                     >
                         Supervisor (SS) atau Store Manager (SM) perlu memeriksa pengajuan sebelum saldo dipotong.
@@ -212,6 +254,7 @@ export default function BriFundOverview({
                                             categoryBalances={categoryBalances}
                                             entities={entities}
                                             initialCategory={cat.key}
+                                            storeId={selectedStoreId}
                                             trigger={
                                                 <button className="text-primary hover:underline font-medium flex items-center gap-1 text-xs">
                                                     Lihat Entitas <ChevronRight className="h-3 w-3" />
@@ -219,7 +262,7 @@ export default function BriFundOverview({
                                             }
                                         />
                                         <Link
-                                            href={`/bri-funds/postings?category=${cat.key}`}
+                                            href={`/bri-funds/postings?category=${cat.key}${storeParam}`}
                                             className="text-muted-foreground hover:text-foreground text-xs"
                                         >
                                             Riwayat Mutasi
@@ -264,7 +307,11 @@ export default function BriFundOverview({
                                         colSpan={6}
                                         icon={<Building2 className="size-10 text-muted-foreground/40 stroke-1" />}
                                         message="Belum ada mutasi dana BRI yang dicatat"
-                                        description="Klik tombol Catat Mutasi di atas untuk memulai pencatatan."
+                                        description={
+                                            canCreatePosting
+                                                ? 'Klik tombol Catat Mutasi di atas untuk memulai pencatatan.'
+                                                : 'Belum ada transaksi mutasi rekening BRI untuk unit toko ini.'
+                                        }
                                     />
                                 ) : (
                                     entities.map((item) => (
@@ -313,21 +360,23 @@ export default function BriFundOverview({
                                             </DataTableCell>
                                             <DataTableCell align="center">
                                                 <div className="inline-flex items-center justify-center gap-1">
-                                                    <Button
-                                                        asChild
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="h-8 px-2.5 gap-1 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-                                                    >
-                                                        <Link
-                                                            href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}
-                                                            title={`Tambah Pemasukan ke ${item.entity_name}`}
+                                                    {canCreatePosting && (
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-8 px-2.5 gap-1 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
                                                         >
-                                                            <ArrowDownLeft className="size-3.5" />
-                                                            Masuk
-                                                        </Link>
-                                                    </Button>
-                                                    {item.running_balance_cents > 0 && (
+                                                            <Link
+                                                                href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}
+                                                                title={`Tambah Pemasukan ke ${item.entity_name}`}
+                                                            >
+                                                                <ArrowDownLeft className="size-3.5" />
+                                                                Masuk
+                                                            </Link>
+                                                        </Button>
+                                                    )}
+                                                    {canCreatePosting && item.running_balance_cents > 0 && (
                                                         <Button
                                                             asChild
                                                             variant="outline"
@@ -345,7 +394,7 @@ export default function BriFundOverview({
                                                     )}
                                                     <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 gap-1 text-xs">
                                                         <Link
-                                                            href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}
+                                                            href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${storeParam}`}
                                                         >
                                                             Rincian
                                                             <ChevronRight className="size-3.5" />
@@ -366,7 +415,11 @@ export default function BriFundOverview({
                             <div className="rounded-xl border border-border bg-card p-8 text-center flex flex-col items-center justify-center gap-2 shadow-xs">
                                 <Building2 className="size-10 text-muted-foreground/40 stroke-1 mb-1" />
                                 <p className="text-sm font-semibold text-foreground">Belum ada mutasi dana BRI</p>
-                                <p className="text-xs text-muted-foreground">Silakan klik tombol Catat Mutasi di atas.</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {canCreatePosting
+                                        ? 'Silakan klik tombol Catat Mutasi di atas.'
+                                        : 'Belum ada transaksi mutasi BRI untuk toko ini.'}
+                                </p>
                             </div>
                         ) : (
                             <DataTableMobileList breakpoint="md">
@@ -401,18 +454,20 @@ export default function BriFundOverview({
                                                 </span>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-1.5">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-9 px-2.5 gap-1 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
-                                                >
-                                                    <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
-                                                        <ArrowDownLeft className="size-3.5" />
-                                                        Masuk
-                                                    </Link>
-                                                </Button>
-                                                {item.running_balance_cents > 0 && (
+                                                {canCreatePosting && (
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-9 px-2.5 gap-1 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
+                                                    >
+                                                        <Link href={`/bri-funds/create?type=INFLOW&entity=${encodeURIComponent(item.entity_name)}&category=${encodeURIComponent(item.category)}`}>
+                                                            <ArrowDownLeft className="size-3.5" />
+                                                            Masuk
+                                                        </Link>
+                                                    </Button>
+                                                )}
+                                                {canCreatePosting && item.running_balance_cents > 0 && (
                                                     <Button
                                                         asChild
                                                         variant="outline"
@@ -426,7 +481,7 @@ export default function BriFundOverview({
                                                     </Button>
                                                 )}
                                                 <Button asChild variant="outline" size="sm" className="h-9 px-2.5 gap-1 text-xs">
-                                                    <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}`}>
+                                                    <Link href={`/bri-funds/entity/${encodeURIComponent(item.entity_name)}?category=${encodeURIComponent(item.category)}${storeParam}`}>
                                                         Rincian
                                                         <ChevronRight className="size-3.5" />
                                                     </Link>
