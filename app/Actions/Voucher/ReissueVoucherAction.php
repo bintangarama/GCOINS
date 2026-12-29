@@ -46,7 +46,7 @@ class ReissueVoucherAction
 
         $isManagerOrSac = in_array($actor->role, ['SAC', 'SM'], true);
         $isOriginalRequester = $sourceVoucher->requester_id === $actor->id
-            && in_array($actor->role, [...User::REQUESTER_ROLES, 'SS', 'SAC'], true);
+            && in_array($actor->role, User::STORE_ROLES, true);
 
         if (! $isManagerOrSac && ! $isOriginalRequester) {
             throw new AuthorizationException('Hanya pemohon asli, SAC, atau SM yang dapat mengajukan ulang bon ini.');

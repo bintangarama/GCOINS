@@ -431,7 +431,7 @@ export default function VoucherShowPage({ voucher, categories = [], can }: Vouch
                 {/* Anti Self-Approval notice when an approver views their own submitted voucher */}
                 {isOwnSubmittedVoucher && (
                     <NoticeBanner tone="warning" icon={AlertCircle}>
-                        Bon milik Anda sendiri harus diperiksa oleh pejabat lain ({currentUser?.role === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}). Untuk mengubah data, klik <strong className="text-foreground">Tarik ke Draft</strong>.
+                        Bon milik Anda sendiri harus diperiksa oleh pejabat lain ({currentUser?.role === 'SAC' ? 'SS atau SM' : currentUser?.role === 'SM' ? 'SS atau SAC' : 'SAC, SS lain, atau SM'}). Untuk mengubah data, klik <strong className="text-foreground">Tarik ke Draft</strong>.
                     </NoticeBanner>
                 )}
 

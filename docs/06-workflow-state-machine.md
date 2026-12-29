@@ -4,7 +4,7 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT: SOA/SS/SAC creates voucher
+    [*] --> DRAFT: SOA/SS/SAC/SM creates voucher
 
     DRAFT --> DRAFT: Owner edits draft\n(UPDATE_VOUCHER)
     DRAFT --> SUBMITTED: Owner attaches receipt (photo/PDF) & submits
@@ -34,7 +34,7 @@ stateDiagram-v2
 
 | From | To | Actor | Conditions | Side Effects |
 |---|---|---|---|---|
-| - | DRAFT | SOA/SS/SAC | — | Generate voucher number |
+| - | DRAFT | SOA/SS/SAC/SM | — | Generate voucher number |
 | DRAFT | DRAFT | Owner | Only own drafts (`status == DRAFT`) | Update fields/attachments, log `UPDATE_VOUCHER` |
 | DRAFT | SUBMITTED | Owner | Bukti struk wajib (`receipt_image` foto/PDF != null) | Log `SUBMIT_VOUCHER`, notify SS/SAC |
 | DRAFT | (deleted) | Owner | Only own drafts | Soft delete |

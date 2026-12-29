@@ -1533,7 +1533,7 @@ export default function Dashboard({
                         </CardHeader>
                         <CardContent>
                             <div className="grid grid-cols-1 gap-3">
-                                {[...REQUESTER_ROLES, 'SS', 'SAC'].includes((user?.role || '') as Role) && (
+                                {[...REQUESTER_ROLES, 'SS', 'SAC', 'SM'].includes((user?.role || '') as Role) && (
                                     <Link
                                         href="/vouchers/create"
                                         className="p-4 rounded-xl border border-border hover:border-primary/50 hover:bg-muted/40 transition-all flex items-start gap-3 group"

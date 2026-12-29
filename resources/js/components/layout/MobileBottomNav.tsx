@@ -40,9 +40,11 @@ export function MobileBottomNav({ onOpenMenu, isMenuActive = false }: MobileBott
 
     const cleanUrl = url.split('?')[0];
     const role: Role = user.role;
-    const pendingVoucherTotal =
-        (navBadges?.pending_vouchers ?? 0) + (navBadges?.ready_disburse_vouchers ?? 0);
     const refundPendingTotal = navBadges?.refund_pending_vouchers ?? 0;
+    const pendingVoucherTotal =
+        (navBadges?.pending_vouchers ?? 0) +
+        (navBadges?.ready_disburse_vouchers ?? 0) +
+        refundPendingTotal;
     const actionableOpnameTotal = navBadges?.actionable_opnames ?? 0;
     const pendingBriTotal = navBadges?.pending_bri_outflows ?? 0;
     const secondaryMenuBadgeTotal =

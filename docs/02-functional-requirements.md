@@ -53,7 +53,7 @@
 ## Module 2: Voucher Bon Kas Kecil (Petty Cash Voucher)
 
 ### FR-VCH-01: Create & Edit Draft
-- Roles: SOA, SS, SAC
+- Roles: SOA (dan peran pemohon setara: ME, CS, BM), SS, SAC, SM
 - Fields: amount (> 0, ≤ imprest fund), receipt_date (optional, default: today), purpose, category, receipt attachment (photo/PDF), item attachment (photo/PDF)
 - Auto-generate voucher number: `{YYMM}-{SEQ}` (misal `2612-01`, unik per toko, reset bulanan; bon historis tetap mempertahankan format `{SEQ}/KKCL/...`)
 - Status: `DRAFT`
@@ -149,7 +149,7 @@
 
 ### FR-VCH-15: Tanggal Bon Fisik (Receipt Date)
 - Field `receipt_date` (DATE nullable, default otomatis: tanggal hari ini `YYYY-MM-DD`)
-- Staf pengaju (SOA/SS/SAC) dapat menentukan tanggal aktual belanja fisik saat pengajuan (mendukung pencatatan tanggal mundur/back-dated)
+- Staf pengaju (SOA/ME/CS/BM/SS/SAC/SM) dapat menentukan tanggal aktual belanja fisik saat pengajuan (mendukung pencatatan tanggal mundur/back-dated)
 - Filter daftar voucher (`date_from`, `date_to`) memprioritaskan tanggal bon fisik (`receipt_date`), dengan fallback ke `created_at` untuk data historis
 - Ditampilkan secara konsisten pada antarmuka tabel daftar voucher, detail voucher, ekspor Excel rekapitulasi voucher (`VoucherRecapExport`), serta rekap matriks KKCL (`PettyCashMatrixRecapExport`)
 - Impor data voucher historis dari Excel otomatis memetakan tanggal dokumen ke kolom `receipt_date`

@@ -79,10 +79,10 @@ SOA (Per-store, basic)
 |---|:---:|:---:|:---:|:---:|:---:|
 | View own vouchers only (`Bon Saya`, `/vouchers` & `/vouchers/{id}`) | ✅ | ✅ | ✅ | ❌ | ❌ |
 | View all store vouchers (excl. other users' ordinary `DRAFT`s) | ❌ | ✅ | ✅ | ✅ | ✅ |
-| Create & edit own draft, upload photos/PDF | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Delete own draft (soft delete) | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Submit for review (foto/PDF struk wajib) | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Recall own `SUBMITTED` voucher back to `DRAFT` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Create & edit own draft, upload photos/PDF | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Delete own draft (soft delete) | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Submit for review (foto/PDF struk wajib) | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Recall own `SUBMITTED` voucher back to `DRAFT` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Reclassify voucher category (before `SETTLED`) | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Approve voucher (Anti Self-Approval for all roles) | ❌ | ✅* | ✅* | ✅* | ❌ |
 | Reject voucher (reason required, Anti Self-Approval) | ❌ | ✅* | ✅* | ✅* | ❌ |
@@ -149,7 +149,7 @@ SOA (Per-store, basic)
 ## 4. Integrity & Security Rules (SoD)
 
 ### Rule 1: Universal Anti Self-Approval (*)
-Approvers (`SS`, `SAC`, `SM`) can approve or reject vouchers submitted by **other** users. However, if any user submits a voucher for themselves (`requester_id == current_user.id`), the system **strictly prohibits self-approval or self-rejection across all roles** (both single and bulk approval). For example, a voucher created by `SAC` must be approved by `SS` or `SM`, and a voucher created by `SS` must be approved by `SAC`, another `SS`, or `SM`.
+Approvers (`SS`, `SAC`, `SM`) can approve or reject vouchers submitted by **other** users. However, if any user submits a voucher for themselves (`requester_id == current_user.id`), the system **strictly prohibits self-approval or self-rejection across all roles** (both single and bulk approval). For example, a voucher created by `SM` must be approved by `SS` or `SAC`, a voucher created by `SAC` must be approved by `SS` or `SM`, and a voucher created by `SS` must be approved by `SAC`, another `SS`, or `SM`.
 
 ### Rule 2: SAC Operational Control & Tiered Dual Control on Legacy Outflows (**)
 Sesuai kebutuhan operasional kasir toko (analogi dengan Rule 16 pada *Voucher Settlement*), SAC memegang kendali operasional penuh atas fisik kasir dan rekening pooling BRI toko. Mutasi penarikan dana (OUTFLOW) langsung berstatus `APPROVED` seketika saat dicatat oleh SAC dengan penegakan ketat **Rule 7 (Zero-Deficit Guard)** guna mencegah saldo negatif.

@@ -79,7 +79,7 @@ export default function VoucherIndexPage({
     const currentUser = auth.user;
     const isSystemAdmin = currentUser?.role === 'SYSTEM_ADMIN';
     const isRequester = isRequesterRole(currentUser?.role);
-    const canCreateRole = Boolean(currentUser && (isRequester || ['SS', 'SAC'].includes(currentUser.role)));
+    const canCreateRole = Boolean(currentUser && (isRequester || ['SS', 'SAC', 'SM'].includes(currentUser.role)));
     const canViewSettlementRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));
     const canApproveRole = Boolean(currentUser && ['SS', 'SAC', 'SM'].includes(currentUser.role));
     const canExportRole = Boolean(currentUser && ['SAC', 'SS', 'SM', 'SYSTEM_ADMIN'].includes(currentUser.role));

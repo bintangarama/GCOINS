@@ -8,6 +8,7 @@ use App\Models\Store;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
@@ -37,6 +38,16 @@ beforeEach(function () {
         'is_active' => true,
     ]);
     $this->ssUser->syncRoles(['SS']);
+
+    $this->smUser = User::create([
+        'store_id' => $this->store->id,
+        'nik' => 'SM001',
+        'name' => 'Store Manager',
+        'role' => 'SM',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $this->smUser->syncRoles(['SM']);
 
     $this->soaUser = User::create([
         'store_id' => $this->store->id,
@@ -204,4 +215,100 @@ test('T-SAP-06: SAC can approve voucher requested by SS', function () {
     $ssVoucher->refresh();
     expect($ssVoucher->status)->toBe(PettyCashVoucher::STATUS_APPROVED_SS)
         ->and($ssVoucher->approved_by_id)->toBe($this->sacUser->id);
+});
+
+test('T-SAP-07: SM cannot approve or reject own voucher (single or bulk) while SAC and SS can approve SM voucher', function () {
+    $smVoucher1 = PettyCashVoucher::create([
+        'store_id' => $this->store->id,
+        'voucher_number' => '2612-07',
+        'requester_id' => $this->smUser->id,
+        'amount_cents' => 15000000,
+        'purpose' => 'Biaya koordinasi operasional SM',
+        'category' => 'OPERASIONAL',
+        'status' => PettyCashVoucher::STATUS_SUBMITTED,
+        'receipt_image_url' => '/storage/vouchers/sm1.webp',
+    ]);
+
+    $smVoucher2 = PettyCashVoucher::create([
+        'store_id' => $this->store->id,
+        'voucher_number' => '2612-08',
+        'requester_id' => $this->smUser->id,
+        'amount_cents' => 11000000,
+        'purpose' => 'Konsumsi tamu regional',
+        'category' => 'KONSUMSI',
+        'status' => PettyCashVoucher::STATUS_SUBMITTED,
+        'receipt_image_url' => '/storage/vouchers/sm2.webp',
+    ]);
+
+    // SM blocked from self-approving and self-rejecting at Action & HTTP layers (single + bulk)
+    expect(fn () => $this->approveAction->execute($smVoucher1, $this->smUser))
+        ->toThrow(ForbiddenSelfApprovalException::class, 'FORBIDDEN_SELF_APPROVAL');
+    expect(fn () => $this->rejectAction->execute($smVoucher1, 'Revisi sendiri', $this->smUser))
+        ->toThrow(ForbiddenSelfApprovalException::class, 'FORBIDDEN_SELF_APPROVAL');
+
+    $this->actingAs($this->smUser);
+    $this->post("/vouchers/{$smVoucher1->id}/approve")->assertForbidden();
+    $this->post("/vouchers/{$smVoucher1->id}/reject", ['reason' => 'Revisi sendiri'])->assertForbidden();
+    $this->post('/vouchers/bulk-approve', ['voucher_ids' => [$smVoucher1->id]])->assertForbidden();
+
+    // SAC can approve SM's voucher
+    $this->actingAs($this->sacUser)
+        ->post("/vouchers/{$smVoucher1->id}/approve")
+        ->assertRedirect("/vouchers/{$smVoucher1->id}");
+    expect($smVoucher1->fresh()->status)->toBe(PettyCashVoucher::STATUS_APPROVED_SS)
+        ->and($smVoucher1->fresh()->approved_by_id)->toBe($this->sacUser->id);
+
+    // SS can also approve SM's voucher
+    $this->actingAs($this->ssUser)
+        ->post("/vouchers/{$smVoucher2->id}/approve")
+        ->assertRedirect("/vouchers/{$smVoucher2->id}");
+    expect($smVoucher2->fresh()->status)->toBe(PettyCashVoucher::STATUS_APPROVED_SS)
+        ->and($smVoucher2->fresh()->approved_by_id)->toBe($this->ssUser->id);
+});
+
+test('T-SAP-08: navBadges excludes own SUBMITTED vouchers from pending_vouchers and tracks own REJECTED_REFUND_PENDING for SM', function () {
+    $smVoucher = PettyCashVoucher::create([
+        'store_id' => $this->store->id,
+        'voucher_number' => '2612-09',
+        'requester_id' => $this->smUser->id,
+        'amount_cents' => 8500000,
+        'purpose' => 'Transportasi dinas toko',
+        'category' => 'OPERASIONAL',
+        'status' => PettyCashVoucher::STATUS_SUBMITTED,
+        'receipt_image_url' => '/storage/vouchers/sm3.webp',
+    ]);
+
+    // SM sees 0 actionable pending_vouchers for own voucher, while SAC and SS see 1
+    $this->actingAs($this->smUser)
+        ->get('/vouchers')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navBadges.pending_vouchers', 0)
+            ->where('navBadges.refund_pending_vouchers', 0)
+        );
+
+    $this->actingAs($this->sacUser)
+        ->get('/vouchers')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navBadges.pending_vouchers', 1)
+        );
+
+    $this->actingAs($this->ssUser)
+        ->get('/vouchers')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navBadges.pending_vouchers', 1)
+        );
+
+    // When SM's voucher is cancelled post-disbursement (REJECTED_REFUND_PENDING), SM gets refund_pending_vouchers badge
+    $smVoucher->update(['status' => PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING]);
+
+    $this->actingAs($this->smUser)
+        ->get('/vouchers')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('navBadges.pending_vouchers', 0)
+            ->where('navBadges.refund_pending_vouchers', 1)
+        );
 });

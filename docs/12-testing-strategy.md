@@ -76,7 +76,7 @@
 | T-RBAC-01 | SOA cannot open opname session | Feature |
 | T-RBAC-02 | SOA cannot disburse cash | Feature |
 | T-RBAC-03 | SS cannot sign-off opname | Feature |
-| T-RBAC-04 | SM cannot create vouchers | Feature |
+| T-RBAC-04 | SM can create/submit/recall vouchers (Anti Self-Approval enforced; SYSTEM_ADMIN forbidden) | Feature |
 | T-RBAC-05 | SYSTEM_ADMIN cannot modify financial data | Feature |
 | T-DEN-01 | Dynamic denominations: count × nominal = subtotal | Unit |
 | T-DEN-02 | K_fisik = sum of all item subtotals | Unit |

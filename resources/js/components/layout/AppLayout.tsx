@@ -151,9 +151,11 @@ export function AppLayout({ title, breadcrumbs, children }: AppLayoutProps) {
                               ? String(navBadges.refund_pending_vouchers)
                               : null,
                     badgeTone:
-                        navBadges && navBadges.refund_pending_vouchers > 0
-                            ? ('danger' as const)
-                            : ('amber' as const),
+                        navBadges && navBadges.ready_disburse_vouchers > 0
+                            ? ('amber' as const)
+                            : navBadges && navBadges.refund_pending_vouchers > 0
+                              ? ('danger' as const)
+                              : ('amber' as const),
                 },
                 {
                     label: 'Antrean Persetujuan',

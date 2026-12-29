@@ -7,6 +7,7 @@ use App\Models\CashOpnameSession;
 use App\Models\Notification;
 use App\Models\PettyCashSettlement;
 use App\Models\PettyCashVoucher;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -70,12 +71,14 @@ class HandleInertiaRequests extends Middleware
             ] : null,
             'navBadges' => fn () => $user && $user->store_id ? [
                 'pending_vouchers' => in_array($user->role, ['SS', 'SAC', 'SM'], true)
-                    ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_SUBMITTED)->count()
+                    ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_SUBMITTED)
+                        ->where('requester_id', '!=', $user->id)
+                        ->count()
                     : 0,
                 'ready_disburse_vouchers' => $user->role === 'SAC'
                     ? PettyCashVoucher::where('status', PettyCashVoucher::STATUS_APPROVED_SS)->count()
                     : 0,
-                'refund_pending_vouchers' => $user->isRequesterRole()
+                'refund_pending_vouchers' => in_array($user->role, User::STORE_ROLES, true)
                     ? PettyCashVoucher::where('requester_id', $user->id)
                         ->where('status', PettyCashVoucher::STATUS_REJECTED_REFUND_PENDING)
                         ->count()

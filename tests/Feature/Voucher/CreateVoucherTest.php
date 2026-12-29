@@ -140,18 +140,79 @@ test('SOA can create and submit voucher directly with receipt photo', function (
     ]);
 });
 
-test('T-RBAC-04: SM cannot create vouchers', function () {
+test('T-RBAC-04: SM can create, submit, recall, and delete own vouchers while SYSTEM_ADMIN remains forbidden', function () {
     $this->actingAs($this->smUser);
 
-    $response = $this->get('/vouchers/create');
-    $response->assertStatus(403);
+    $this->get('/vouchers/create')->assertOk();
 
-    $responsePost = $this->post('/vouchers', [
+    // 1. SM can create and soft-delete own DRAFT voucher
+    $draftResponse = $this->post('/vouchers', [
         'amount_cents' => 5000000,
-        'purpose' => 'Test',
+        'purpose' => 'Keperluan rapat koordinasi SM',
         'category' => 'OPERASIONAL',
+        'is_submit' => false,
     ]);
-    $responsePost->assertStatus(403);
+
+    $draftVoucher = PettyCashVoucher::where('purpose', 'Keperluan rapat koordinasi SM')->first();
+    expect($draftVoucher)->not->toBeNull()
+        ->and($draftVoucher->status)->toBe(PettyCashVoucher::STATUS_DRAFT)
+        ->and($draftVoucher->requester_id)->toBe($this->smUser->id);
+    $draftResponse->assertRedirect("/vouchers/{$draftVoucher->id}");
+
+    $this->delete("/vouchers/{$draftVoucher->id}")->assertRedirect('/vouchers');
+    expect($draftVoucher->fresh()->trashed())->toBeTrue();
+
+    // 2. SM can submit voucher with receipt photo (notifying SS & SAC) and recall back to DRAFT
+    $file = UploadedFile::fake()->image('sm-receipt.webp');
+    $submitResponse = $this->post('/vouchers', [
+        'amount_cents' => 9000000,
+        'purpose' => 'Jamuan tamu kantor pusat',
+        'category' => 'KONSUMSI',
+        'receipt_image' => $file,
+        'is_submit' => true,
+    ]);
+
+    $submittedVoucher = PettyCashVoucher::where('purpose', 'Jamuan tamu kantor pusat')->first();
+    expect($submittedVoucher)->not->toBeNull()
+        ->and($submittedVoucher->status)->toBe(PettyCashVoucher::STATUS_SUBMITTED)
+        ->and($submittedVoucher->requester_id)->toBe($this->smUser->id);
+    $submitResponse->assertRedirect("/vouchers/{$submittedVoucher->id}");
+
+    $this->assertDatabaseHas('notifications', [
+        'store_id' => $this->store->id,
+        'user_id' => $this->ssUser->id,
+        'type' => 'VOUCHER_SUBMITTED',
+        'entity_id' => $submittedVoucher->id,
+    ]);
+    $this->assertDatabaseHas('notifications', [
+        'store_id' => $this->store->id,
+        'user_id' => $this->sacUser->id,
+        'type' => 'VOUCHER_SUBMITTED',
+        'entity_id' => $submittedVoucher->id,
+    ]);
+
+    $this->post("/vouchers/{$submittedVoucher->id}/recall")
+        ->assertRedirect("/vouchers/{$submittedVoucher->id}");
+    expect($submittedVoucher->fresh()->status)->toBe(PettyCashVoucher::STATUS_DRAFT);
+
+    // 3. SYSTEM_ADMIN remains strictly forbidden (403)
+    $sysAdmin = User::create([
+        'store_id' => null,
+        'nik' => 'SYS001',
+        'name' => 'System Admin',
+        'role' => 'SYSTEM_ADMIN',
+        'pin_hash' => Hash::make('123456'),
+        'is_active' => true,
+    ]);
+    $sysAdmin->syncRoles(['SYSTEM_ADMIN']);
+
+    $this->actingAs($sysAdmin);
+    $this->get('/vouchers/create')->assertForbidden();
+    $this->post('/vouchers', [
+        'amount_cents' => 5000000,
+        'purpose' => 'percobaan admin',
+        'category' => 'OPERASIONAL',
+    ])->assertForbidden();
 });
 
 test('Cannot create voucher with amount 0 or negative', function () {

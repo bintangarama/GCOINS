@@ -184,7 +184,7 @@ export default function PendingApprovalsPage({
                 {/* Contextual reminder only when user's own voucher is in the approval queue */}
                 {hasOwnPendingVoucher && (
                     <NoticeBanner tone="neutral" icon={AlertCircle}>
-                        Pengajuan bon milik Anda sendiri di daftar ini tidak dapat disetujui atau ditolak oleh Anda, dan menunggu pemeriksaan pejabat lain ({currentUserRole === 'SAC' ? 'SS atau SM' : 'SAC, SS lain, atau SM'}).
+                        Pengajuan bon milik Anda sendiri di daftar ini tidak dapat disetujui atau ditolak oleh Anda, dan menunggu pemeriksaan pejabat lain ({currentUserRole === 'SAC' ? 'SS atau SM' : currentUserRole === 'SM' ? 'SS atau SAC' : 'SAC, SS lain, atau SM'}).
                     </NoticeBanner>
                 )}
 
@@ -311,7 +311,9 @@ export default function PendingApprovalsPage({
                                                             <ShieldAlert className="size-3" />
                                                             {currentUserRole === 'SAC'
                                                                 ? 'Milik Sendiri (Perlu SS/SM)'
-                                                                : 'Milik Sendiri (Perlu Pejabat Lain)'}
+                                                                : currentUserRole === 'SM'
+                                                                  ? 'Milik Sendiri (Perlu SS/SAC)'
+                                                                  : 'Milik Sendiri (Perlu Pejabat Lain)'}
                                                         </Badge>
                                                     ) : (
                                                         <Badge variant="outline" className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800">
@@ -417,7 +419,11 @@ export default function PendingApprovalsPage({
                                                 {isSelfApprovalBlocked ? (
                                                     <Badge variant="outline" className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 gap-1">
                                                         <ShieldAlert className="size-3" />
-                                                        {currentUserRole === 'SAC' ? 'Perlu SS/SM' : 'Milik Sendiri'}
+                                                        {currentUserRole === 'SAC'
+                                                            ? 'Perlu SS/SM'
+                                                            : currentUserRole === 'SM'
+                                                              ? 'Perlu SS/SAC'
+                                                              : 'Milik Sendiri'}
                                                     </Badge>
                                                 ) : (
                                                     <Badge variant="outline" className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800">

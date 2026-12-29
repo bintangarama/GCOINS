@@ -43,11 +43,11 @@ class PettyCashVoucherPolicy
 
     /**
      * Determine whether the user can create vouchers.
-     * Roles: SOA, ME, CS, BM, SS, SAC. (SM and SYSTEM_ADMIN cannot create vouchers).
+     * Roles: All store operational roles (SOA, ME, CS, BM, SS, SAC, SM). SYSTEM_ADMIN cannot create vouchers.
      */
     public function create(User $user): bool
     {
-        return in_array($user->role, [...User::REQUESTER_ROLES, 'SS', 'SAC'], true);
+        return in_array($user->role, User::STORE_ROLES, true);
     }
 
     /**
